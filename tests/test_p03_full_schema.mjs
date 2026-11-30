@@ -24,7 +24,7 @@ for(const policy of rls.policies){
 await db.exec('SET check_function_bodies=on');
 const baselineHashes=(await db.query("SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' signature,md5(pg_get_functiondef(p.oid)) definition_hash FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','private') AND p.prokind='f' ORDER BY 1")).rows;
 writeFileSync('/tmp/sri-reconstructed-function-hashes.json',JSON.stringify(baselineHashes));
-const files=['2026-11-24_sri_pacote03_historico_carteira.sql','2026-11-24_sri_pacote03_produtividade.sql','2026-11-24_sri_pacote03_protecao_incidentes.sql','2026-11-24_sri_criticos_persistencia_status.sql','2026-11-24_sri_p03_historico_datas.sql','2026-11-24_sri_p03_perfil_assistente.sql','2026-11-25_sri_p03_historico_imutavel.sql','2026-11-25_sri_p03_escopo_publicacao.sql','2026-11-25_sri_p03_metricas_rpc.sql','2026-11-25_sri_p03_produtividade_carga.sql','2026-11-25_sri_p03_monitor_ocorrencias.sql','2026-11-25_sri_p03_continuidade_carteira.sql','2026-11-25_sri_p03_auditoria_contexto.sql','2026-11-25_sri_p03_escopo_apuracao_geral.sql','2026-11-25_sri_p03_guard_distribuicao_fechada.sql','2026-11-25_sri_p03_reabertura_protocolo.sql','2026-11-25_sri_p03_relatorios_integrados.sql','2026-11-25_sri_p03_meta_conclusao.sql','2026-11-25_sri_p03_vinculo_auditoria_monitor.sql','2026-11-25_sri_p03_conclusoes_legadas.sql'];
+const files=['2026-11-24_sri_pacote03_historico_carteira.sql','2026-11-24_sri_pacote03_produtividade.sql','2026-11-24_sri_pacote03_protecao_incidentes.sql','2026-11-24_sri_criticos_persistencia_status.sql','2026-11-24_sri_p03_historico_datas.sql','2026-11-24_sri_p03_perfil_assistente.sql','2026-11-25_sri_p03_historico_imutavel.sql','2026-11-25_sri_p03_escopo_publicacao.sql','2026-11-25_sri_p03_metricas_rpc.sql','2026-11-25_sri_p03_produtividade_carga.sql','2026-11-25_sri_p03_monitor_ocorrencias.sql','2026-11-25_sri_p03_continuidade_carteira.sql','2026-11-25_sri_p03_auditoria_contexto.sql','2026-11-25_sri_p03_escopo_apuracao_geral.sql','2026-11-25_sri_p03_guard_distribuicao_fechada.sql','2026-11-25_sri_p03_reabertura_protocolo.sql','2026-11-25_sri_p03_relatorios_integrados.sql','2026-11-25_sri_p03_meta_conclusao.sql','2026-11-25_sri_p03_vinculo_auditoria_monitor.sql','2026-11-25_sri_p03_conclusoes_legadas.sql','2026-11-30_sri_team_operacao_turno.sql'];
 for(const file of files){await db.exec(readFileSync(new URL('../sql/'+file,import.meta.url),'utf8'));console.log('PASS migration '+file);}
 
 // Use today's civil date for flows whose production authorization requires the current day.
@@ -367,4 +367,15 @@ await verifyDistributionHistory(db,id,fingerprint);
 const {verifySpecialProtocol}=await import('./helpers/special_protocol_sql.mjs');
 await verifySpecialProtocol(db,id,fingerprint);
 const {verifyImportIndex}=await import('./helpers/import_index_sql.mjs');await verifyImportIndex(db,id);
+await db.exec('RESET ROLE; SET request.jwt.claim.sub='+id(10)+'; SET ROLE authenticated');
+const newTeam=(await db.query("SELECT sri_manage_team_shift('create',NULL,'Equipe noturna',"+id(5)+",'Noite') id")).rows[0].id;
+assert.equal((await db.query('SELECT shift_label FROM teams WHERE id=$1',[newTeam])).rows[0].shift_label,'Noite');
+await db.query("SELECT sri_manage_team_shift('edit',$1,'Equipe noturna',"+id(5)+",'Tarde')",[newTeam]);
+assert.equal((await db.query('SELECT shift_label FROM teams WHERE id=$1',[newTeam])).rows[0].shift_label,'Tarde');
+await assert.rejects(db.query("SELECT sri_manage_team_shift('create',NULL,'Equipe inválida',"+id(5)+",'R1')"),/turno válido/);
+assert.equal(Number((await db.query("SELECT count(*) FROM sri_admin_history('teams',$1) WHERE action='TEAM_SHIFT_CONFIGURED'",[newTeam])).rows[0].count),2);
+await db.exec('RESET ROLE; SET request.jwt.claim.sub='+id(2)+'; SET ROLE authenticated');
+await assert.rejects(db.query("SELECT sri_manage_team_shift('create',NULL,'Equipe indevida',"+id(5)+",'Manhã')"),/gestão/);
+await db.exec('RESET ROLE');
+console.log('PASS: equipe mantém operação e turno independentes, histórico auditado e acesso restrito à gestão.');
 await db.close();
