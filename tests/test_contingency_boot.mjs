@@ -4,13 +4,15 @@ import vm from 'node:vm';
 
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../assets/sri-contingencia-boot.css',import.meta.url),'utf8');
-assert.ok(html.includes('/assets/sri-contingencia-boot.css?v=1.0.0'),'Estilos de inicialização ausentes');
+assert.ok(html.includes('/assets/sri-contingencia-boot.css?v=1.0.1'),'Estilos de inicialização ausentes');
 for(const id of ['sri-boot-modal','sri-boot-title','sri-boot-message','sri-boot-help','sri-boot-retry','sri-boot-continue','dist-import-status-file','dist-status-review','sri-contingency-full-backup','v42-backup-all','v42-restore-all','file-sac','file-ativo','process-btn']){
  assert.ok(html.includes('id="'+id+'"'),'Controle de contingência/inicialização ausente: '+id);
 }
-for(const label of ['#dist-pane-exports label[for="dist-import-status-file"]','#dist-pane-exports #dist-status-review:not([hidden])','#sri-boot-modal[hidden]']){
+for(const label of ['#dist-pane-exports .sri-contingency-actions','#sri-boot-modal[hidden]']){
  assert.ok(css.includes(label),'Estilo de importação ou modal ausente: '+label);
 }
+assert.ok(html.includes('id="v20-settings-contingency"'),'Exportação e contingência devem estar em Configurações');
+assert.ok(!html.includes('data-dist-pane="exports"'),'Distribuição não deve repetir a aba de exportações');
 assert.equal(css.split('{').length,css.split('}').length,'CSS deve manter chaves balanceadas');
 assert.match(html,/switchTab\(opts\.tab\|\|ui\.tab\|\|'overview'\)/,'Restauração local não deve forçar página inicial');
 assert.match(html,/v42ApplyCurrent\(payload,\{tab:ui\.tab\|\|'overview'\}\)/,'Recuperação do Supabase deve preservar tela escolhida');

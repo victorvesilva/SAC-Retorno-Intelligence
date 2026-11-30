@@ -91,6 +91,7 @@ const contextual={
  'settings:teams':['Equipes','Organize os vínculos e a supervisão das equipes conforme as permissões da sua conta. Confira a equipe de destino antes de salvar.'],
  'settings:goals':['Metas','Confira a aplicação, a vigência e o percentual da meta. A regra mais específica por operador, equipe ou operação tem prioridade. A meta de conclusão usa concluídos na ferramenta ÷ protocolos com tratativa no dia × 100.'],
  'settings:monitor':['Monitor operacional','Consulte os registros técnicos pelos filtros disponíveis e confira o contexto da ocorrência. Esses registros apoiam a investigação de falhas do sistema.'],
+ 'settings:contingency':['Exportação e contingência','Exporte a distribuição atual em Excel para consulta e continuidade operacional. O backup JSON restaura somente os dados locais deste navegador e não altera a versão publicada no Supabase.'],
  'settings:bulk':['Cadastros em lote','Confira o modelo e os dados de entrada, revise a prévia e verifique os resultados apresentados antes de concluir a operação.'],
  'settings:legacy':['Vínculos legados','Utilize a conciliação de nomes antigos somente quando houver carteira legada a vincular à conta correta. Os cadastros atuais utilizam a identificação da conta.'],
  'settings:access':['Acessos','Revise os perfis e vínculos apresentados antes de alterar permissões. Cada perfil possui um escopo operacional próprio.'],
