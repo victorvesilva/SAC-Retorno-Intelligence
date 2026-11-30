@@ -907,14 +907,9 @@ body,.v5-app,.dist-panel,.v48-preview{font-family:var(--v51-font)!important;font
 
 
 /* V5.4 — Limpeza única e segura dos filtros de visualização. */
-.v54-clear-all{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:35px;padding:8px 11px;border:1px solid #ceddf4;border-radius:10px;background:#f6f9ff;color:#16459b;font-family:inherit;font-weight:700;font-size:11px;white-space:nowrap;cursor:pointer;transition:.16s}
-.v54-clear-all:hover,.v54-clear-all:focus-visible{background:#e6efff;border-color:#9dbbf2;outline:none}
-.v54-clear-all .i{width:15px;height:15px;display:inline-flex;align-items:center}
-.v54-clear-all svg{width:15px;height:15px}
 .v54-filter-section-actions{display:flex;justify-content:flex-end;margin:0 0 10px}
 .v54-clear-trigger{white-space:nowrap}
-@media(max-width:1180px){.v54-clear-all{padding:7px 9px;font-size:10px}.v54-clear-all span:last-child{max-width:105px;white-space:normal;line-height:1.16}}
-@media(max-width:680px){.v54-clear-all span:last-child{display:none}.v54-clear-all{width:36px;height:36px;padding:8px}.v54-filter-section-actions{justify-content:stretch}.v54-filter-section-actions button{width:100%}}
+@media(max-width:680px){.v54-filter-section-actions{justify-content:stretch}.v54-filter-section-actions button{width:100%}}
 
 /* V5.5 • Central de Relatórios — interface e metadados de extração */
 .v5-app .v55-header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin:22px 0 16px}
@@ -1581,7 +1576,7 @@ body.v20-not-logged>aside,body.v20-not-logged>main,body.v20-not-logged .app-shel
  .v5-app .v5-top-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .v5-app .v5-top-subtitle{display:none}
  .v5-app .top-right{min-width:0;flex:0 0 auto;gap:4px}
- .v5-app .top-right>.v54-clear-all,.v5-app .top-right>.top-chip{display:none!important}
+ .v5-app .top-right>.top-chip{display:none!important}
  .v20-profile-user{max-width:140px}
 }
 @media(max-width:530px){
@@ -1825,7 +1820,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 </nav></div>
 </aside>
 <main class="main">
-<header class="topbar" role="banner"><div class="v5-top-identity"><div><div class="v5-top-name">SAC Retorno Intelligence</div><div class="v5-top-subtitle" id="v5-active-context">Gestão Operacional · acompanhamento consolidado</div></div></div><div class="top-right"><button class="v54-clear-all" id="v54-clear-all" title="Remover todos os filtros de visualização do sistema" type="button"><span class="i" data-icon="refresh"></span><span>Limpar todos os filtros</span></button><div class="top-chip" id="sri-connection-chip" data-connection="checking" title="Verificando a conexão com o sistema"><span class="privacy-dot" style="margin-right:0"></span><span id="connection-text" role="status" aria-live="polite">Verificando...</span></div><div class="top-chip" title="Data e hora do processamento SAC + ATIVO, no horário de Brasília">ÚLTIMA IMPORTAÇÃO SAC + ATIVO <strong id="update-clock">—</strong></div></div></header>
+<header class="topbar" role="banner"><div class="v5-top-identity"><div><div class="v5-top-name">SAC Retorno Intelligence</div><div class="v5-top-subtitle" id="v5-active-context">Gestão Operacional · acompanhamento consolidado</div></div></div><div class="top-right"><div class="top-chip" id="sri-connection-chip" data-connection="checking" title="Verificando a conexão com o sistema"><span class="privacy-dot" style="margin-right:0"></span><span id="connection-text" role="status" aria-live="polite">Verificando...</span></div><div class="top-chip" title="Data e hora do processamento SAC + ATIVO, no horário de Brasília">ÚLTIMA IMPORTAÇÃO SAC + ATIVO <strong id="update-clock">—</strong></div></div></header>
 <section class="hero"><div class="hero-copy"><div class="eyebrow">CENTRAL DE MONITORAMENTO • HAPVIDA</div><h1>SAC Retorno Intelligence</h1><p>SAC + ATIVO: indicadores, prioridades e distribuição em uma única ferramenta.</p></div><div class="hero-actions" id="hero-actions"><button class="btn btn-white" id="hero-upload"><span class="i" data-icon="upload"></span> Importar novas bases</button></div></section>
 <div aria-label="Filtros e ações dos painéis analíticos" id="global-controls">
 <div class="toolbar v114-toolbar"><div class="toolbar-left"><span class="mini-pill demo" id="source-pill">SEM DADOS</span><div class="summary-status" id="status-text">Nenhuma extração processada</div></div><details class="v114-filter-details" id="v114-filter-details"><summary><span class="v114-filter-summary">Filtros gerais <span aria-hidden="true" class="v114-filter-chevron">⌄</span></span><span class="v114-filter-description">Operadora · Área · Canal · Fila</span></summary><div class="toolbar-right"><div class="field multi-field"><label>Operadora</label><div class="multi-select" data-placeholder="Todas as operadoras" id="f-bko"></div></div><div class="field multi-field"><label>Área</label><div class="multi-select" data-placeholder="Todas as áreas" id="f-area"></div></div><div class="field multi-field"><label>Canal</label><div class="multi-select" data-placeholder="Todos os canais" id="f-canal"></div></div><div class="field multi-field"><label>Fila</label><div class="multi-select" data-placeholder="Todas as filas" id="f-fila"></div></div><div class="field-date"><label for="ref-date">Data-base</label><input disabled="" id="ref-date" type="date"/></div><button class="btn btn-ghost" id="clear-filters" title="Limpar todos os filtros do sistema"><span class="i" data-icon="refresh"></span> Limpar filtros gerais</button></div></details></div>
@@ -4520,7 +4515,7 @@ function v54ClearAllFilters(){
  finally{v54Clearing=false;}
 }
 // Centralizar também os antigos botões por tela na mesma ação.
-for(const id of ['v54-clear-all','clear-filters','v3-risk-clear','reset-detail','dist-clear-filters']){
+for(const id of ['clear-filters','v3-risk-clear','reset-detail','dist-clear-filters']){
  const el=document.getElementById(id);if(!el)continue;
  el.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();v54ClearAllFilters();},true);
 }
