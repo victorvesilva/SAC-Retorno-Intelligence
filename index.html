@@ -7692,7 +7692,7 @@ body.sri33-modal-open{overflow:hidden}
       $('sri33-treatment').hidden=true;document.body.classList.remove('sri33-modal-open');
       $('sri33-treatment-status').textContent='';currentTask=null;
       if(modalOpener?.isConnected)modalOpener.focus();modalOpener=null;
-      setTimeout(()=>{void checkOperatorTaskRefresh()},0);
+      setTimeout(()=>{void window.sriOperatorRefreshNow?.()},0);
     }
     openTreatment=function(row,button,force=false){
       if(!row||row.p03Readonly||row.work_status==='completed_in_tool'||(!force&&inProgress))return;currentTask=row;modalOpener=button;savePending=null;
@@ -7976,6 +7976,7 @@ body.sri33-modal-open{overflow:hidden}
     }catch(err){console.warn('[SRI carteira compartilhada]',err?.message||String(err))}
     finally{operatorChecking=false}
   }
+  window.sriOperatorRefreshNow=checkOperatorTaskRefresh;
   function startOperatorTaskRefresh(){
     if(operatorRefreshTimer)return;
     operatorRefreshTimer=setInterval(()=>{void checkOperatorTaskRefresh()},15000);
