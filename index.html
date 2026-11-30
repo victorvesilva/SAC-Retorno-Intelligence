@@ -1575,10 +1575,7 @@ body.v20-not-logged>aside,body.v20-not-logged>main,body.v20-not-logged .app-shel
 @media(max-width:560px){.v20-profile-user{max-width:85px}.v20-profile-button{font-size:10px}.v20-profile-avatar{padding:3px}.v20-module-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.v20-module-tab{font-size:10px;padding:9px 5px}}
 
 
-/* Sidebar é a navegação principal no desktop; atalhos internos do operador aparecem apenas no celular. */
-.v20-operator-tabs{display:none}
 @media(max-width:900px){
- .v20-operator-tabs{display:flex}
  .v5-app .topbar{height:60px!important;min-height:60px;gap:5px;overflow:visible;justify-content:space-between}
  .v5-app .v5-top-identity{min-width:0;flex:1;overflow:hidden}
  .v5-app .v5-top-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1591,7 +1588,6 @@ body.v20-not-logged>aside,body.v20-not-logged>main,body.v20-not-logged .app-shel
  .v5-app .topbar{margin:0 -13px 12px; padding:0 13px;height:62px!important}
  .v5-app .v5-top-name{font-size:11px}
  .v20-profile-user{max-width:130px}
- .v20-operator-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 </style><style id="v20-typography-refined">
@@ -5975,8 +5971,8 @@ function syncNavigation(){const selected=selectedNavTab();const effective=role()
 }
 function sectionTabs(items){return `<nav class="v20-module-tabs" aria-label="Navegação interna">${items.map(([tab,label])=>`<button type="button" data-v20-go="${tab}" class="v20-module-tab">${esc(label)}</button>`).join('')}</nav>`}
 function addSectionTabs(){
- const maps=[['overview',[['overview','Visão geral'],['v20-pending','Pendências e Ações']]],['v20-pending',[['overview','Visão geral'],['v20-pending','Pendências e Ações']]],['details',[['details','Base e Qualidade'],['v20-alerts','Conciliação e Alertas']]],['v20-alerts',[['details','Base e Qualidade'],['v20-alerts','Conciliação e Alertas']]],['reports',[['reports','Relatórios especializados'],['v20-catalog','Consultas e exportações']]],['v20-catalog',[['reports','Relatórios especializados'],['v20-catalog','Consultas e exportações']]],['v20-mine',[['v20-mine','Minha Carteira'],['v20-mine-history','Meu Histórico'],['v20-operator-pending','Pendências anteriores']]]];
- for(const [id,items] of maps){const s=$(id);if(s&&!s.querySelector(':scope > .v20-module-tabs')){s.insertAdjacentHTML('afterbegin',sectionTabs(items));if(id==='v20-mine')s.querySelector(':scope > .v20-module-tabs')?.classList.add('v20-operator-tabs')}}
+ const maps=[['overview',[['overview','Visão geral'],['v20-pending','Pendências e Ações']]],['v20-pending',[['overview','Visão geral'],['v20-pending','Pendências e Ações']]],['details',[['details','Base e Qualidade'],['v20-alerts','Conciliação e Alertas']]],['v20-alerts',[['details','Base e Qualidade'],['v20-alerts','Conciliação e Alertas']]],['reports',[['reports','Relatórios especializados'],['v20-catalog','Consultas e exportações']]],['v20-catalog',[['reports','Relatórios especializados'],['v20-catalog','Consultas e exportações']]]];
+ for(const [id,items] of maps){const s=$(id);if(s&&!s.querySelector(':scope > .v20-module-tabs'))s.insertAdjacentHTML('afterbegin',sectionTabs(items))}
 }
 function addNav(){buildNav();addSectionTabs();
  const top=document.querySelector('.top-right');top?.insertAdjacentHTML('beforeend',`<div class="v20-profile-menu"><button class="v20-profile-button" type="button" id="v20-account-toggle" data-v20="toggleAccount" aria-expanded="false" aria-haspopup="true"><span class="v20-profile-avatar" aria-hidden="true">${navIcon('user-card')}</span><span class="v20-profile-user" id="v20-user-name">—</span><span aria-hidden="true">⌄</span></button><div class="v20-profile-popover" id="v20-account-popover" hidden><button type="button" data-v20="openAccount">Minha Conta</button><button type="button" data-v20="logout">Sair do sistema</button></div></div>`);
