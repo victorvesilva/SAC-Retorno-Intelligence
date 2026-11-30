@@ -15,7 +15,7 @@ const markers=[
  "client.from('daily_result_snapshots')",
  "client.from('daily_result_distributions')",
  "setInterval(()=>{void checkSharedUpdates()},25000)",
- "setInterval(()=>{void checkOperatorTaskRefresh()},40000)",
+ "setInterval(()=>{void checkOperatorTaskRefresh()},15000)",
  "if($('sri33-treatment')&&!$('sri33-treatment').hidden)return",
  "await loadLast({startup:true})",
  "if(startup&&ui.live&&!ctx.snapshotId)",

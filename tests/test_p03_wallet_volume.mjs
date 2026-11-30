@@ -7,7 +7,7 @@ const active=Array.from({length:4201},(_,index)=>({
  id:String(index+1).padStart(8,'0'),protocol_number:String(10000000+index),
  work_status:'pending',treatment_status:null,team_id:'A'
 }));
-let requests=0,archivedRequests=0;
+let requests=0;
 const client={
  from(){
   let cursor='';
@@ -21,10 +21,7 @@ const client={
   };
   return query;
  },
- async rpc(name,args){
-  assert.equal(name,'sri_my_daily_processed');archivedRequests++;
-  return {data:args.p_before?[]:[{id:'completed',protocol_number:'99999999',work_status:'completed_in_tool'}]};
- }
+ async rpc(){throw Error('Histórico não integra a carteira ativa');}
 };
 const context={
  client,DIST_STATUS_DEFS:[['ACEITOU','',3],['OUTROS','',3]],window:{sriOperationalContext:()=>({day:'2026-11-25'})},
@@ -39,8 +36,6 @@ const harness=vm.runInNewContext(`
 `,context);
 await harness.loadTasks();
 assert.equal(requests,22,'consulta deve ultrapassar o antigo limite de vinte páginas');
-assert.equal(archivedRequests,1);
-assert.equal(harness.rows().length,4202);
-assert.equal(harness.rows().at(-1).p03Readonly,true);
-assert.equal(new Set(harness.rows().map(row=>row.protocol_number)).size,4202);
-console.log('PASS: carteira com 4.201 ativos e um concluído carregada integralmente, com cursor estável e preservação do concluído.');
+assert.equal(harness.rows().length,4201);
+assert.equal(new Set(harness.rows().map(row=>row.protocol_number)).size,4201);
+console.log('PASS: carteira com 4.201 ativos carregada integralmente, sem misturar histórico na carteira atual.');

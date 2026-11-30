@@ -7692,6 +7692,7 @@ body.sri33-modal-open{overflow:hidden}
       $('sri33-treatment').hidden=true;document.body.classList.remove('sri33-modal-open');
       $('sri33-treatment-status').textContent='';currentTask=null;
       if(modalOpener?.isConnected)modalOpener.focus();modalOpener=null;
+      setTimeout(()=>{void window.sriOperatorRefreshNow?.()},0);
     }
     openTreatment=function(row,button,force=false){
       if(!row||row.p03Readonly||row.work_status==='completed_in_tool'||(!force&&inProgress))return;currentTask=row;modalOpener=button;savePending=null;
@@ -7742,15 +7743,6 @@ body.sri33-modal-open{overflow:hidden}
       if(!nextCursor||nextCursor===taskCursor)throw Error('Não foi possível avançar na consulta da carteira. Tente atualizar.');
       taskCursor=nextCursor;
     }
-    let archivedUnavailable=false,archivedCursor=null;
-    const knownProtocols=new Set(rows.map(row=>row.protocol_number));
-    for(;;){
-      if(epoch!==operatorEpoch||seq!==operatorLoadSeq)return;
-      const {data,error}=await client.rpc('sri_my_daily_processed',{p_before:archivedCursor,p_limit:200});
-      if(error){archivedUnavailable=true;break;}
-      const batch=data||[];for(const r of batch)if(!knownProtocols.has(r.protocol_number)){knownProtocols.add(r.protocol_number);rows.push({...r,p03Readonly:true});}
-      if(batch.length<200)break;const nextCursor=batch.at(-1)?.protocol_number;if(!nextCursor||nextCursor===archivedCursor){archivedUnavailable=true;break;}archivedCursor=nextCursor;
-    }
     if(epoch!==operatorEpoch||seq!==operatorLoadSeq)return;taskRows=rows.map(row=>({...row,p03Readonly:row.p03Readonly||row.work_status==='completed_in_tool'||DIST_STATUS_DEFS.some(([name,,code])=>code===3&&name===row.treatment_status)}));
     taskRows.sort((a,b)=>Number(!!a.p03Readonly)-Number(!!b.p03Readonly)||packRank(a)-packRank(b)||packDueDate(a,b)||packDue(a)-packDue(b)||String(a.protocol_number).localeCompare(String(b.protocol_number)));
     renderPackTasks();
@@ -7759,7 +7751,7 @@ body.sri33-modal-open{overflow:hidden}
       p03PreferenceScope=scope;
       restoreP03Preferences();
     }
-    stateMsg('sri33-mine-status',archivedUnavailable?'Carteira ativa atualizada; consulta das tratativas anteriores indisponível.':`${rows.length} protocolo(s) na sua carteira de hoje.`,archivedUnavailable?'warning':'success');
+    stateMsg('sri33-mine-status',`${rows.length} protocolo(s) sob sua responsabilidade hoje. Tratativas anteriores estão em Meu Histórico.`,'success');
     void loadHistory(client,user.id,epoch).catch(()=>stateMsg('sri33-mine-status','Carteira atualizada; histórico temporariamente indisponível.','warning'));void window.sriOperatorReviewRefresh?.(client,user.id);
   }
   const packLevel=r=>['Crítico','Alto','Médio','Baixo'].find(x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()===String(r.criticality||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())||'Não avaliado';
@@ -7984,9 +7976,10 @@ body.sri33-modal-open{overflow:hidden}
     }catch(err){console.warn('[SRI carteira compartilhada]',err?.message||String(err))}
     finally{operatorChecking=false}
   }
+  window.sriOperatorRefreshNow=checkOperatorTaskRefresh;
   function startOperatorTaskRefresh(){
     if(operatorRefreshTimer)return;
-    operatorRefreshTimer=setInterval(()=>{void checkOperatorTaskRefresh()},40000);
+    operatorRefreshTimer=setInterval(()=>{void checkOperatorTaskRefresh()},15000);
     window.addEventListener('focus',()=>{void checkOperatorTaskRefresh()});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkOperatorTaskRefresh()});
   }
