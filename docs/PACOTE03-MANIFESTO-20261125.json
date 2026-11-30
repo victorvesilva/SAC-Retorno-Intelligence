@@ -80,8 +80,12 @@
     {
       "path": "sql/2026-11-25_sri_p03_conclusoes_legadas.sql",
       "sha256": "bcc5e148354a140f83c05c487a413daa42f088608052b2879178c62f0d7e923e"
+    },
+    {
+      "path": "sql/2026-11-30_sri_team_operacao_turno.sql",
+      "sha256": "cbd668f36ee89fc86aa75a82e38c1608eaf43e82541b761ad108013a2537ba97"
     }
   ],
   "bundle": "sql/2026-11-25_sri_p03_release_integral.sql",
-  "bundle_sha256": "23dc6bf891820408c129a481700426820d4cea572980c8cd7f261231efc57804"
+  "bundle_sha256": "3b0c4d11d259be2ec1d9a995a26ac353346b1d3cc08f1f6214377a7594498e65"
 }

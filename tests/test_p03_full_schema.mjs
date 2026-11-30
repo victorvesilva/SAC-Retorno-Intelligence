@@ -361,7 +361,7 @@ const tamperedBundle=releaseBundle.replace('DO $integrity_after$',"UPDATE public
 await assert.rejects(db.exec(tamperedBundle),/Integrity check failed/);
 await db.exec('ROLLBACK');
 assert.deepEqual(await fingerprint(),beforeReapply,'falha no hash reverte integralmente a transação');
-console.log('PASS: o pacote atômico de 20 migrações pode ser reaplicado sem alterar quantidade nem conteúdo de qualquer registro público/privado existente; adulteração proposital é detectada e revertida.');
+console.log('PASS: o pacote atômico de 21 migrações pode ser reaplicado sem alterar quantidade nem conteúdo de qualquer registro público/privado existente; adulteração proposital é detectada e revertida.');
 const {verifyDistributionHistory}=await import('./helpers/distribution_history_sql.mjs');
 await verifyDistributionHistory(db,id,fingerprint);
 const {verifySpecialProtocol}=await import('./helpers/special_protocol_sql.mjs');
