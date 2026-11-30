@@ -24,7 +24,7 @@ for(const policy of rls.policies){
 await db.exec('SET check_function_bodies=on');
 const baselineHashes=(await db.query("SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' signature,md5(pg_get_functiondef(p.oid)) definition_hash FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','private') AND p.prokind='f' ORDER BY 1")).rows;
 writeFileSync('/tmp/sri-reconstructed-function-hashes.json',JSON.stringify(baselineHashes));
-const files=['2026-11-24_sri_pacote03_historico_carteira.sql','2026-11-24_sri_pacote03_produtividade.sql','2026-11-24_sri_pacote03_protecao_incidentes.sql','2026-11-24_sri_criticos_persistencia_status.sql','2026-11-24_sri_p03_historico_datas.sql','2026-11-24_sri_p03_perfil_assistente.sql','2026-11-25_sri_p03_historico_imutavel.sql','2026-11-25_sri_p03_escopo_publicacao.sql','2026-11-25_sri_p03_metricas_rpc.sql','2026-11-25_sri_p03_produtividade_carga.sql','2026-11-25_sri_p03_monitor_ocorrencias.sql','2026-11-25_sri_p03_continuidade_carteira.sql','2026-11-25_sri_p03_auditoria_contexto.sql','2026-11-25_sri_p03_escopo_apuracao_geral.sql','2026-11-25_sri_p03_guard_distribuicao_fechada.sql','2026-11-25_sri_p03_reabertura_protocolo.sql','2026-11-25_sri_p03_relatorios_integrados.sql','2026-11-25_sri_p03_meta_conclusao.sql','2026-11-25_sri_p03_vinculo_auditoria_monitor.sql','2026-11-25_sri_p03_conclusoes_legadas.sql','2026-11-30_sri_team_operacao_turno.sql'];
+const files=['2026-11-24_sri_pacote03_historico_carteira.sql','2026-11-24_sri_pacote03_produtividade.sql','2026-11-24_sri_pacote03_protecao_incidentes.sql','2026-11-24_sri_criticos_persistencia_status.sql','2026-11-24_sri_p03_historico_datas.sql','2026-11-24_sri_p03_perfil_assistente.sql','2026-11-25_sri_p03_historico_imutavel.sql','2026-11-25_sri_p03_escopo_publicacao.sql','2026-11-25_sri_p03_metricas_rpc.sql','2026-11-25_sri_p03_produtividade_carga.sql','2026-11-25_sri_p03_monitor_ocorrencias.sql','2026-11-25_sri_p03_continuidade_carteira.sql','2026-11-25_sri_p03_auditoria_contexto.sql','2026-11-25_sri_p03_escopo_apuracao_geral.sql','2026-11-25_sri_p03_guard_distribuicao_fechada.sql','2026-11-25_sri_p03_reabertura_protocolo.sql','2026-11-25_sri_p03_relatorios_integrados.sql','2026-11-25_sri_p03_meta_conclusao.sql','2026-11-25_sri_p03_vinculo_auditoria_monitor.sql','2026-11-25_sri_p03_conclusoes_legadas.sql','2026-11-30_sri_team_operacao_turno.sql','2026-11-30_sri_release_operator_wallet.sql'];
 for(const file of files){await db.exec(readFileSync(new URL('../sql/'+file,import.meta.url),'utf8'));console.log('PASS migration '+file);}
 
 // Use today's civil date for flows whose production authorization requires the current day.
@@ -361,7 +361,7 @@ const tamperedBundle=releaseBundle.replace('DO $integrity_after$',"UPDATE public
 await assert.rejects(db.exec(tamperedBundle),/Integrity check failed/);
 await db.exec('ROLLBACK');
 assert.deepEqual(await fingerprint(),beforeReapply,'falha no hash reverte integralmente a transação');
-console.log('PASS: o pacote atômico de 21 migrações pode ser reaplicado sem alterar quantidade nem conteúdo de qualquer registro público/privado existente; adulteração proposital é detectada e revertida.');
+console.log('PASS: o pacote atômico de 22 migrações pode ser reaplicado sem alterar quantidade nem conteúdo de qualquer registro público/privado existente; adulteração proposital é detectada e revertida.');
 const {verifyDistributionHistory}=await import('./helpers/distribution_history_sql.mjs');
 await verifyDistributionHistory(db,id,fingerprint);
 const {verifySpecialProtocol}=await import('./helpers/special_protocol_sql.mjs');
@@ -378,4 +378,26 @@ await db.exec('RESET ROLE; SET request.jwt.claim.sub='+id(2)+'; SET ROLE authent
 await assert.rejects(db.query("SELECT sri_manage_team_shift('create',NULL,'Equipe indevida',"+id(5)+",'Manhã')"),/gestão/);
 await db.exec('RESET ROLE');
 console.log('PASS: equipe mantém operação e turno independentes, histórico auditado e acesso restrito à gestão.');
+await db.exec(`
+RESET ROLE; SET request.jwt.claim.sub=${id(10)};
+INSERT INTO daily_result_snapshots(id,operational_day,shift_label,reference_serial,imported_by,payload_sha256,payload_gzip,protocol_count,created_at)
+VALUES (${id(60)},(now() AT TIME ZONE 'America/Sao_Paulo')::date+2,'Noite',1,${id(10)},repeat('6',64),repeat('x',20),2,now()+interval '2 days');
+INSERT INTO daily_result_distributions(snapshot_id,state,updated_by,revision) VALUES
+(${id(60)},'{"assignments":{"1789000001":{"opId":"acct:00000000-0000-0000-0000-000000000002"},"1789000002":{"opId":"acct:00000000-0000-0000-0000-000000000002"}}}',${id(10)},1);
+SET ROLE authenticated;
+`);
+await db.query('SELECT publish_general_operator_tasks('+id(60)+",1,'{}')");
+await db.exec('RESET ROLE; SET request.jwt.claim.sub='+id(10)+'; SET ROLE authenticated');
+await db.query(`UPDATE daily_result_distributions SET revision=2,state=$1,updated_by=auth.uid() WHERE snapshot_id=${id(60)}`,[JSON.stringify({assignments:{'1789000002':{opId:'acct:00000000-0000-0000-0000-000000000002'}},events:[{protocol:'1789000001',type:'liberacao',fromId:'acct:00000000-0000-0000-0000-000000000002',toId:''}]})]);
+await db.query('SELECT publish_general_operator_tasks('+id(60)+",2,'{}')");
+const released=(await db.query('SELECT protocol_number,active FROM daily_operator_tasks WHERE snapshot_id='+id(60)+" AND protocol_number LIKE '1789%' ORDER BY protocol_number")).rows;
+assert.deepEqual(released.map(row=>[row.protocol_number,row.active]),[['1789000001',false],['1789000002',true]],'liberação retira apenas o responsável anterior');
+await db.query(`UPDATE daily_result_distributions SET revision=3,state=$1,updated_by=auth.uid() WHERE snapshot_id=${id(60)}`,[JSON.stringify({assignments:{'1789000002':{opId:'acct:00000000-0000-0000-0000-000000000003'}},events:[{protocol:'1789000001',type:'liberacao',fromId:'acct:00000000-0000-0000-0000-000000000002',toId:''},{protocol:'1789000002',type:'redistribuicao',fromId:'acct:00000000-0000-0000-0000-000000000002',toId:'acct:00000000-0000-0000-0000-000000000003'}]})]);
+await db.query('SELECT publish_general_operator_tasks('+id(60)+",3,'{}')");
+const transferred=(await db.query('SELECT operator_user_id,active FROM daily_operator_tasks WHERE snapshot_id='+id(60)+" AND protocol_number='1789000002'")).rows;
+assert.equal(transferred.length,1);
+assert.equal(transferred[0].operator_user_id,id(3).slice(1,-1));
+assert.equal(transferred[0].active,true);
+console.log('PASS: liberação remove da carteira ativa; redistribuição mantém somente o novo responsável.');
+await db.exec('RESET ROLE');
 await db.close();

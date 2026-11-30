@@ -84,8 +84,12 @@
     {
       "path": "sql/2026-11-30_sri_team_operacao_turno.sql",
       "sha256": "cbd668f36ee89fc86aa75a82e38c1608eaf43e82541b761ad108013a2537ba97"
+    },
+    {
+      "path": "sql/2026-11-30_sri_release_operator_wallet.sql",
+      "sha256": "0e3fd6115e3e57335d0bb149db5016fac485611882d8add56921978e337178e1"
     }
   ],
   "bundle": "sql/2026-11-25_sri_p03_release_integral.sql",
-  "bundle_sha256": "3b0c4d11d259be2ec1d9a995a26ac353346b1d3cc08f1f6214377a7594498e65"
+  "bundle_sha256": "439b5ef8e88b76eaf9bc10c99858ad2f32cb49fde924e836f23c748eb7fc7b78"
 }
