@@ -8049,7 +8049,7 @@ async function all(client,table,columns){
 async function refresh(){
  const client=await session();const [p,t,op,m]=await Promise.all([
  all(client,'profiles','id,full_name,contact_email,role,operational_status,supervisor_id'),
- all(client,'teams','id,name,operation_id,active'),
+ all(client,'teams','id,name,operation_id,shift_label,active'),
  all(client,'operations','id,name,active'),
  all(client,'team_memberships','user_id,team_id')
  ]);
@@ -8095,13 +8095,11 @@ async function saveTeam(id){const u=state.rows.find(x=>x.id===id);if(!u)return;c
  msg('Atualizando equipe e situação no Supabase...');try{const client=await session();const {error}=await client.rpc('sri_set_user_team',{p_user:id,p_team:team,p_status:status,p_supervisor:supervisor});if(error)throw Error(error.message);await refresh();await window.sriRefreshDistributionCandidates?.();setTable();openEditor(id);msg('Equipe e situação atualizadas. O cadastro de login permanece único.','success');}catch(e){msg('Não foi possível salvar: '+e.message,'error');}}
 async function changeRole(id){const u=state.rows.find(x=>x.id===id);const role=$('sri-user-role')?.value;if(!u||!role||u.role===role)return;if(!confirm(`Alterar o perfil de ${u.full_name} de ${roles[u.role]||u.role} para ${roles[role]||role}?\n\nEsta ação modifica permissões reais no Supabase.`))return;
  msg('Atualizando perfil de acesso...');try{const client=await session();if(state.role!=='admin')throw Error('Somente o Administrador pode promover perfis.');const {error}=await client.rpc('admin_change_user_role',{p_user_id:id,p_new_role:role});if(error)throw Error(error.message);await refresh();setTable();openEditor(id);msg('Perfil atualizado no banco. O usuário deve entrar novamente para atualizar a interface.','success');}catch(e){msg('Não foi possível alterar o perfil: '+e.message,'error');}}
-async function createTeam(){const op=$('sri-new-team-operation')?.value;const name=$('sri-new-team-name')?.value?.trim();if(!op||!name||name.length<2){msg('Selecione uma operação e informe o nome da equipe.','error');return;}msg('Criando equipe...');try{const client=await session();const {error}=await client.rpc('create_import_team',{p_operation:op,p_name:name});if(error)throw Error(error.message);await refresh();render($('v20-settings-body'));msg('Equipe criada no banco. Agora atribua os operadores.','success');}catch(e){msg('Não foi possível criar a equipe: '+e.message,'error');}}
 function render(root){if(!root)return;root.innerHTML=`<div class="v20-panel sri-unified-users" style="padding:18px"><div class="v20-between"><div><h3>Gestão de usuários</h3><p class="v20-muted">Um cadastro por pessoa. Perfil automático Operador; equipe e carteira definidas pela gestão.</p></div><button type="button" class="v20-button secondary" id="sri-unified-refresh">Atualizar</button></div>
  <div id="sri-unified-stats"></div>
  <div class="v20-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:14px 0"><label class="v20-field">Pesquisar<input id="sri-unified-search" type="search" placeholder="Nome ou e-mail" value="${esc(state.filter)}"></label><label class="v20-field">Perfil<select id="sri-unified-role"><option value="all">Todos</option>${Object.entries(roles).map(([key,label])=>`<option value="${key}" ${state.viewRole===key?'selected':''}>${label}</option>`).join('')}</select></label><label class="v20-field">Situação<select id="sri-unified-status"><option value="all">Todas</option>${avail.map(v=>`<option value="${esc(v)}" ${state.viewStatus===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label><label class="v20-field">Equipe<select id="sri-unified-team"><option value="all">Todas</option><option value="none">Sem equipe</option>${state.teams.map(t=>`<option value="${esc(t.id)}" ${state.viewTeam===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label></div>
  <p id="sri-unified-message" role="status" aria-live="polite" class="v20-muted"></p>
  <div id="sri-unified-table"></div><div id="sri-unified-detail"></div>
- <details style="margin-top:16px"><summary>Criar equipe</summary><div class="v20-row" style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0"><label class="v20-field">Operação<select id="sri-new-team-operation">${state.operations.filter(x=>x.active).map(o=>`<option value="${esc(o.id)}">${esc(window.sriDisplayTurnoLabel(o.name))}</option>`).join('')}</select></label><label class="v20-field">Nome da equipe<input id="sri-new-team-name" maxlength="80" placeholder="Ex.: Equipe manhã"></label><button class="v20-button secondary" type="button" id="sri-create-team">Criar equipe</button></div></details>
  <details id="sri-unified-legacy-wrap" style="margin-top:14px"><summary>Conciliação de operadores legados (uso excepcional)</summary><p class="v20-muted">Recurso reservado para recuperar carteiras antigas identificadas apenas por nome. Para operadores novos, basta o cadastro, a equipe ativa e a publicação da distribuição.</p><div id="sri-unified-legacy-target"></div></details>
  </div>`;
  $('sri-unified-stats').innerHTML=stats();setTable();
@@ -8111,7 +8109,6 @@ function render(root){if(!root)return;root.innerHTML=`<div class="v20-panel sri-
  $('sri-unified-role').addEventListener('change',e=>{state.viewRole=e.target.value;setTable()});
  $('sri-unified-status').addEventListener('change',e=>{state.viewStatus=e.target.value;setTable()});
  $('sri-unified-team').addEventListener('change',e=>{state.viewTeam=e.target.value;setTable()});
- $('sri-create-team').addEventListener('click',createTeam);
  const linkPanel=$('sri33-links'),legacyTarget=$('sri-unified-legacy-target');if(linkPanel&&legacyTarget){legacyTarget.appendChild(linkPanel);}
  $('sri-unified-legacy-wrap').addEventListener('toggle',e=>{if(e.target.open){document.body.classList.add('sri-unified-legacy-visible');window.sri33LegacyRefresh?.();}else document.body.classList.remove('sri-unified-legacy-visible')});
 }
@@ -8356,7 +8353,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/sri-prd-painel.js?v=2.0-prod-20261123"></script>
 <script defer src="/assets/sri-connection-status.js?v=20261123"></script>
 <script defer src="/assets/sri-mobile-navigation.js?v=20261124-01"></script>
-<script defer src="/assets/sri-integrated-improvements.js?v=20261124-02"></script>
+<script defer src="/assets/sri-integrated-improvements.js?v=20261130-01"></script>
 <script src="/assets/sri-cloud-treatments.js?v=20261130-01"></script>
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261125-03"></script>
 <script defer src="/assets/sri-pacote03.js?v=20261127-01"></script>

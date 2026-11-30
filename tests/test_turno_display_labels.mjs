@@ -23,7 +23,12 @@ for(const [input,expected] of [
 
 // A alteração não pode trocar os valores internos usados nas relações e registros.
 assert.match(html,/const team=null,\{day,shift\}=syncShift\(\)/,'Operação e turno não são definidos por equipe na importação');
-assert.match(html,/state\.operations\.filter\(x=>x\.active\)\.map\(o=>`<option value="\$\{esc\(o\.id\)\}">\$\{esc\(window\.sriDisplayTurnoLabel\(o\.name\)\)\}<\/option>`\)/);
+assert.doesNotMatch(html,/sri-new-team-operation|sri-create-team/,'Cadastro rápido duplicado removido');
+const admin=fs.readFileSync(new URL('../assets/sri-integrated-improvements.js',import.meta.url),'utf8');
+assert.match(admin,/Operação<select id=\"sri-pack-operation\"/,'Operação separada no cadastro');
+assert.match(admin,/Turno<select id=\"sri-pack-shift\"/,'Turno separado no cadastro');
+assert.match(admin,/\['Manhã','Tarde','Noite'\]/,'Os três turnos estão disponíveis');
+assert.match(admin,/sri_manage_team_shift/,'Cadastro usa gravação atômica da equipe e turno');
 assert.match(html,/shift_label:shift,/,'Gravação de turno no banco deve preservar seu código original');
 assert.match(html,/shift:r\.shift_label,/,'Conferência de fechamento deve manter valor bruto para lógica interna');
 assert.match(html,/p_shift:shift/,'Planejamento deve manter o valor original informado');
