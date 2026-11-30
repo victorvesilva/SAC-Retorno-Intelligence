@@ -227,18 +227,17 @@ function distributionLayout(){
   if(!pane){
    pane=element('div',null,'dist-pane');pane.id='dist-pane-'+key;root.append(pane);
    const button=element('button',label,'dist-tab');button.type='button';button.dataset.distPane=key;
-   button.onclick=()=>window.distPane?.(key);nav.querySelector('[data-dist-pane="exports"]')?.before(button);
+   button.onclick=()=>window.distPane?.(key);nav.append(button);
   }
   if(content.parentElement!==pane)pane.append(content);
  }
  const filters=$('dist-query')?.closest('.dist-controls'),metrics=root.querySelector(':scope > .dist-kpis');
  if(filters&&metrics&&filters.nextElementSibling!==metrics)filters.after(metrics);
- const exports=nav.querySelector('[data-dist-pane="exports"]');if(exports)exports.textContent='Exportações e backup';
  const active=root.querySelector('.dist-pane.active');
  for(const button of nav.querySelectorAll('[data-dist-pane]'))button.setAttribute('aria-current',String('dist-pane-'+button.dataset.distPane===active?.id));
 }
 function settingsLayout(){
- const root=$('v20-settings'),monitor=$('sri-monitor-panel'),body=$('v20-settings-body');
+ const root=$('v20-settings'),monitor=$('sri-monitor-panel'),body=$('v20-settings-body'),contingency=$('v20-settings-contingency');
  const nav=root?.querySelector(':scope > .v20-row');if(!nav||!body)return;
  nav.classList.add('sri-layout-tabs');nav.setAttribute('aria-label','Configurações');
  let button=$('sri-settings-monitor');
@@ -247,9 +246,11 @@ function settingsLayout(){
   button.onclick=()=>{root.dataset.layoutSettings='monitor';settingsLayout();};nav.append(button);
  }
  if(button)button.hidden=!monitor;
- const active=!!monitor&&root.dataset.layoutSettings==='monitor';
- togglePanel(body,active);togglePanel(monitor,!active);
- if(button)button.setAttribute('aria-current',String(active));
+ const monitorActive=!!monitor&&root.dataset.layoutSettings==='monitor';
+ const contingencyActive=!monitorActive&&document.body.dataset.sriSettingsPage==='contingency';
+ togglePanel(body,monitorActive||contingencyActive);togglePanel(monitor,!monitorActive);togglePanel(contingency,!contingencyActive);
+ if(button)button.setAttribute('aria-current',String(monitorActive));
+ for(const item of nav.querySelectorAll('[data-v20^="settings"]'))item.setAttribute('aria-current',!monitorActive&&item.dataset.v20===(contingencyActive?'settingsContingency':document.body.dataset.sriSettingsPage==='goals'?'settingsGoals':'settingsUsers')?'page':'false');
 }
 function tableActions(){
  for(const [source,table]of [['v3-export-agents','v3-agent-body'],['export-details','details-body']]){

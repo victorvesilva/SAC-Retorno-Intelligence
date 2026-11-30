@@ -19,13 +19,6 @@
  #sri-boot-modal[data-state="error"] .sri-boot-progress:before{animation:none;width:100%;background:#ce824b}
  @keyframes sriBootSpin{to{transform:rotate(360deg)}}
  @keyframes sriBootSlide{from{transform:translateX(-42%)}to{transform:translateX(215%)}}
- #dist-pane-exports .v48-import-intro{display:flex!important;align-items:flex-start;border:1px solid #d7e5f8;border-left:3px solid #0b45b7;padding:14px 16px;border-radius:11px;background:#f5f9ff;margin:12px 0}
- #dist-pane-exports .v48-import-intro strong{font-size:13px;color:#173d6f}
- #dist-pane-exports .v48-import-intro p{font-size:11.75px;line-height:1.6;margin:5px 0;color:#577392}
- #dist-pane-exports label[for="dist-import-status-file"]{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;padding:10px 14px;min-height:39px;cursor:pointer}
- #dist-pane-exports #dist-status-import-feedback{display:inline!important;font-size:11.5px;color:#58718e;line-height:1.5}
- #dist-pane-exports #dist-status-review[hidden]{display:none!important}
- #dist-pane-exports #dist-status-review:not([hidden]){display:block!important;margin:12px 0}
  #dist-pane-exports .sri-contingency-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:12px 0 8px}
  #dist-pane-exports .sri-contingency-actions .dist-btn{min-height:40px}
  #dist-pane-exports .sri-contingency-section{border:1px solid #dce8f6;border-radius:11px;background:#f9fbff;padding:14px 16px;margin:14px 0}
