@@ -31,7 +31,8 @@ check(sql.includes("r.decision='return' AND r.review_responded_at IS NOT NULL")&
 check(sql.includes("pg_advisory_xact_lock(hashtextextended('sri-result-day:'")&&sql.includes('t.updated_at IS DISTINCT FROM p_expected'),'serialização de publicação e concorrência');
 check(sql.includes('REVOKE ALL ON private.sri_status_reconciliation FROM PUBLIC,anon,authenticated'),'tabela privada não exposta');
 check(sql.includes('sri_my_treatment_history')&&sql.includes('h.actor_id=auth.uid()'),'histórico limitado ao autor');
-check(cloud.includes('version===mutationVersion')&&cloud.includes('sri_reconciliation_counts'),'proteção contra consulta antiga e indicadores');
+check(cloud.includes('version===mutationVersion')&&cloud.includes('sri_list_reconciliation'),'proteção contra consulta antiga e conciliação');
+check(!cloud.includes('sri-reconcile-overview')&&!cloud.includes('sri_reconciliation_counts'),'resumo de conciliação removido da Gestão Operacional');
 check(html.includes('presença não foi confirmada')||html.includes('conciliação de presença não foi confirmada'),'falha de conciliação não é sucesso silencioso');
 check(theme.includes("dataset.sriTheme='light'"),'modo escuro desabilitado');
 console.log('TOTAL '+passed);
