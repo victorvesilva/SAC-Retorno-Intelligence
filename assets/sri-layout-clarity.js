@@ -184,7 +184,7 @@ function headers(){
   if(upload.parentElement!==actions)actions.append(upload);
  }
  const active=document.querySelector('.tab-content.active'),controls=$('global-controls');
- if(active&&controls&&['overview','priorities','intelligence','agents','details'].includes(active.id)){
+ if(active&&controls&&['priorities','intelligence','agents','details'].includes(active.id)){
   const anchor=active.querySelector(':scope > .v46-subtabs,:scope > .v49-tabs,:scope > .v20-module-tabs')||active.querySelector(':scope > .sri-module-header');
   if(anchor&&anchor.nextElementSibling!==controls)anchor.after(controls);
  }

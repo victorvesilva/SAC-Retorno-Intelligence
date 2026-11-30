@@ -21,7 +21,7 @@ window.addEventListener('error',event=>window.layoutErrors.push(event.message));
 window.switchTab=id=>{
  ui.tab=id;
  document.querySelectorAll('.tab-content').forEach(el=>el.classList.toggle('active',el.id===id));
- document.getElementById('global-controls').hidden=!['overview','details','agents','intelligence','priorities'].includes(id);
+ document.getElementById('global-controls').hidden=!['details','agents','intelligence','priorities'].includes(id);
 };
 document.getElementById('v20-login')?.remove();
 document.getElementById('reports').insertAdjacentHTML('beforeend',
@@ -59,7 +59,11 @@ try {
   assert.equal(await run("document.getElementById('hero-upload').closest('.tab-content').id"),'overview','Atalho de importação preservado');
   for(const id of ['overview','details','agents','intelligence','priorities']){
    await run(`window.switchTab('${id}')`);
-   await page.waitFor(`document.getElementById('global-controls').parentElement.id==='${id}'`);
+   if(id==='overview'){
+    assert.equal(await run("getComputedStyle(document.getElementById('global-controls')).display"),'none','Filtros gerais ocultos na Gestão Operacional');
+    assert.equal(await run("getComputedStyle(document.getElementById('state-banner')).display"),'none','Aviso de importação oculto na Gestão Operacional');
+    assert.equal(await run("document.getElementById('sri-reconcile-overview')===null"),true,'Resumo de conciliação fora da Gestão Operacional');
+   }else await page.waitFor(`document.getElementById('global-controls').parentElement.id==='${id}'`);
    assert.equal(await run(`document.getElementById('${id}').firstElementChild.classList.contains('sri-module-header')`),true,'Título antes dos filtros em '+id);
    await run('window.sriInstallMenuHelp()');
    const help=id==='priorities'?'#sri-priority-score-help':'#'+id+' .sri-menu-help-button';

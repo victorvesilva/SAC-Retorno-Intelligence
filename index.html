@@ -146,6 +146,7 @@ body{font-weight:400;letter-spacing:-.13px}.nav-link{font-weight:650}.section-he
 
 /* Exibir filtros globais somente nas visões analíticas; módulos operacionais usam controles próprios. */
 #global-controls[hidden],#state-banner[hidden]{display:none!important}
+.v5-app:has(#overview.active) #global-controls,.v5-app:has(#overview.active) #state-banner{display:none!important}
 #global-controls{margin-bottom:0}
 
 /* SAC Pulse 3.5: visão gerencial de distribuição – dados reais da carteira única */
@@ -2440,7 +2441,7 @@ async function process(){if(window.sriIsPublishing?.()){alert('Aguarde a publica
 function setupDrop(which){let node=document.getElementById('drop-'+which),input=document.getElementById('file-'+which);input.addEventListener('change',e=>loadFile(which,e.target.files?.[0]));node.addEventListener('dragover',e=>{e.preventDefault();node.classList.add('drag')});node.addEventListener('dragleave',()=>node.classList.remove('drag'));node.addEventListener('drop',e=>{e.preventDefault();node.classList.remove('drag');loadFile(which,e.dataTransfer.files?.[0])})}
 function loadFile(type,f){if(!f)return;if(!/\.csv$/i.test(f.name)){alert('Selecione um arquivo CSV.');return}window.sriMarkLocalUploadStaged?.();ui.files[type]=f;const node=document.getElementById('drop-'+type);node.classList.add('file-ok');node.querySelector('strong').textContent=(type==='sac'?'01 · Base SAC':'02 · Base ATIVO')+' ✓';document.getElementById('filename-'+type).textContent=f.name+' · '+(f.size/1024/1024).toFixed(1)+' MB';document.getElementById('process-btn').disabled=!(ui.files.sac&&ui.files.ativo)}
 function v46SetPane(pane){const requested=['quality','reconcile'].includes(pane)?pane:'records';document.querySelectorAll('.v46-subtab').forEach(btn=>{const active=btn.dataset.v46Pane===requested;btn.classList.toggle('active',active);btn.setAttribute('aria-selected',String(active))});document.querySelectorAll('.v46-pane').forEach(el=>el.classList.toggle('active',el.id==='v46-pane-'+requested));if(ui.tab==='details')document.getElementById('global-controls').hidden=(requested==='quality'||requested==='reconcile');}
-function switchTab(tab){const requestedQuality=tab==='quality';if(tab==='operations')tab='overview';if(tab==='bko'||tab==='compare') {v49Pane=tab==='bko'?'bko':'evolucao';tab='intelligence'}if(requestedQuality)tab='details';ui.tab=tab;document.body.dataset.sriModule=tab;document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));document.querySelectorAll('.tab-content').forEach(x=>x.classList.toggle('active',x.id===tab));const analytical=new Set(['overview','operations','priorities','agents','intelligence','details']).has(tab);document.getElementById('global-controls').hidden=!analytical;document.getElementById('state-banner').hidden=(tab!=='overview'||ui.live);if(tab==='details')v46SetPane(requestedQuality?'quality':'records');if(tab==='intelligence'){v49SetPane(v49Pane);v49Render()}window.scrollTo({top:0,behavior:'smooth'})}
+function switchTab(tab){const requestedQuality=tab==='quality';if(tab==='operations')tab='overview';if(tab==='bko'||tab==='compare') {v49Pane=tab==='bko'?'bko':'evolucao';tab='intelligence'}if(requestedQuality)tab='details';ui.tab=tab;document.body.dataset.sriModule=tab;document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));document.querySelectorAll('.tab-content').forEach(x=>x.classList.toggle('active',x.id===tab));const analytical=new Set(['priorities','agents','intelligence','details']).has(tab);document.getElementById('global-controls').hidden=!analytical;document.getElementById('state-banner').hidden=true;if(tab==='details')v46SetPane(requestedQuality?'quality':'records');if(tab==='intelligence'){v49SetPane(v49Pane);v49Render()}window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('.v46-subtab').forEach(btn=>btn.addEventListener('click',()=>v46SetPane(btn.dataset.v46Pane)));
 function csvDownload(rows,filename){const content='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/^[\t\r\n ]*([=+@-])/,(whole,lead)=>"'"+whole).replace(/"/g,'""')+'"').join(';')).join('\r\n');const a=document.createElement('a');const uri=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));a.href=uri;a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(uri);a.remove()},800)}
 function exportMetrics(){if(!ui.live)return;let d=currentData();let arr=[['Indicador','Quantidade'],['Total monitorado',d.total],['SAC Retorno',(d.categories.P||{}).RETORNO||0],['WhatsSAC',(d.categories.P||{}).WHATSSAC||0],['Vencendo hoje',(d.categories.AQ||{})['VENCE HOJE']||0],['D6 SAC Retorno',sumMap(d.d6)],['Backlog SAC Retorno',sumMap(d.backlog)],[],['Operadora','Registros'],...sorted(d.categories.Y||{}),[],['Área','Registros'],...sorted(d.categories.AD||{}),[],['Fila','Registros'],...sorted(d.categories.BC||{}),[],['SLA','Registros'],...sorted(d.categories.AP||{})];csvDownload(arr,'indicadores_sac_retorno_'+iso(ui.reference)+'.csv')}
@@ -6002,7 +6003,7 @@ switchTab=function(tab){
  if(effective==='v20-daily-performance')window.sriDailyPerformanceOpen?.();
  if(effective==='distribution')void window.sriCloudTreatmentRefresh?.();
  document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.tab===(NAV_PARENT[tab]||tab)));
- document.getElementById('global-controls').hidden=effective.startsWith('v20-')||!['overview','priorities','intelligence','agents','details'].includes(effective);
+ document.getElementById('global-controls').hidden=effective.startsWith('v20-')||!['priorities','intelligence','agents','details'].includes(effective);document.getElementById('state-banner').hidden=true;
  if(effective.startsWith('v20-')){document.querySelector('.hero').style.display='none';document.getElementById('state-banner').hidden=true}else document.querySelector('.hero').style.display='';
  if(effective==='v20-mine'){if(mineMode==='pending')renderOperatorPending();else renderMine(mineMode==='history')}
  /* H-02: desempenho nunca exibido ao Operador. */if(effective==='overview')v20GoalsRenderOverview();if(effective==='intelligence'&&v49Pane==='metas')v20RenderGoalPerformance();
@@ -8356,7 +8357,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-connection-status.js?v=20261123"></script>
 <script defer src="/assets/sri-mobile-navigation.js?v=20261124-01"></script>
 <script defer src="/assets/sri-integrated-improvements.js?v=20261124-02"></script>
-<script src="/assets/sri-cloud-treatments.js?v=20261127-02"></script>
+<script src="/assets/sri-cloud-treatments.js?v=20261130-01"></script>
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261125-03"></script>
 <script defer src="/assets/sri-pacote03.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
@@ -8364,7 +8365,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-daily-performance.js?v=20261127-01"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261127-08">
-<script defer src="/assets/sri-layout-clarity.js?v=20261127-03"></script>
+<script defer src="/assets/sri-layout-clarity.js?v=20261130-01"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
