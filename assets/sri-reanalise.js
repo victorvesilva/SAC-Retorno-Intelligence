@@ -476,7 +476,7 @@ function raAreaOptions(areas,query=''){
   .sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR',{sensitivity:'base'})||String(a.code).localeCompare(String(b.code),'pt-BR'));
 }
 function raAreaPicker(root,areas){
- root.innerHTML='<div class="ra-field"><label for="ra-area-search">Área responsável <span aria-hidden="true">*</span></label><div class="ra-combobox"><div class="ra-combo-input"><span aria-hidden="true">⌕</span><input id="ra-area-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ra-area-list" autocomplete="off" placeholder="Pesquisar área por nome ou código..." required><button type="button" class="ra-combo-clear" id="ra-area-clear" aria-label="Limpar área">×</button></div><input id="ra-area" type="hidden" value=""><div id="ra-area-list" class="ra-area-list" role="listbox" aria-label="Áreas disponíveis" hidden></div></div><small id="ra-area-hint" class="ra-field-hint">Selecione uma área da lista.</small></div>';
+ root.innerHTML='<div class="ra-field"><label for="ra-area-search">Área responsável <span aria-hidden="true">*</span></label><div class="ra-combobox"><div class="ra-combo-input"><span aria-hidden="true">⌕</span><input id="ra-area-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ra-area-list" aria-describedby="ra-area-hint" autocomplete="off" placeholder="Pesquisar área por nome ou código..." required><button type="button" class="ra-combo-clear" id="ra-area-clear" aria-label="Limpar área">×</button></div><input id="ra-area" type="hidden" value=""><div id="ra-area-list" class="ra-area-list" role="listbox" aria-label="Áreas disponíveis" hidden></div></div><small id="ra-area-hint" class="ra-field-hint">Selecione uma área da lista.</small></div>';
  const input=$('ra-area-search'),list=$('ra-area-list'),hidden=$('ra-area'),hint=$('ra-area-hint'),clear=$('ra-area-clear');
  let visible=[],active=-1;
  function close(){list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1}
@@ -512,7 +512,7 @@ function raAreaPicker(root,areas){
    e.preventDefault();if(active>=0)choose(visible[active]);else if(visible.length===1)choose(visible[0]);
   }else if(e.key==='Tab')close();
  });
- input.addEventListener('blur',()=>{setTimeout(()=>{if(!root.contains(document.activeElement))close()},0)});
+ root.addEventListener('focusout',()=>{setTimeout(()=>{if(!root.contains(document.activeElement))close()},0)});
 }
 function raModalDate(value){return value?dateFmt(value).replace(',',''):'—'}
 function raFieldData(row,keys){return '<dl class="ra-detail-grid">'+keys.map(k=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(sourceDisplay(row,k))+'</dd></div>').join('')+'</dl>'}
