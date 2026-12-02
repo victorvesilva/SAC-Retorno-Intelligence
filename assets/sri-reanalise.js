@@ -13,7 +13,7 @@ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUp
 const fmt=v=>new Intl.NumberFormat('pt-BR').format(v||0);
 const dateFmt=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const dayKey=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
-const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,period:dayKey(Date.now()),epoch:0,busy:false};
+const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,showAllColumns:false,period:dayKey(Date.now()),epoch:0,busy:false};
 function elapsed(row,now=Date.now()){if(row.treated_at&&row.treated_age_seconds!=null)return Number(row.treated_age_seconds)/3600;return Math.max(0,(+(row.treated_at?new Date(row.treated_at):new Date(now))-+new Date(row.opened_at))/3600000)}
 function critical(row,now){const h=elapsed(row,now);return h<=6?'Baixo':h<=12?'Médio':h<=18?'Alto':'Crítico'}
 function critHTML(row){const level=critical(row);return '<span class="status-badge '+({Baixo:'s-green','Médio':'ra-yellow',Alto:'s-danger','Crítico':'ra-dark-red'}[level])+'">'+level+'</span>'}
@@ -24,11 +24,54 @@ function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
 async function rpc(name,args={}){const {data,error}=await state.client.rpc(name,args);if(error)throw Error(error.message);return data}
 async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){const {data,error}=await state.client.from(table).select('*').order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
-function clear(){state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.busy=false;for(const id of ['ra-import-panel','ra-overview-panel','v20-reanalise','ra-modal'])$(id)?.remove();}
+function clear(){state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.busy=false;for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal'])$(id)?.remove();}
 function style(){if($('ra-style'))return;const s=document.createElement('style');s.id='ra-style';s.textContent='.ra-yellow{background:#fff3bf;color:#805900}.ra-dark-red{background:#791b25;color:white}.ra-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}.ra-filter-grid .v20-field select,.ra-filter-grid .v20-field input{width:100%;min-width:0}.ra-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0}.ra-kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;color:var(--ink);cursor:pointer}.ra-kpi b{display:block;font-size:23px;color:var(--navy);margin-top:6px}.ra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ra-fields dt{font-size:11px;color:var(--muted);margin-bottom:4px}.ra-fields dd{margin:0;overflow-wrap:anywhere}.ra-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:white}.ra-modal::backdrop{background:#10274999}.ra-modal textarea{min-height:110px;width:100%;box-sizing:border-box}.ra-modal select,.ra-modal input{width:100%;box-sizing:border-box}.ra-section .table-scroll{max-height:560px}.ra-section details{margin-top:12px}.ra-section select[multiple]{min-height:100px}.ra-empty{padding:16px;color:var(--muted)}.ra-section h3{margin-top:20px}';document.head.append(s)}
-function install(){style();if(!$('v20-reanalise')){const sec=document.createElement('section');sec.id='v20-reanalise';sec.className='tab-content fade-in v20-tab ra-section';sec.innerHTML='<div class="v20-between"><div><div class="eyebrow">SAC REANÁLISE</div><h2 id="ra-title">Distribuição SAC Reanálise</h2><p class="v20-muted">Esteira independente do SAC Retorno. O SIGO continua sendo a fonte oficial.</p></div><button class="v20-button secondary" id="ra-refresh" type="button">Atualizar visão</button></div><p role="status" id="ra-message" aria-live="polite"></p><div id="ra-dashboard"></div><div id="ra-controls"></div><div id="ra-table"></div>';document.querySelector('#v20-mine')?.after(sec);$('ra-refresh').onclick=()=>refresh().catch(reportError);}
-if(canManage()&&!$('ra-import-panel')){const panel=document.createElement('section');panel.id='ra-import-panel';panel.className='v20-panel ra-section';panel.innerHTML='<h3>Importar SAC Reanálise</h3><p class="v20-muted">Atualização a cada hora por nova extração XLSX. Apenas os motivos de Reanálise são processados; a base original não é enviada ao servidor.</p><div class="ra-actions"><input id="ra-file" type="file" accept=".xlsx"><button class="v20-button" type="button" id="ra-import">Processar SAC Reanálise</button></div><p id="ra-import-message" role="status"></p><div id="ra-import-history"></div>';$('import')?.append(panel);$('ra-import').onclick=()=>importFile().catch(reportError);}
-if(canManage()&&!$('ra-overview-panel')){const p=document.createElement('section');p.id='ra-overview-panel';p.className='v20-panel ra-section';p.innerHTML='<h3>SAC Reanálise — indicadores</h3><div id="ra-overview-kpis"></div><button type="button" class="v20-button secondary" id="ra-overview-link">Abrir Distribuição SAC Reanálise</button>';$('overview')?.append(p);$('ra-overview-link').onclick=()=>window.switchTab('v20-reanalise');}
+function renderImportFileState(){
+ const input=$('ra-file'),selected=input?.files?.[0]||null,drop=$('ra-drop');
+ if(drop)drop.classList.toggle('file-ok',!!selected);
+ if($('ra-file-name'))$('ra-file-name').textContent=selected?selected.name:'Nenhum arquivo selecionado';
+ if($('ra-remove'))$('ra-remove').disabled=!selected;
+ if($('ra-import'))$('ra-import').disabled=!selected||state.busy;
+}
+function install(){
+ style();
+ if(!$('v20-reanalise')){
+  const sec=document.createElement('section');
+  sec.id='v20-reanalise';sec.className='tab-content fade-in v20-tab ra-section';
+  sec.innerHTML='<div class="section-heading"><div><h2 id="ra-title">Distribuição SAC Reanálise</h2><p>Controle de protocolos, responsáveis, criticidade e tratativas.</p></div><span class="mini-pill">OPERAÇÃO EXCLUSIVA</span></div>'+
+   '<div class="ra-intro"><p>Carteira independente do SAC Retorno. Os dados oficiais dos protocolos permanecem no SIGO.</p><button class="dist-btn" id="ra-refresh" type="button">Atualizar carteira</button></div>'+
+   '<p role="status" id="ra-message" aria-live="polite"></p>'+
+   '<div id="ra-dashboard"></div><section id="ra-controls" class="dist-panel"></section><section id="ra-table" class="dist-panel"></section>';
+  document.querySelector('#v20-mine')?.after(sec);
+  $('ra-refresh').onclick=()=>refresh().catch(reportError);
+ }
+ if(canManage()&&!$('ra-import-panel')){
+  const grid=$('import')?.querySelector('.source-unified .upload-grid');
+  if(grid){
+   grid.classList.add('ra-three-sources');
+   const card=document.createElement('div');card.className='source-upload ra-source-upload';card.id='ra-import-panel';
+   card.innerHTML='<label class="dropzone" id="ra-drop" for="ra-file">'+
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h7l4 4v14H5V3h3"/><path d="M15 3v5h5"/><path d="M12 17V10m0 0-3 3m3-3 3 3"/></svg>'+
+    '<strong>Base SAC Reanálise</strong><small id="ra-file-name">Nenhum arquivo selecionado</small><input id="ra-file" type="file" accept=".xlsx" hidden></label>'+
+    '<button type="button" id="ra-remove" class="remove-file-action" disabled>Remover Reanálise</button>'+
+    '<div class="ra-upload-footer"><p class="ra-upload-footnote">Importação independente dos arquivos SAC + ATIVO. Formato XLSX.</p><button class="btn btn-primary" id="ra-import" type="button" disabled>Processar Reanálise</button><p id="ra-import-message" role="status" aria-live="polite"></p></div>';
+   grid.append(card);
+   const history=document.createElement('details');history.id='ra-import-history-details';history.className='source-details';history.innerHTML='<summary>Histórico de importações SAC Reanálise <span class="mini-pill">Atualizações por hora</span></summary><div id="ra-import-history"></div>';
+   grid.after(history);
+   $('ra-file').addEventListener('change',()=>{$('ra-import-message').textContent='';renderImportFileState()});
+   $('ra-remove').onclick=()=>{$('ra-file').value='';$('ra-import-message').textContent='';renderImportFileState()};
+   $('ra-import').onclick=()=>importFile().catch(reportError);
+   const drop=$('ra-drop');
+   for(const name of ['dragenter','dragover'])drop.addEventListener(name,e=>{e.preventDefault();drop.classList.add('drag')});
+   for(const name of ['dragleave','drop'])drop.addEventListener(name,e=>{e.preventDefault();drop.classList.remove('drag')});
+   drop.addEventListener('drop',e=>{const file=e.dataTransfer?.files?.[0];if(!file)return;if(!/\.xlsx$/i.test(file.name)){$('ra-import-message').textContent='Selecione um arquivo XLSX.';return}const dt=new DataTransfer();dt.items.add(file);$('ra-file').files=dt.files;renderImportFileState()});
+  }
+ }
+ if(canManage()&&!$('ra-overview-panel')){
+  const p=document.createElement('section');p.id='ra-overview-panel';p.className='v20-panel ra-section';
+  p.innerHTML='<div class="v20-between"><div><h3>SAC Reanálise</h3><p class="v20-muted">Indicadores da operação e distribuição independente.</p></div><button type="button" class="v20-button secondary" id="ra-overview-link">Abrir distribuição</button></div><div id="ra-overview-kpis"></div>';
+  $('overview')?.append(p);$('ra-overview-link').onclick=()=>window.switchTab('v20-reanalise');
+ }
 }
 function decodeXML(v){return String(v??'').replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g,(_,x)=>x[0]==='#'?String.fromCodePoint(x[1]==='x'?parseInt(x.slice(2),16):parseInt(x.slice(1),10)):({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[x]))}
 function column(s){let n=0;for(const c of s.match(/^[A-Z]+/)?.[0]||'')n=n*26+c.charCodeAt(0)-64;return n-1}
@@ -46,7 +89,7 @@ const obj={protocol:id,source,opened_at:stamp(source['Data Hora Abertura']),dead
 const prev=found.get(id);if(prev){if(fields.some(k=>prev.source[k]!==source[k])){conflicts.add(id);found.delete(id)}}else if(!conflicts.has(id))found.set(id,obj);
 if(n%10000===0){onProgress(n);await new Promise(r=>setTimeout(r,0));}
 }if(!header)throw Error('Planilha vazia.');return {rows:[...found.values()],eligible,conflicts:[...conflicts],incomplete:incomplete||n>=150001||/Exported data exceeded the allowed volume/i.test(xml.slice(-5000)),total:n-1};}
-async function importFile(){if(!canManage()||state.busy)return;const file=$('ra-file')?.files?.[0];if(!file)throw Error('Selecione uma extração XLSX.');const epoch=state.epoch;const b=$('ra-import'),msg=$('ra-import-message');b.disabled=true;state.busy=true;try{msg.textContent='Lendo planilha localmente…';const p=await parse(file,n=>{if(epoch===state.epoch)msg.textContent=fmt(n)+' linhas verificadas…'});if(epoch!==state.epoch)return;const summary=fmt(p.rows.length)+' protocolos elegíveis únicos; '+fmt(p.conflicts.length)+' registros com conflito excluídos da atualização.'+(p.incomplete?' Extração possivelmente incompleta: nenhum registro ausente será encerrado.':'');msg.textContent=summary;if(!p.rows.length)return;if(!confirm(summary+'\nConfirmar importação?'))return;const r=await rpc('sri_ra_import',{p_name:file.name,p_rows:p.rows,p_incomplete:p.incomplete,p_conflicts:p.conflicts.length});if(epoch!==state.epoch)return;await refresh();msg.textContent=summary+' Importados: '+fmt(r.new)+' novos; '+fmt(r.updated)+' atualizados.';if(p.conflicts.length)msg.textContent+=' Revisar registros: '+p.conflicts.join(', ');}finally{if(epoch===state.epoch){state.busy=false;b.disabled=false;}}}
+async function importFile(){if(!canManage()||state.busy)return;const file=$('ra-file')?.files?.[0];if(!file)throw Error('Selecione uma extração XLSX.');const epoch=state.epoch;const b=$('ra-import'),msg=$('ra-import-message');b.disabled=true;state.busy=true;try{msg.textContent='Lendo planilha localmente…';const p=await parse(file,n=>{if(epoch===state.epoch)msg.textContent=fmt(n)+' linhas verificadas…'});if(epoch!==state.epoch)return;const summary=fmt(p.rows.length)+' protocolos elegíveis únicos; '+fmt(p.conflicts.length)+' registros com conflito excluídos da atualização.'+(p.incomplete?' Extração possivelmente incompleta: nenhum registro ausente será encerrado.':'');msg.textContent=summary;if(!p.rows.length)return;if(!confirm(summary+'\nConfirmar importação?'))return;const r=await rpc('sri_ra_import',{p_name:file.name,p_rows:p.rows,p_incomplete:p.incomplete,p_conflicts:p.conflicts.length});if(epoch!==state.epoch)return;await refresh();$('ra-file').value='';renderImportFileState();msg.textContent=summary+' Importados: '+fmt(r.new)+' novos; '+fmt(r.updated)+' atualizados.';if(p.conflicts.length)msg.textContent+=' Revisar registros: '+p.conflicts.join(', ');}finally{if(epoch===state.epoch){state.busy=false;renderImportFileState();}}}
 async function refresh(){const e=state.epoch;if(!state.profile)return;const result=await Promise.all([pageRows('sri_ra_protocols','protocol'),canManage()?rpc('sri_ra_candidates'):[],pageRows('sri_ra_areas','code'),canManage()?pageRows('sri_ra_imports','id'):[]]);if(e!==state.epoch)return;[state.rows,state.candidates,state.areas,state.imports]=result;state.selected=new Set([...state.selected].filter(id=>state.rows.some(r=>r.protocol===id&&!r.treated_at&&!isClosed(r))));render();if($('ra-message'))$('ra-message').textContent='Atualizado em '+dateFmt(Date.now());}
 function status(row){return row.treated_at?'Tratado':isClosed(row)?'Concluído no SIGO':row.assigned_to?'Distribuído':'Não distribuído'}
 function metrics(rows){const pend=rows.filter(r=>!r.treated_at&&!isClosed(r));const tr=rows.filter(r=>r.treated_at);const proc=tr.filter(r=>r.outcome==='Procedente').length;return {total:rows.length,distributed:rows.filter(r=>r.assigned_to).length,unassigned:pend.filter(r=>!r.assigned_to).length,treated:tr.length,pending:pend.length,proc,improc:tr.length-proc,closed:rows.filter(isClosed).length,percent:rows.length?Math.round(tr.length*1000/rows.length)/10:0,avg:tr.length?Math.round(tr.reduce((a,r)=>a+elapsed(r)*60,0)/tr.length):0,late:pend.filter(r=>r.deadline_at&&Date.parse(r.deadline_at)<Date.now()).length}}
