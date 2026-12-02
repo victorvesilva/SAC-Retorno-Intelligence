@@ -2064,7 +2064,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <div class="v52-daily-head"><div><h3>Histórico de extrações SAC + ATIVO</h3><p>Rodadas da base operacional: evolução da carteira, novas entradas e ausências. A ausência isolada neste painel não equivale automaticamente a FINALIZADO.</p></div>
 <div class="v52-actions"><label for="v52-day-choice">Dia</label><select aria-label="Selecionar dia do histórico" id="v52-day-choice"></select><button class="light-button v54-clear-trigger" title="Limpa filtros de todas as áreas do sistema" type="button">Limpar filtros gerais</button><button class="light-button" id="v52-export-day" type="button">Exportar histórico CSV</button></div></div>
 <div class="v52-cards" id="v52-day-cards"></div>
-<div class="v52-chart-shell"><div class="v52-chart-title">Carteira por horário</div><div id="v52-day-chart"></div><div class="v52-legend">Cada coluna representa uma rodada SAC + ATIVO. Para FINALIZADOS (CD_STATUS 12 ausente das duas fontes), consulte o Fechamento Diário.</div></div>
+<div class="v52-chart-shell"><div class="v52-chart-title">Carteira por horário</div><div id="v52-day-chart"></div><div class="v52-legend">Cada coluna representa uma rodada SAC + ATIVO. A ausência isolada não comprova a conclusão de um protocolo.</div></div>
 <div class="v52-table-wrap"><table class="v52-table"><thead><tr><th>Rodada</th><th>Carteira única</th><th>Novos</th><th>Ausentes</th><th>Alterados</th><th>Retornos filial</th><th>Mantidos</th><th>Detalhes</th></tr></thead><tbody id="v52-day-table"></tbody></table></div>
 <div class="v52-details" hidden="" id="v52-day-detail"></div>
 <p class="v52-note" id="v52-daily-note">O histórico é atualizado a cada processamento.</p>
@@ -5931,7 +5931,7 @@ function msg(t){try{v2Toast(t)}catch(e){alert(t)}}
 function requireRole(manage=false,admin=false){if(!current)throw Error('Faça login primeiro.');if(manage&&!authManager())throw Error('Permissão de supervisão necessária.');if(admin&&role()!=='admin')throw Error('Ação exclusiva do Gestor/ADM.')}
 const NAV_GROUPS=[
  {id:'ops',title:'OPERAÇÃO DIÁRIA',label:'Operação diária',icon:'activity',first:'overview',items:[['overview','Gestão Operacional','activity'],['distribution','Distribuição','users'],['v20-reanalise','Distribuição SAC Reanálise','users'],['priorities','Central de Prioridades','alert'],['agents','Carteira por Operador','user-card']]},
- {id:'results',title:'ACOMPANHAMENTO E RESULTADOS',label:'Acompanhamento e resultados',icon:'line',first:'v20-closure',items:[['v20-daily-performance','Desempenho diário','line'],['v20-closure','Fechamento Operacional','clock'],['intelligence','Inteligência e Tendências','line'],['reports','Central de Relatórios','file']]},
+ {id:'results',title:'ACOMPANHAMENTO E RESULTADOS',label:'Acompanhamento e resultados',icon:'line',first:'v20-daily-performance',items:[['v20-daily-performance','Desempenho diário','line'],['intelligence','Inteligência e Tendências','line'],['reports','Central de Relatórios','file']]},
  {id:'quality',title:'DADOS E QUALIDADE',label:'Dados e qualidade',icon:'shield',first:'import',items:[['import','Importar Bases','upload'],['details','Base e Qualidade','shield']]},
  {id:'admin',title:'ADMINISTRAÇÃO',label:'Administração',icon:'settings',first:'v20-settings',items:[['v20-settings','Configurações','settings']]}
 ];
@@ -5968,7 +5968,7 @@ function syncNavigation(){const selected=selectedNavTab();const effective=role()
 }
 function sectionTabs(items){return `<nav class="v20-module-tabs" aria-label="Navegação interna">${items.map(([tab,label])=>`<button type="button" data-v20-go="${tab}" class="v20-module-tab">${esc(label)}</button>`).join('')}</nav>`}
 function addSectionTabs(){
- const maps=[['overview',[['overview','Visão geral'],['v20-pending','Pendências e Ações']]],['v20-pending',[['overview','Visão geral'],['v20-pending','Pendências e Ações']]],['details',[['details','Base e Qualidade'],['v20-alerts','Conciliação e Alertas']]],['v20-alerts',[['details','Base e Qualidade'],['v20-alerts','Conciliação e Alertas']]],['reports',[['reports','Relatórios especializados'],['v20-catalog','Consultas e exportações']]],['v20-catalog',[['reports','Relatórios especializados'],['v20-catalog','Consultas e exportações']]]];
+ const maps=[['details',[['details','Base e Qualidade'],['v20-alerts','Conciliação e Alertas']]],['v20-alerts',[['details','Base e Qualidade'],['v20-alerts','Conciliação e Alertas']]],['reports',[['reports','Relatórios especializados'],['v20-catalog','Consultas e exportações']]],['v20-catalog',[['reports','Relatórios especializados'],['v20-catalog','Consultas e exportações']]]];
  for(const [id,items] of maps){const s=$(id);if(s&&!s.querySelector(':scope > .v20-module-tabs'))s.insertAdjacentHTML('afterbegin',sectionTabs(items))}
 }
 function addNav(){buildNav();addSectionTabs();
@@ -5986,6 +5986,8 @@ function closeAccountMenu(){const pop=$('v20-account-popover'),toggle=$('v20-acc
 const originalSwitch=switchTab;
 switchTab=function(tab){
  if(!current)return;
+ // Ocultação temporária de módulos; regras de negócio e registros continuam intactos.
+ if(tab==='v20-closure')tab='v20-daily-performance';if(tab==='v20-pending')tab='overview';
  const operator=role()==='operator';
  if(current.serverRole==='operator_reanalise'){if(tab!=='v20-account')tab='v20-reanalise';originalSwitch(tab);document.querySelector('.hero').style.display='none';document.getElementById('global-controls').hidden=true;if(tab==='v20-account'){renderAccount();window.sriPackAppearance?.($('v20-account-body'));}closeAccountMenu();syncNavigation();return;}
  if(operator&&!['v20-mine','v20-mine-history','v20-operator-pending','v20-account'].includes(tab)) {tab='v20-mine';msg('Acesso limitado à sua carteira.')}
@@ -6457,7 +6459,7 @@ function setupImportGuard(){const btn=$('process-btn');if(!btn)return;
  // Estado local de importações utilizado apenas em homologação offline.
 }
 // Catálogo de relatórios: fonte única; outros relatórios legados preservados.
-function renderCatalog(){requireRole(true);$('v20-catalog-body').innerHTML=`<div class="v20-panel"><div class="v20-controls"><label class="v20-field">Tipo de relatório<select id="v20-report-type"><option value="productivity">Produtividade e tratativas</option><option value="distribution">Distribuição e responsáveis</option><option value="distribution_events">Movimentações de distribuição (histórico)</option><option value="hourly">Evolução por horário</option><option value="daily">Fechamento diário</option><option value="quality">Conciliação e decisões</option><option value="access">Acessos por equipe</option></select></label><label class="v20-field">Data<input type="date" id="v20-report-day" value="${dayKey()}"></label><label class="v20-field">Equipe<select id="v20-report-team" ${role()==='supervisor'?'disabled':''}>${teamFilter()}</select></label>${action('Consultar prévia','previewReport')}${action('Exportar CSV','exportReport',true)}</div></div><div class="v20-saneamento-hint">A consulta <b>Distribuição e responsáveis</b> representa a carteira <b>atual</b>, independentemente da data. Para consultar o período, selecione <b>Movimentações de distribuição (histórico)</b>. Os indicadores por equipe dependem da identificação do responsável na origem.</div><div id="v20-report-preview"></div>${note('Consultas e exportações complementam os relatórios especializados no mesmo módulo, utilizando as mesmas fontes de dados.')}`;const t=$('v20-report-team');if(role()==='supervisor')t.value=current.team;else t.value='all';previewReport()}
+function renderCatalog(){requireRole(true);$('v20-catalog-body').innerHTML=`<div class="v20-panel"><div class="v20-controls"><label class="v20-field">Tipo de relatório<select id="v20-report-type"><option value="productivity">Produtividade e tratativas</option><option value="distribution">Distribuição e responsáveis</option><option value="distribution_events">Movimentações de distribuição (histórico)</option><option value="hourly">Evolução por horário</option><option value="quality">Conciliação e decisões</option><option value="access">Acessos por equipe</option></select></label><label class="v20-field">Data<input type="date" id="v20-report-day" value="${dayKey()}"></label><label class="v20-field">Equipe<select id="v20-report-team" ${role()==='supervisor'?'disabled':''}>${teamFilter()}</select></label>${action('Consultar prévia','previewReport')}${action('Exportar CSV','exportReport',true)}</div></div><div class="v20-saneamento-hint">A consulta <b>Distribuição e responsáveis</b> representa a carteira <b>atual</b>, independentemente da data. Para consultar o período, selecione <b>Movimentações de distribuição (histórico)</b>. Os indicadores por equipe dependem da identificação do responsável na origem.</div><div id="v20-report-preview"></div>${note('Consultas e exportações complementam os relatórios especializados no mesmo módulo, utilizando as mesmas fontes de dados.')}`;const t=$('v20-report-team');if(role()==='supervisor')t.value=current.team;else t.value='all';previewReport()}
 function exportReport(){const r=reportRows();exportData([r.cols,...r.rows],`SAC_Relatorio_${r.type}_${r.d}.csv`)}
 // Amostra sintética apenas para homologar o fluxo sem expor bases pessoais.
 function loadSample(){requireRole(true);if(location.protocol==='https:')throw Error('Carga fictícia desabilitada no ambiente publicado. Importe os arquivos SAC e ATIVO pelo módulo de Importação.');if(ui.live&&!confirm('Já existe uma carteira carregada neste navegador. Substituir apenas para demonstração?'))return;
@@ -8344,15 +8346,15 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-connection-status.js?v=20261123"></script>
 <script defer src="/assets/sri-mobile-navigation.js?v=20261124-01"></script>
 <script defer src="/assets/sri-integrated-improvements.js?v=20261130-01"></script>
-<script src="/assets/sri-cloud-treatments.js?v=20261130-01"></script>
+<script src="/assets/sri-cloud-treatments.js?v=20261202-09"></script>
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261125-03"></script>
 <script defer src="/assets/sri-pacote03.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
-<script defer src="/assets/sri-p03-reporting.js?v=20261127-01"></script>
+<script defer src="/assets/sri-p03-reporting.js?v=20261202-09"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261127-01"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
-<link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261127-08">
-<script defer src="/assets/sri-layout-clarity.js?v=20261202-06"></script>
+<link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261202-09">
+<script defer src="/assets/sri-layout-clarity.js?v=20261202-09"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
@@ -8361,7 +8363,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261202-01">
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
-<script defer src="/assets/sri-reanalise-reports.js?v=20261202-01"></script>
+<script defer src="/assets/sri-reanalise-reports.js?v=20261202-09"></script>
 <script defer src="/assets/sri-reanalise.js?v=20261202-07"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 </body>

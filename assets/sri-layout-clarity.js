@@ -226,8 +226,10 @@ function qualityNavigation(){
 function distributionLayout(){
  const root=$('distribution'),nav=root?.querySelector('.dist-tabbar');if(!nav)return;
  const header=root.querySelector(':scope > .sri-module-header');if(header&&header.nextElementSibling!==nav)header.after(nav);
+ const refresh=$('sri-cloud-treatment-refresh'),actions=root.querySelector('.v110-entry-buttons');if(refresh&&actions&&refresh.parentElement!==actions)actions.prepend(refresh);
  const shortcut=$('v194-from-distribution');
  if(shortcut&&shortcut.parentElement===nav)header.append(shortcut);
+ if($('dist-pane-followup')?.classList.contains('active'))window.distPane?.('protocols');
  for(const [key,label,target]of [['followup','Acompanhamento','sri33-progress'],['history','Histórico de atribuições','sri-distribution-history']]){
   const content=$(target),existing=nav.querySelector('[data-dist-pane="'+key+'"]');
   if(existing){

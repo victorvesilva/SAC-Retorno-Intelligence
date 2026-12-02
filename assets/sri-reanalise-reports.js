@@ -62,6 +62,8 @@ function buildReports(input,f,now=Date.now()){
  return {sections:all,generated:new Date(now).toISOString(),filters:f,stockCount:stock.length,treatedCount:treated.length,scopeNote:'Recorte conforme permissões atuais do usuário. A visibilidade de eventos segue a carteira autorizada atualmente. Não é reconstrução de snapshots passados.'};
 }
 function selectSections(m,k){return k==='completo'?m.sections:m.sections.filter(s=>s.id===k)}
+// Oculta somente a seção de fechamento nas escolhas e nos documentos gerados pela interface.
+function visibleSections(m,k){return selectSections(m,k).filter(s=>s.id!=='fechamento')}
 async function paged(c,table,cols,key){
  const result=[];for(let from=0;;from+=500){const r=await c.from(table).select(cols).order(key,{ascending:true}).range(from,from+499);if(r.error)throw Error('Não foi possível consultar '+table+': '+r.error.message);result.push(...(r.data||[]));if((r.data||[]).length<500)return result;}
 }
@@ -94,7 +96,7 @@ function paint(){
  const f=readFilters();if(f.from&&f.to&&f.from>f.to){model=null;setActions(false);status('A data inicial deve ser anterior ou igual à final.');$('ra-report-preview').replaceChildren();return}
  model=buildReports(data,f);model.label=filterLabel(f);
  const k=$('ra-report-kind').value;
- $('ra-report-preview').innerHTML='<div class="ra-rpt-summary"><strong>'+esc(titles[k])+'</strong><small>'+esc(model.label)+'</small><small>'+esc(model.scopeNote)+'</small></div>'+selectSections(model,k).map(s=>sectionHTML(s,true)).join('');
+ $('ra-report-preview').innerHTML='<div class="ra-rpt-summary"><strong>'+esc(titles[k])+'</strong><small>'+esc(model.label)+'</small><small>'+esc(model.scopeNote)+'</small></div>'+visibleSections(model,k).map(s=>sectionHTML(s,true)).join('');
  status('Prévia atualizada. Dados consultados em '+local(data.loadedAt)+'.');setActions(true);
 }
 async function load(){
@@ -126,7 +128,7 @@ async function load(){
 }
 function excel(){
  if(!model)return;
- const sections=selectSections(model,$('ra-report-kind').value),tabs=[['REFERENCIA',[['SAC Reanálise',titles[$('ra-report-kind').value]],['Gerado em',local(model.generated)],['Filtros',model.label],['Escopo',model.scopeNote]]]];
+ const sections=visibleSections(model,$('ra-report-kind').value),tabs=[['REFERENCIA',[['SAC Reanálise',titles[$('ra-report-kind').value]],['Gerado em',local(model.generated)],['Filtros',model.label],['Escopo',model.scopeNote]]]];
  for(const [i,s]of sections.entries()){
   const prefix=String(i+1).padStart(2,'0');
   tabs.push([prefix+'_RESUMO',[['Indicador','Valor'],...s.kpis,['Metodologia',s.subtitle]]]);
@@ -137,7 +139,7 @@ function excel(){
 }
 function printPDF(){
  if(!model)return;
- const k=$('ra-report-kind').value,slides=$('ra-report-format').value==='slides',sections=selectSections(model,k);
+ const k=$('ra-report-kind').value,slides=$('ra-report-format').value==='slides',sections=visibleSections(model,k);
  const w=window.open('','_blank');if(!w){status('Permita a abertura de janelas para gerar o PDF.');return}
  w.opener=null;
  const pages=slides?sections.flatMap(s=>{
@@ -152,7 +154,7 @@ function printPDF(){
 function mount(root){
  if(!root||host===root&&root.querySelector('#ra-report-kind'))return;
  host=root;host.innerHTML='<div class="ra-rpt-intro"><div><span class="go-eyebrow">SAC REANÁLISE · ACOMPANHAMENTO E RESULTADOS</span><h3>Relatórios da Reanálise</h3><p>Escolha o relatório, consulte a prévia e exporte os resultados. A fonte operacional é o Intelligence.</p></div><button id="ra-report-refresh" type="button" class="btn btn-ghost">Consultar dados atualizados</button></div>'+
- '<div class="ra-rpt-config"><section><h4>1 · Escolha o relatório</h4><div class="ra-rpt-kinds">'+['completo',...kinds].map(k=>'<label class="ra-rpt-kind"><input type="radio" name="ra-report-choice" value="'+k+'" '+(k==='gerencial'?'checked':'')+'><span><b>'+esc(titles[k])+'</b><small>'+esc(descriptions[k])+'</small></span></label>').join('')+'</div><input type="hidden" id="ra-report-kind" value="gerencial"></section>'+
+ '<div class="ra-rpt-config"><section><h4>1 · Escolha o relatório</h4><div class="ra-rpt-kinds">'+['completo',...kinds.filter(k=>k!=='fechamento')].map(k=>'<label class="ra-rpt-kind"><input type="radio" name="ra-report-choice" value="'+k+'" '+(k==='gerencial'?'checked':'')+'><span><b>'+esc(titles[k])+'</b><small>'+esc(descriptions[k])+'</small></span></label>').join('')+'</div><input type="hidden" id="ra-report-kind" value="gerencial"></section>'+
  '<section><h4>2 · Parâmetros de geração</h4><div class="ra-rpt-filters"><label>Data inicial<input type="date" id="ra-report-from" value="'+today()+'"></label><label>Data final<input type="date" id="ra-report-to" value="'+today()+'"></label>'+
  '<label>Operadora<select id="ra-report-operadora"><option value="">Todas</option></select></label><label>Supervisor atual<select id="ra-report-supervisor"><option value="">Todos</option></select></label><label>Operador<select id="ra-report-operator"><option value="">Todos</option></select></label>'+
  '<label>Criticidade<select id="ra-report-critical"><option value="">Todas</option><option>Baixo</option><option>Médio</option><option>Alto</option><option>Crítico</option></select></label><label>Resultado<select id="ra-report-outcome"><option value="">Todos</option><option>Procedente</option><option>Improcedente</option><option>Sem tratativa</option></select></label>'+

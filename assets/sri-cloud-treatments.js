@@ -92,6 +92,7 @@ window.sriCloudTreatmentInit=async()=>{
  if(root&&!$('sri-cloud-treatment-toolbar')){
   root.insertAdjacentHTML('afterbegin','<div id="sri-cloud-treatment-toolbar"><p id="sri-cloud-treatment-info" class="v20-muted" role="status">Aguardando a distribuição publicada.</p><button type="button" class="v20-button secondary" id="sri-cloud-treatment-refresh">Atualizar protocolos</button></div>');
   $('sri-cloud-treatment-refresh').onclick=()=>{void refresh();};
+  const actions=root.querySelector?.('.v110-entry-buttons');if(actions)actions.prepend($('sri-cloud-treatment-refresh'));
  }
  await refresh();if($('sri-reconcile-panel')){void loadReview();if(['admin','manager'].includes(actorRole))void matrix()}
 };

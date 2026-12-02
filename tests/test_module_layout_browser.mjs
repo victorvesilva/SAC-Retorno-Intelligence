@@ -33,6 +33,11 @@ document.getElementById('reports').insertAdjacentHTML('beforeend',
  '<section id="sri-movement-panel"><h3>Movimentações</h3></section>');
 document.getElementById('import').insertAdjacentHTML('beforeend','<section id="sri33-progress">Acompanhamento autorizado</section>');
 document.getElementById('distribution').insertAdjacentHTML('beforeend','<section id="sri-distribution-history">Histórico autorizado</section>');
+document.getElementById('overview').insertAdjacentHTML('afterbegin','<div id="v20-goals-overview">Metas e Desempenho</div>');
+document.getElementById('intelligence').insertAdjacentHTML('afterbegin','<section id="sri-prd-analytics">Indicadores centralizados</section>');
+document.getElementById('reports').insertAdjacentHTML('afterbegin','<section id="sri-prd-reports">Relatórios operacionais A4</section>');
+document.getElementById('dist-pane-protocols').insertAdjacentHTML('afterbegin','<div id="sri-cloud-treatment-toolbar"><p id="sri-cloud-treatment-info">Atualizado</p><button id="sri-cloud-treatment-refresh">Atualizar protocolos</button></div>');
+window.refreshClicks=0;document.getElementById('sri-cloud-treatment-refresh').onclick=()=>window.refreshClicks++;
 document.getElementById('v20-settings').insertAdjacentHTML('beforeend','<section id="sri-monitor-panel">Monitor autorizado</section>');
 for(const id of ['overview','details','reports']){
  document.getElementById(id).insertAdjacentHTML('afterbegin','<nav class="v20-module-tabs"><button>Seção</button></nav>');
@@ -112,8 +117,18 @@ try {
   assert.equal(await run("document.getElementById('v46-pane-records').classList.contains('active')"),true);
   await run("window.switchTab('distribution');document.querySelector('[data-dist-pane=history]').click()");
   assert.equal(await run("document.getElementById('sri-distribution-history').closest('.dist-pane').classList.contains('active')"),true);
-  await run("document.querySelector('[data-dist-pane=followup]').click()");
-  assert.equal(await run("document.getElementById('sri33-progress').closest('.dist-pane').classList.contains('active')"),true);
+  assert.equal(await run("getComputedStyle(document.querySelector('[data-dist-pane=followup]')).display"),'none','Acompanhamento ocultado');
+  assert.equal(await run("getComputedStyle(document.getElementById('dist-pane-followup')).display"),'none');
+  assert.equal(await run("document.getElementById('sri-cloud-treatment-refresh').parentElement.classList.contains('v110-entry-buttons')"),true,'Atualização reposicionada');
+  await run("window.distPane('protocols');document.getElementById('sri-cloud-treatment-refresh').click()");
+  assert.equal(await run('window.refreshClicks'),1,'Handler de atualização preservado');
+  assert.equal(await run("getComputedStyle(document.getElementById('v194-from-distribution')).display"),'none');
+  assert.equal(await run("getComputedStyle(document.getElementById('v20-goals-overview')).display"),'none');
+  assert.equal(await run("getComputedStyle(document.querySelector('#overview > .v20-module-tabs')).display"),'none');
+  assert.equal(await run("getComputedStyle(document.getElementById('sri-prd-analytics')).display"),'none');
+  assert.equal(await run("getComputedStyle(document.getElementById('sri-prd-reports')).display"),'none');
+  assert.equal(await run("getComputedStyle(document.querySelector('#reports .v194-report-block')).display"),'none');
+  assert.equal(await run("getComputedStyle(document.getElementById('v57-last-import')).display"),'none');
   await run("window.switchTab('v20-settings');document.getElementById('sri-settings-monitor').click()");
   assert.equal(await run("getComputedStyle(document.getElementById('v20-settings-body')).display"),'none');
   await run("document.querySelector('#v20-settings [data-v20=settingsUsers]').click()");

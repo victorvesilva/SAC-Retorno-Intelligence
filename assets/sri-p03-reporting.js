@@ -59,7 +59,7 @@ function makeReports(root){
  node('h3','Relatórios gerenciais por período',panel);
  node('p','Dados autorizados pelo sistema. Cada protocolo é contado uma vez no recorte indicado. A conclusão representa o registro na ferramenta. O SIGO mantém seu estado próprio.',panel);
  const controls=node('div',null,panel);controls.className='sri-pack-controls';
- const kind=choose(controls,'Relatório',Object.entries(labels)),from=field(controls,'De','date'),to=field(controls,'Até','date');
+ const kind=choose(controls,'Relatório',Object.entries(labels).filter(([key])=>key!=='closure')),from=field(controls,'De','date'),to=field(controls,'Até','date');
  kind.id='sri-p03-report-kind';
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});from.value=to.value=today;
  const filters=node('div',null,panel);filters.className='sri-pack-controls';
