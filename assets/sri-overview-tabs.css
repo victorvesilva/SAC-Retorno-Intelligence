@@ -1,0 +1,91 @@
+/* Visão Geral — navegação por operações e gráficos SAC Reanálise */
+#overview .sri-overview-top{margin:0 0 14px}
+#overview .sri-overview-top h2{font-size:25px;letter-spacing:-.5px;color:#173d72;margin:5px 0 6px}
+#overview .sri-overview-top p{margin:0;color:#6b829d;max-width:880px;font-size:12px;line-height:1.6}
+#overview .sri-overview-tabs{display:flex;align-items:center;gap:7px;overflow-x:auto;scrollbar-width:thin;padding:5px 1px 12px;border-bottom:1px solid #dfE8f5;margin-bottom:19px}
+#overview .sri-overview-tab{border:1px solid transparent;background:transparent;color:#61758f;border-radius:10px;font-weight:800;font-size:12px;padding:12px 17px;white-space:nowrap;min-height:43px;cursor:pointer}
+#overview .sri-overview-tab:hover{background:#f0f5ff;color:#174b9a}
+#overview .sri-overview-tab.active{color:#0b45b7;background:#e9f1ff;border-color:#c6d8f8}
+#overview .sri-overview-tab:focus-visible{outline:3px solid #7ca6e8;outline-offset:2px}
+#overview .sri-overview-pane[hidden]{display:none!important}
+#overview .sri-ov-lead{display:flex;justify-content:space-between;gap:12px;align-items:start;margin:4px 0 16px}
+#overview .sri-ov-lead h3{margin:0 0 5px;color:#174079;font-size:17px}
+#overview .sri-ov-lead p{margin:0;color:#70859f;font-size:12px;line-height:1.6}
+#overview .sri-ov-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+#overview .sri-ov-activity{border:1px solid #e0eaf6;border-radius:15px;padding:20px;background:white;box-shadow:0 5px 23px rgba(12,61,143,.04);min-width:0}
+#overview .sri-ov-activity-head h3{font-size:18px;color:#17427a;margin:5px 0}
+#overview .sri-ov-activity-head p{min-height:38px;color:#7087a0;font-size:12px;line-height:1.55;margin:3px 0 13px}
+#overview .sri-ov-metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0 18px}
+#overview .sri-ov-metric{min-width:0;background:#f5f8fd;border:1px solid #e5edf8;border-radius:11px;padding:14px}
+#overview .sri-ov-metric span{display:block;font-size:10px;font-weight:750;color:#657d99}
+#overview .sri-ov-metric strong{display:block;margin-top:7px;font-size:24px;color:#103e82;font-variant-numeric:tabular-nums}
+#overview .sri-ov-open{display:inline-flex;align-items:center;justify-content:center;width:100%;font-size:12px;min-height:40px}
+#overview .sri-ov-disclaimer{color:#748aa2;font-size:11px;line-height:1.65;margin:18px 0}
+#overview #sri-overview-ra-slot{min-width:0}
+#overview #ra-overview-panel{margin:0;background:transparent;border:0;box-shadow:none;padding:0;min-width:0}
+#overview #ra-overview-panel>.v20-between{margin:5px 0 18px}
+#overview #ra-overview-panel>.v20-between h3{margin:0 0 5px;color:#17427a;font-size:16px}
+#overview #ra-overview-panel>.v20-between p{margin:0;font-size:12px}
+#overview #ra-overview-kpis .ra-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:0 0 17px}
+#overview #ra-overview-kpis .ra-kpi{border:1px solid #e0e9f5;border-radius:12px;padding:14px;background:#fff;min-width:0;box-shadow:0 3px 14px rgba(16,67,127,.04);cursor:pointer}
+#overview #ra-overview-kpis .ra-kpi:hover{border-color:#8faddb;background:#f6f9ff}
+#overview #ra-overview-kpis .ra-kpi b{font-size:23px;margin-top:8px}
+#overview #ra-overview-kpis .ra-kpi[data-ra-kpi=""]{cursor:default}
+#overview .ra-graph-board{margin:18px 0 0}
+#overview .ra-graph-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+#overview .ra-graph-head h3{font-size:16px;color:#17417a;margin:0 0 3px}
+#overview .ra-graph-head p{color:#71849b;font-size:11px;line-height:1.55;margin:0}
+#overview .ra-graph-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
+#overview .ra-graph-card{min-width:0;border:1px solid #e2eaf6;border-radius:14px;padding:18px;background:#fff;box-shadow:0 5px 20px rgba(18,70,132,.04)}
+#overview .ra-graph-card h4{font-size:14px;color:#183f76;margin:0 0 3px}
+#overview .ra-graph-card .ra-graph-description{font-size:11px;color:#7b8fa7;line-height:1.5;margin:0 0 14px}
+#overview .ra-graph-card .ra-graph-total{font-size:25px;font-weight:850;color:#0e4496;font-variant-numeric:tabular-nums}
+#overview .ra-chart-empty{border:1px dashed #d5e2f4;padding:32px 12px;border-radius:12px;color:#7b90a8;text-align:center;font-size:12px;min-height:116px;display:grid;place-items:center}
+#overview .ra-bars{display:grid;gap:12px;max-height:290px;overflow:auto;padding:2px}
+#overview .ra-bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;border:0;background:transparent;padding:2px;cursor:pointer;text-align:left;width:100%;font-size:11px;color:#365979}
+#overview .ra-bar-row:hover .ra-bar-name{text-decoration:underline;color:#0b45b7}
+#overview .ra-bar-row:focus-visible{outline:2px solid #4484d4;outline-offset:2px;border-radius:4px}
+#overview .ra-bar-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+#overview .ra-bar-value{font-variant-numeric:tabular-nums;font-weight:850;color:#163b79}
+#overview .ra-bar-track{display:block;grid-column:1/-1;width:100%;height:10px;background:#edf3fa;border-radius:999px;overflow:hidden}
+#overview .ra-bar-fill{display:block;height:100%;border-radius:999px;background:#245cc7;min-width:0}
+#overview .ra-bar-stack{display:flex;align-items:stretch}
+#overview .ra-bar-stack>span{display:block;height:100%;min-width:0}
+#overview .ra-bar-fill.warning{background:#f1a33b}
+#overview .ra-bar-fill.danger{background:#cd4f5d}
+#overview .ra-bar-fill.teal{background:#13a78c}
+#overview .ra-donut-layout{display:grid;grid-template-columns:170px minmax(0,1fr);align-items:center;gap:14px}
+#overview .ra-donut-figure{position:relative;width:165px;height:165px;margin:auto}
+#overview .ra-donut-figure svg{display:block;width:165px;height:165px;transform:rotate(-90deg)}
+#overview .ra-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:none}
+#overview .ra-donut-center strong{font-size:25px;color:#164378}
+#overview .ra-donut-center span{font-size:10px;color:#7488a0}
+#overview .ra-donut-legend{display:grid;gap:7px}
+#overview .ra-legend-button{display:flex;width:100%;justify-content:space-between;gap:9px;align-items:center;border:0;background:none;padding:5px;cursor:pointer;font-size:11px;text-align:left;color:#36577a;border-radius:5px}
+#overview .ra-legend-button:hover{background:#edf4ff}
+#overview .ra-legend-button:focus-visible{outline:2px solid #407fd1}
+#overview .ra-legend-color{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:6px;flex:0 0 9px}
+#overview .ra-line-wrap{overflow-x:auto}
+#overview .ra-line-svg{width:100%;min-width:400px;height:190px;display:block}
+#overview .ra-line-svg .ra-axis{stroke:#dfe8f5;stroke-width:1}
+#overview .ra-line-svg .ra-series-open{stroke:#0b45b7}
+#overview .ra-line-svg .ra-series-treated{stroke:#17a39e}
+#overview .ra-line-svg .ra-line-dot{cursor:pointer;stroke:#fff;stroke-width:2}
+#overview .ra-line-svg .ra-line-dot:hover,.ra-line-svg .ra-line-dot:focus{stroke:#143766;stroke-width:3;outline:none}
+#overview .ra-graph-legend{display:flex;gap:14px;align-items:center;color:#637d99;font-size:11px;margin:3px 0 6px;flex-wrap:wrap}
+#overview .ra-graph-legend i{display:inline-block;width:12px;height:3px;border-radius:5px;vertical-align:middle;margin-right:5px}
+#overview .ra-chart-detail{margin:13px 0 0;border-top:1px solid #e8eef7;padding-top:11px;font-size:11px;color:#637b95}
+#overview .ra-chart-detail>summary{cursor:pointer;font-weight:760;color:#28527e}
+#overview .ra-chart-detail .table-scroll{max-height:240px;overflow:auto;margin-top:12px}
+#overview .ra-chart-detail table{font-size:11px;min-width:350px}
+#overview .ra-chart-detail table td,#overview .ra-chart-detail table th{padding:8px}
+#overview .ra-graph-day{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+#overview .ra-graph-day label{font-size:11px;font-weight:750;color:#4b6890}
+#overview .ra-graph-day input{border:1px solid #d5e1f0;border-radius:9px;padding:8px;color:#1d426e;font-size:12px}
+#overview .ra-graph-callout{font-size:11px;color:#6a83a0;line-height:1.5;margin-top:12px}
+#v20-reanalise #ra-dashboard .ra-insights{display:none!important}
+#v20-reanalise #ra-dashboard .ra-top-kpis{margin-bottom:17px}
+#v20-reanalise .ra-intro{margin-bottom:10px}
+@media(max-width:1100px){#overview #ra-overview-kpis .ra-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:860px){#overview .ra-graph-grid,#overview .sri-ov-card-grid{grid-template-columns:minmax(0,1fr)}#overview #ra-overview-kpis .ra-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#overview .sri-overview-tabs{gap:4px}#overview .sri-overview-tab{padding:10px 11px;font-size:11px}#overview .ra-graph-card{padding:13px}#overview .ra-donut-layout{grid-template-columns:1fr}#overview #ra-overview-kpis .ra-kpis{gap:8px}#overview #ra-overview-kpis .ra-kpi{padding:10px}#overview #ra-overview-kpis .ra-kpi b{font-size:20px}}
