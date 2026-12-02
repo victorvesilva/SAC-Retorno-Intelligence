@@ -16,6 +16,9 @@ const shortcutStart=html.indexOf("document.getElementById('v55-prior-day-shortcu
 const shortcut=html.slice(shortcutStart,html.indexOf('\nv55RefreshDays();v55RefreshView();',shortcutStart));
 const setup=`
 const ui={tab:'overview'},distState={};function dmManagerRender(){}
+let v2History=[{timestamp:'2026-12-02T12:00:00-03:00',sacName:'SAC.csv',ativoName:'ATIVO.csv',added:3,retained:8,missing:1}];
+window.sriRaImportHistory=()=>[{imported_at:'2026-12-02T13:00:00-03:00',source_name:'RA.xlsx',new_count:2,updated_count:4,conflict_count:1,incomplete:false}];
+document.querySelector('#import .upload-grid').insertAdjacentHTML('beforeend','<div id="ra-import-panel" class="source-upload"><label id="ra-drop" class="dropzone"><strong>Reanálise</strong><input id="ra-file" type="file" hidden></label><button id="ra-import">Processar</button></div>');
 window.layoutErrors=[];
 window.addEventListener('error',event=>window.layoutErrors.push(event.message));
 window.switchTab=id=>{
@@ -48,7 +51,7 @@ window.sriPriorityScoreHelp=sriBindInfoPopover(document.getElementById('sri-prio
 `;
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sri-module-layout-'));
 const fixture=path.join(dir,'fixture.html');
-fs.writeFileSync(fixture,'<!doctype html><meta charset="utf-8"><style>'+styles+'</style><div class="app v5-app"><aside class="sidebar"></aside>'+main+'</div><script>'+routing+setup+'</script><script>'+read('assets/sri-layout-clarity.js')+'</script><script>'+read('assets/sri-menu-help.js')+'</script>');
+fs.writeFileSync(fixture,'<!doctype html><meta charset="utf-8"><style>'+styles+'</style><div class="app v5-app"><aside class="sidebar"></aside>'+main+'</div><script>'+routing+setup+'</script><script>'+read('assets/sri-layout-clarity.js')+'</script><script>'+read('assets/sri-menu-help.js')+'</script><script>'+read('assets/sri-import-center.js')+'</script>');
 const browser=await startChromium(process.env.CHROME_BIN||'/usr/bin/chromium',path.join(dir,'profile'));
 try {
  for(const width of [1440,768,390]){
@@ -91,9 +94,10 @@ try {
   for(const [key,target]of [['period','sri-p03-integrated-reports'],['pdf','sri-layout-pdf'],['productivity','sri-p03-productivity'],['movements','sri-movement-panel']]){
    await run(`document.querySelector('#sri-report-tabs [data-layout-view="${key}"]').click()`);
    assert.equal(await run(`getComputedStyle(document.getElementById('${target}')).display!=='none'`),true,key+' visível');
-   assert.equal(await run("document.querySelectorAll('#reports [role=tabpanel]:not(.sri-layout-panel-hidden)').length"),1,'Uma consulta por vez');
+   assert.equal(await run("document.querySelectorAll('#sri-reports-retorno > [role=tabpanel]:not(.sri-layout-panel-hidden)').length"),1,'Uma consulta por vez');
    assert.equal(await run("document.documentElement.scrollWidth<=innerWidth+5"),true,'Sem overflow em relatórios '+key+' '+width);
   }
+  assert.equal(await run("document.querySelectorAll('#reports > [role=tabpanel]:not(.sri-layout-panel-hidden)').length"),1,'Uma operação de relatórios por vez');
   await run("document.getElementById('v55-prior-day-shortcut').click()");
   assert.equal(await run("document.querySelector('#sri-report-tabs [data-layout-view=pdf]').getAttribute('aria-selected')"),'true','Atalho de dias anteriores abre PDF');
   await run("window.sriShowReportSection('period')");
@@ -124,6 +128,30 @@ try {
   await run("window.sriInstallMenuHelp();window.sriInstallMenuHelp()");
   assert.equal(await run("document.querySelectorAll('#overview .sri-menu-help-button').length"),1,'Ajuda sem duplicação');
 
+  await run("window.switchTab('import')");
+  await page.waitFor("document.querySelectorAll('#sri-ic-tabs [role=tab]').length===4");
+  assert.equal(await run("document.querySelectorAll('#sri-ic-tabs [role=tab]:not([hidden])').length"),4,'Quatro abas autorizadas');
+  assert.equal(await run("document.getElementById('drop-sac').closest('[role=tabpanel]').id"),'sri-ic-retorno');
+  assert.equal(await run("document.getElementById('ra-import-panel').closest('[role=tabpanel]').id"),'sri-ic-reanalise');
+  await run("document.getElementById('sri-ic-tab-historico').click()");
+  assert.equal(await run("document.querySelectorAll('#sri-ic-history-body tr').length"),2);
+  await run("document.getElementById('sri-ic-op').value='reanalise';document.getElementById('sri-ic-op').dispatchEvent(new Event('change'))");
+  assert.equal(await run("document.querySelectorAll('#sri-ic-history-body tr').length"),1);
+  await run("document.getElementById('sri-ic-from').value='2026-12-03';document.getElementById('sri-ic-from').dispatchEvent(new Event('change'))");
+  assert.equal(await run("document.querySelectorAll('#sri-ic-history-body tr').length"),0);
+  await run("document.getElementById('sri-ic-tab-seguranca').click()");
+  assert.equal(await run("document.getElementById('v42-backup-all').closest('[role=tabpanel]').id"),'sri-ic-seguranca');
+  assert.equal(await run("document.getElementById('remove-active-extraction').closest('#sri-ic-sensitive').id"),'sri-ic-sensitive');
+  assert.equal(await run("document.documentElement.scrollWidth<=innerWidth+5"),true,'Sem overflow na Central de Importações');
+  await run("document.getElementById('sri-ic-tab-retorno').click();window.sriImportCenter.begin('retorno')");
+  assert.equal(await run("window.sriImportCenter.begin('reanalise')"),false,'Trava entre operações');
+  await run("window.pendingImport=window.sriImportCenter.confirmPreview('retorno',{total:5,newCount:2,existing:3,files:'SAC.csv / ATIVO.csv'});true");
+  await page.waitFor("document.querySelector('#sri-ic-confirm[open]')");
+  assert.equal(await run("document.querySelector('#sri-ic-confirm .sri-ic-preview').textContent.includes('5')"),true);
+  await run("document.querySelector('#sri-ic-confirm button').click()");
+  assert.equal(await run("window.pendingImport"),false,'Cancelar não confirma');
+  await run("window.sriImportCenter.end('retorno')");
+  assert.equal(await run("window.sriImportCenter.isBusy()"),false);
   assert.deepEqual(await run('window.layoutErrors'),[],'Sem erros de interface');
   await page.close();
   console.log('PASS organização dos módulos '+width+'px, navegação e preservação dos filtros.');
