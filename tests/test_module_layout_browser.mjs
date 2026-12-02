@@ -10,12 +10,16 @@ const main=html.slice(html.indexOf('<main class="main">'),html.indexOf('</main>'
 const inline=[...html.slice(0,html.indexOf('<main class="main">')).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n');
 const files=['gestao-operacional-refinado.css','refinamento-operacional-etapa2.css','refinamento-analitico-relatorios-etapa3.css','refinamento-bases-qualidade-etapa4.css','revisao-visual-integrada.css','sri-mobile-navigation.css','sri-integrated-improvements.css','sri-p03-reporting.css','sri-layout-clarity.css','sri-interface.css'];
 const styles=inline+'\n'+files.map(file=>read('assets/'+file)).join('\n');
+const ticker=html.match(/<script id="sri-import-ticker-script">([\s\S]*?)<\/script>/)[1];
 const routing=html.split('\n').find(line=>line.startsWith('function v46SetPane('))+'\n'+html.split('\n').find(line=>line.startsWith('function distPane('));
 const binder=html.slice(html.indexOf('function sriBindInfoPopover('),html.indexOf('\nfunction initPriorityScoreHelp('));
 const shortcutStart=html.indexOf("document.getElementById('v55-prior-day-shortcut')?.addEventListener");
 const shortcut=html.slice(shortcutStart,html.indexOf('\nv55RefreshDays();v55RefreshView();',shortcutStart));
 const setup=`
 const ui={tab:'overview'},distState={};function dmManagerRender(){}
+let v47History=[{at:'2026-12-02T13:00:00Z'},{at:'2026-12-02T12:00:00Z'}];
+function sriFormatImportMoment(v){return new Date(v).toISOString()+' (Brasília)';}
+document.body.dataset.v20Role='manager';
 let v2History=[{timestamp:'2026-12-02T12:00:00-03:00',sacName:'SAC.csv',ativoName:'ATIVO.csv',added:3,retained:8,missing:1}];
 window.sriRaImportHistory=()=>[{imported_at:'2026-12-02T13:00:00-03:00',source_name:'RA.xlsx',new_count:2,updated_count:4,conflict_count:1,incomplete:false}];
 document.querySelector('#import .upload-grid').insertAdjacentHTML('beforeend','<div id="ra-import-panel" class="source-upload"><label id="ra-drop" class="dropzone"><strong>Reanálise</strong><input id="ra-file" type="file" hidden></label><button id="ra-import">Processar</button></div>');
@@ -56,13 +60,30 @@ window.sriPriorityScoreHelp=sriBindInfoPopover(document.getElementById('sri-prio
 `;
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sri-module-layout-'));
 const fixture=path.join(dir,'fixture.html');
-fs.writeFileSync(fixture,'<!doctype html><meta charset="utf-8"><style>'+styles+'</style><div class="app v5-app"><aside class="sidebar"></aside>'+main+'</div><script>'+routing+setup+'</script><script>'+read('assets/sri-layout-clarity.js')+'</script><script>'+read('assets/sri-menu-help.js')+'</script><script>'+read('assets/sri-import-center.js')+'</script>');
+fs.writeFileSync(fixture,'<!doctype html><meta charset="utf-8"><style>'+styles+'</style><div class="app v5-app"><aside class="sidebar"></aside>'+main+'</div><script>'+routing+setup+'</script><script>'+read('assets/sri-layout-clarity.js')+'</script><script>'+read('assets/sri-menu-help.js')+'</script><script>'+read('assets/sri-import-center.js')+'</script><script>'+ticker+'</script>');
 const browser=await startChromium(process.env.CHROME_BIN||'/usr/bin/chromium',path.join(dir,'profile'));
 try {
  for(const width of [1440,768,390]){
   const page=await browser.page('file://'+fixture,width,900);
   await page.waitFor("document.querySelector('#sri-report-tabs button')");
   const run=expression=>page.evaluate(expression);
+  assert.equal(await run("document.getElementById('sri-import-ticker').hidden"),false,'Letreiro visível para gestão');
+  assert.equal(await run("document.getElementById('sri-ticker-dist-time').textContent"),'2026-12-02T13:00:00.000Z (Brasília)','Data mais recente, não última posição');
+  assert.equal(await run("document.getElementById('sri-ticker-ra-time').textContent"),'2026-12-02T16:00:00.000Z (Brasília)');
+  assert.equal(await run("document.querySelectorAll('#update-clock').length"),1,'Clone sem IDs duplicados');
+  assert.equal(await run("document.querySelector('#sri-ticker-copy').children.length"),3);
+  await run("document.getElementById('sri-ticker-pause').click()");
+  assert.equal(await run("document.getElementById('sri-import-ticker').dataset.paused"),'true');
+  await run("document.getElementById('update-clock').textContent='Nova importação'");
+  await page.waitFor("document.getElementById('sri-ticker-copy').textContent.includes('Nova importação')");
+  await run("document.body.dataset.v20Role='operator'");
+  await page.waitFor("document.querySelector('#sri-ticker-copy').children.length===1");
+  assert.equal(await run("document.getElementById('sri-ticker-dist-time').textContent"),'—','Sem horário de distribuição em perfil não autorizado');
+  await run("delete document.body.dataset.v20Role");
+  await page.waitFor("document.getElementById('sri-import-ticker').hidden");
+  await run("document.body.dataset.v20Role='manager'");
+  await page.waitFor("!document.getElementById('sri-import-ticker').hidden");
+  assert.equal(await run("document.documentElement.scrollWidth<=innerWidth+5"),true,'Letreiro sem overflow horizontal');
   assert.equal(await run("getComputedStyle(document.querySelector('.main > .hero')).display"),'none','Título da tela sem banner duplicado');
   assert.equal(await run("document.getElementById('hero-upload').closest('.tab-content').id"),'overview','Atalho de importação preservado');
   for(const id of ['overview','details','agents','intelligence','priorities']){

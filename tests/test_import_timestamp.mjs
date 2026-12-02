@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const requirements=[
- "ÚLTIMA IMPORTAÇÃO SAC + ATIVO <strong id=\"update-clock\"",
+ "ÚLTIMA IMPORTAÇÃO SAC + ATIVO</span><strong id=\"update-clock\"",
  "ui.live?sriFormatImportMoment(ui.quality?.importedAt):'—'",
  "ui.quality.importedAt=new Date().toISOString();setProgress('Dashboard atualizado com sucesso.'",
  "time:sriFormatImportMoment(ui.quality.importedAt)",
