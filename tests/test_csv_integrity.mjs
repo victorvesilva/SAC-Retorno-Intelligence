@@ -34,3 +34,33 @@ assert.equal(sriInspectAtivoFields(['1234567890','incorreto','12',...Array(16).f
 assert.match(html,/ativoTailWarnings:a\.extraTailWarnings/);
 assert.match(html,/sacSemicolonRepairs:s\.semicolonRepairs/);
 console.log('PASS: SAC realinhado com segurança, ATIVO validado por colunas estruturadas e alertas ligados à interface.');
+
+// Testes de prévia e carga da Central de Importações. Somente dados sintéticos.
+const centerCode=fs.readFileSync(new URL('../assets/sri-import-center.js',import.meta.url),'utf8');
+const sandbox={window:{}};vm.runInNewContext(centerCode,sandbox);
+const center=sandbox.window.sriImportCenterCore;
+const compact=x=>JSON.parse(JSON.stringify(x));
+assert.deepEqual(compact(center.compare([{id:'A'},{id:'A'},{id:'B'}],[{id:'A'}],'id')),{total:2,newCount:1,existing:1});
+assert.deepEqual(compact(center.compare([{id:'A'}],null,'id')),{total:1,newCount:null,existing:null});
+const hist=[{op:'retorno',at:'2026-12-03T01:00:00Z'},{op:'reanalise',at:'2026-12-03T03:00:00Z'},{op:'retorno',at:null}];
+assert.equal(center.filterHistory(hist,'retorno','2026-12-02','2026-12-02').length,1);
+assert.equal(center.filterHistory(hist,'reanalise','2026-12-02','2026-12-02').length,0);
+assert.deepEqual(compact(center.groupDays(hist)),[{day:'2026-12-02',retorno:1,reanalise:0},{day:'2026-12-03',retorno:0,reanalise:1}]);
+const parserStart=html.indexOf('function normCode(s)'),parserEnd=html.indexOf('function setProgress(',parserStart);
+const parserPrelude=html.split('\n').filter(line=>line.startsWith('const BKO_MAP=')||line.startsWith('function epoch(')).join('\n');
+assert.ok(parserStart>0&&parserEnd>parserStart&&parserPrelude.includes('BKO_MAP'));
+const parserContext=vm.createContext({});
+vm.runInContext(parserPrelude+'\n'+html.slice(parserStart,parserEnd),parserContext);
+const count=27000,sacHeader=Array(37).fill('COL').join(';'),ativoHeader=Array(19).fill('COL').join(';');
+const sacLine=i=>{const x=Array(37).fill('');x[0]=String(100000000+i);x[1]='01/12/2026';x[2]='02/12/2026';x[11]='12';x[12]='AGENTE';x[13]='07/12/2026';x[21]='1';x[22]='HAPVIDA';x[35]='N';x[36]='N';return x.join(';')};
+const ativoLine=i=>{const x=Array(19).fill('');x[0]=String(100000000+i);x[1]='12';x[2]='12';x[3]='02/12/2026';x[4]='RETORNO';x[5]='SINTETICO';return x.join(';')};
+const t0=performance.now();
+const ativos=parserContext.parseAtivo(ativoHeader+'\n'+Array.from({length:count},(_,i)=>ativoLine(i)).join('\n'));
+const sacs=parserContext.parseSac(sacHeader+'\n'+Array.from({length:count},(_,i)=>sacLine(i)).join('\n'),ativos.map);
+assert.equal(ativos.valid,count);assert.equal(sacs.rows.length,count);assert.equal(sacs.noJoin,0);assert.equal(sacs.bad,0);
+assert.deepEqual(compact(center.compare(sacs.rows,sacs.rows.slice(0,20000),'id')),{total:27000,newCount:7000,existing:20000});
+console.log('PASS CSV SAC + ATIVO com 27.000 linhas por arquivo, leitura/mesclagem/prévia em '+Math.round(performance.now()-t0)+' ms (sintético).');
+const volume=Array.from({length:150000},(_,i)=>({protocol:String(i)}));
+const t1=performance.now();
+assert.deepEqual(compact(center.compare(volume,volume.slice(0,100000),'protocol')),{total:150000,newCount:50000,existing:100000});
+console.log('PASS comparação de 150.000 protocolos únicos em '+Math.round(performance.now()-t1)+' ms (sintético).');
