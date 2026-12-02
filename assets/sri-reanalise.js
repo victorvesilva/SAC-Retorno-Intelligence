@@ -13,7 +13,7 @@ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUp
 const fmt=v=>new Intl.NumberFormat('pt-BR').format(v||0);
 const dateFmt=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const dayKey=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
-const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,showAllColumns:false,period:dayKey(Date.now()),epoch:0,busy:false};
+const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,showAllColumns:false,period:dayKey(Date.now()),epoch:0,busy:false,chartDrill:null};
 function elapsed(row,now=Date.now()){if(row.treated_at&&row.treated_age_seconds!=null)return Number(row.treated_age_seconds)/3600;return Math.max(0,(+(row.treated_at?new Date(row.treated_at):new Date(now))-+new Date(row.opened_at))/3600000)}
 function critical(row,now){const h=elapsed(row,now);return h<=6?'Baixo':h<=12?'Médio':h<=18?'Alto':'Crítico'}
 function critHTML(row){const level=critical(row);return '<span class="status-badge '+({Baixo:'s-green','Médio':'ra-yellow',Alto:'s-danger','Crítico':'ra-dark-red'}[level])+'">'+level+'</span>'}
@@ -24,7 +24,7 @@ function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
 async function rpc(name,args={}){const {data,error}=await state.client.rpc(name,args);if(error)throw Error(error.message);return data}
 async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){const {data,error}=await state.client.from(table).select('*').order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
-function clear(){document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.busy=false;for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal'])$(id)?.remove();}
+function clear(){document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.busy=false;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal'])$(id)?.remove();}
 function style(){if($('ra-style'))return;const s=document.createElement('style');s.id='ra-style';s.textContent='.ra-yellow{background:#fff3bf;color:#805900}.ra-dark-red{background:#791b25;color:white}.ra-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}.ra-filter-grid .v20-field select,.ra-filter-grid .v20-field input{width:100%;min-width:0}.ra-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0}.ra-kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;color:var(--ink);cursor:pointer}.ra-kpi b{display:block;font-size:23px;color:var(--navy);margin-top:6px}.ra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ra-fields dt{font-size:11px;color:var(--muted);margin-bottom:4px}.ra-fields dd{margin:0;overflow-wrap:anywhere}.ra-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:white}.ra-modal::backdrop{background:#10274999}.ra-modal textarea{min-height:110px;width:100%;box-sizing:border-box}.ra-modal select,.ra-modal input{width:100%;box-sizing:border-box}.ra-section .table-scroll{max-height:560px}.ra-section details{margin-top:12px}.ra-section select[multiple]{min-height:100px}.ra-empty{padding:16px;color:var(--muted)}.ra-section h3{margin-top:20px}';document.head.append(s)}
 function renderImportFileState(){
  const input=$('ra-file'),selected=input?.files?.[0]||null,drop=$('ra-drop');
@@ -68,9 +68,11 @@ function install(){
   }
  }
  if(canManage()&&!$('ra-overview-panel')){
+  window.sriOverviewEnsureTabs?.();
   const p=document.createElement('section');p.id='ra-overview-panel';p.className='v20-panel ra-section';
-  p.innerHTML='<div class="v20-between"><div><h3>SAC Reanálise</h3><p class="v20-muted">Indicadores da operação e distribuição independente.</p></div><button type="button" class="v20-button secondary" id="ra-overview-link">Abrir distribuição</button></div><div id="ra-overview-kpis"></div>';
-  $('overview')?.append(p);$('ra-overview-link').onclick=()=>window.switchTab('v20-reanalise');
+  p.innerHTML='<div class="v20-between"><div><h3>Indicadores detalhados da operação</h3><p class="v20-muted">Selecione um indicador ou um gráfico para consultar os protocolos correspondentes.</p></div><button type="button" class="v20-button secondary" id="ra-overview-link">Abrir distribuição</button></div><div id="ra-overview-kpis"></div><div id="ra-overview-charts"></div>';
+  const target=$('sri-overview-ra-slot')||$('overview');target?.append(p);
+  $('ra-overview-link').onclick=()=>window.switchTab('v20-reanalise');
  }
 }
 function decodeXML(v){return String(v??'').replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g,(_,x)=>x[0]==='#'?String.fromCodePoint(x[1]==='x'?parseInt(x.slice(2),16):parseInt(x.slice(1),10)):({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[x]))}
@@ -97,39 +99,26 @@ function kpis(rows){let m=metrics(rows);return '<div class="ra-kpis">'+[['Total 
 function breakdown(title,rows,key){const map=new Map();for(const r of rows){const k=key(r)||'Não informado';map.set(k,(map.get(k)||0)+1)}const entries=[...map].sort((a,b)=>b[1]-a[1]);return '<details open><summary>'+esc(title)+'</summary><div class="table-scroll"><table class="v20-table"><tbody>'+entries.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+fmt(v)+'</td></tr>').join('')+'</tbody></table></div></details>'}
 function dashboard(){
  const rows=state.rows,root=$('ra-dashboard');if(!root)return;
- const pend=rows.filter(r=>!r.treated_at&&!isClosed(r)),m=metrics(rows),day=state.period;
- const opened=rows.filter(r=>dayKey(r.opened_at)===day),treated=rows.filter(r=>r.treated_at&&dayKey(r.treated_at)===day);
- const byArea=new Map(state.areas.map(x=>[x.code,x.name]));
- const local=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(new Date(t));
- const hourRows=Array.from({length:24},(_,h)=>{const hour=String(h).padStart(2,'0');return '<tr><td>'+hour+'h</td><td>'+fmt(opened.filter(r=>local(r.opened_at)===hour).length)+'</td><td>'+fmt(treated.filter(r=>local(r.treated_at)===hour).length)+'</td></tr>'}).join('');
+ const m=metrics(rows);
  const stats=[
   ['Protocolos na carteira',m.total,'','Base consolidada'],
   ['Já distribuídos',m.distributed,'Distribuído','Atribuídos à equipe'],
   ['Sem responsável',m.unassigned,'Não distribuído','Aguardando distribuição'],
   ['Tratativas realizadas',m.treated,'Tratado',m.percent.toLocaleString('pt-BR')+'% da carteira']
  ];
- root.innerHTML='<div class="dist-kpis ra-top-kpis">'+stats.map(([label,value,filter,note])=>'<button type="button" class="dist-kpi" data-ra-kpi="'+esc(filter)+'"><span>'+esc(label)+'</span><strong>'+fmt(value)+'</strong><small class="ra-kpi-note">'+esc(note)+'</small></button>').join('')+'</div>'+
-  '<details class="ra-insights" id="ra-insights"><summary>Indicadores detalhados da operação · '+fmt(m.pending)+' pendentes</summary><div class="ra-insights-grid">'+
-   breakdown('Criticidade das pendências',pend,r=>critical(r))+
-   breakdown('Procedências por área',rows.filter(r=>r.outcome==='Procedente'),r=>byArea.get(r.area_code))+
-   breakdown('Demandas por operadora',rows,r=>r.source.Operadora)+
-   '<details><summary>Produção por hora</summary><label class="v20-field">Data<input id="ra-day" type="date" value="'+esc(day)+'"></label><div class="table-scroll"><table class="v20-table"><thead><tr><th>Hora</th><th>Aberturas</th><th>Tratativas</th></tr></thead><tbody>'+hourRows+'</tbody></table></div></details>'+
-   '</div></details>';
- const chart=$('ra-insights');const holder=chart?.querySelector('.ra-insights-grid');
- if(canManage()&&holder){
-  const operatorRows=state.candidates.map(o=>{const ms=metrics(rows.filter(r=>r.assigned_to===o.id));return '<tr><td>'+esc(o.full_name)+'</td><td>'+fmt(ms.total)+'</td><td>'+fmt(ms.treated)+'</td><td>'+fmt(ms.pending)+'</td><td>'+fmt(ms.proc)+'</td><td>'+fmt(ms.improc)+'</td><td>'+ms.percent+'%</td></tr>'});
-  holder.insertAdjacentHTML('beforeend','<details><summary>Desempenho individual por operador</summary><div class="table-scroll"><table class="v20-table"><thead><tr><th>Operador</th><th>Carteira</th><th>Tratadas</th><th>Pendentes</th><th>Proc.</th><th>Improc.</th><th>%</th></tr></thead><tbody>'+operatorRows.join('')+'</tbody></table></div></details>'+
-   breakdown('Improcedências por login SIGO',rows.filter(r=>r.outcome==='Improcedente'),r=>r.origin_login));
- }
- const date=$('ra-day');if(date)date.onchange=e=>{const expanded=$('ra-insights')?.open;state.period=e.target.value;dashboard();if($('ra-insights'))$('ra-insights').open=expanded;};
+ root.innerHTML='<div class="dist-kpis ra-top-kpis">'+stats.map(([label,value,filter,note])=>
+  '<button type="button" class="dist-kpi" data-ra-kpi="'+esc(filter)+'"><span>'+esc(label)+'</span><strong>'+fmt(value)+'</strong><small class="ra-kpi-note">'+esc(note)+'</small></button>').join('')+'</div>';
  const overview=$('ra-overview-kpis');if(overview)overview.innerHTML=kpis(rows);
+ window.sriOverviewSetReanaliseSummary?.(canManage()?m:null);
+ renderCharts();
  for(const el of document.querySelectorAll('[data-ra-kpi]'))el.onclick=()=>{
-  state.filters={};state.query='';state.filters['Situação']=el.dataset.raKpi;
+  state.filters={};state.query='';state.chartDrill=null;
+  if(el.dataset.raKpi)state.filters['Situação']=el.dataset.raKpi;
   state.page=0;window.switchTab('v20-reanalise');renderControls();renderTable();
  };
 }
 function filterValues(key,row){if(key==='Criticidade')return critical(row);if(key==='Situação')return status(row);if(key==='Operador atribuído')return state.candidates.find(x=>x.id===row.assigned_to)?.full_name||'Não distribuído';return String(row.source[key]||'');}
-function matches(r){if(state.query&&!norm(allFields.map(k=>r.source[k]).join(' ')).includes(norm(state.query)))return false;return Object.entries(state.filters).every(([k,v])=>!v||(k==='Situação'&&v==='Pendente'?(!r.treated_at&&!isClosed(r)):k==='Situação'&&v==='Vencido'?(!r.treated_at&&!isClosed(r)&&r.deadline_at&&Date.parse(r.deadline_at)<Date.now()):k==='Situação'&&v==='Distribuído'?!!r.assigned_to:k==='Situação'&&v==='Concluído no SIGO'?isClosed(r):k==='Situação'&&['Procedente','Improcedente'].includes(v)?r.outcome===v:filterValues(k,r)===v))}
+function matches(r){if(state.chartDrill&&!state.chartDrill.test(r))return false;if(state.query&&!norm(allFields.map(k=>r.source[k]).join(' ')).includes(norm(state.query)))return false;return Object.entries(state.filters).every(([k,v])=>!v||(k==='Situação'&&v==='Pendente'?(!r.treated_at&&!isClosed(r)):k==='Situação'&&v==='Vencido'?(!r.treated_at&&!isClosed(r)&&r.deadline_at&&Date.parse(r.deadline_at)<Date.now()):k==='Situação'&&v==='Distribuído'?!!r.assigned_to:k==='Situação'&&v==='Concluído no SIGO'?isClosed(r):k==='Situação'&&['Procedente','Improcedente'].includes(v)?r.outcome===v:filterValues(k,r)===v))}
 function filterMarkup(key){
  const options=key==='Situação'?['Pendente','Não distribuído','Distribuído','Tratado','Concluído no SIGO','Procedente','Improcedente','Vencido']:
   Array.from(new Set(state.rows.map(r=>filterValues(key,r)).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
@@ -138,7 +127,7 @@ function filterMarkup(key){
    options.map(v=>'<option value="'+esc(v)+'" '+(state.filters[key]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
 }
 function filterSummary(){
- const count=Object.values(state.filters).filter(Boolean).length+(state.query?1:0);
+ const count=Object.values(state.filters).filter(Boolean).length+(state.query?1:0)+(state.chartDrill?1:0);
  const target=$('ra-filter-summary');if(target)target.textContent=count?count+' filtro(s) ativo(s)':'Nenhum filtro aplicado';
 }
 function renderControls(){
@@ -146,7 +135,7 @@ function renderControls(){
  const quick=['Situação','Operadora','UF','Criticidade'];
  const full=[...fields,...(canManage()?extra:[]),'Criticidade','Situação',...(canManage()?['Operador atribuído']:[])];
  const additional=full.filter(x=>!quick.includes(x));
- root.innerHTML='<div class="ra-panel-heading"><div><h3>Protocolos disponíveis</h3><p>Filtre pela base de origem, selecione os registros e defina os responsáveis.</p></div>'+
+ root.innerHTML=(state.chartDrill?'<div class="v20-notice ra-drill-notice">Gráfico selecionado: <b>'+esc(state.chartDrill.label)+'</b> <button type="button" class="dist-btn" id="ra-drill-clear">Remover filtro do gráfico</button></div>':'')+'<div class="ra-panel-heading"><div><h3>Protocolos disponíveis</h3><p>Filtre pela base de origem, selecione os registros e defina os responsáveis.</p></div>'+
   '<div class="ra-panel-actions"><button class="dist-btn" id="ra-clear" type="button">Limpar filtros</button>'+
   (canManage()?'<button class="dist-btn" id="ra-export" type="button">Exportar carteira XLSX</button>':'')+'</div></div>'+
   '<div class="ra-quick-filters"><label class="dist-field"><span>Buscar protocolo ou assunto</span><input id="ra-query" type="search" placeholder="Número, motivo, beneficiário..." value="'+esc(state.query)+'"></label>'+
@@ -175,7 +164,7 @@ function renderControls(){
    '<div class="ra-modal-actions"><button class="dist-btn" type="button" id="ra-cancel-distribution">Cancelar</button>'+
    '<button class="dist-btn primary" id="ra-assign" type="button">Confirmar distribuição</button></div></dialog>':'');
  $('ra-query').oninput=e=>{state.query=e.target.value;state.page=0;filterSummary();renderTable()};
- $('ra-clear').onclick=()=>{state.filters={};state.query='';state.page=0;renderControls();renderTable()};
+ $('ra-clear').onclick=()=>{state.filters={};state.query='';state.chartDrill=null;state.page=0;renderControls();renderTable()};if($('ra-drill-clear'))$('ra-drill-clear').onclick=()=>{state.chartDrill=null;state.page=0;renderControls();renderTable()};
  root.querySelectorAll('[data-ra-key]').forEach(el=>el.onchange=()=>{state.filters[el.dataset.raKey]=el.value;state.page=0;filterSummary();renderTable()});
  filterSummary();
  if(canManage()){
