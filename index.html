@@ -6116,13 +6116,13 @@ async function sriAuthorizeUser(authUser){
      if(authorizationEpoch!==sriAuthEpoch||current?.id!==authUser.id)return;
      const tasks=await Promise.allSettled([
        Promise.resolve().then(()=>window.sriSnapshotAfterAuth?.()),
-       Promise.resolve().then(()=>window.sriReanaliseAfterAuth?.()),
+       Promise.resolve().then(()=>window.sriReanaliseAfterAuth?.(result)),
        Promise.resolve().then(()=>window.sriPackIdentity?.())
      ]);
      if(authorizationEpoch!==sriAuthEpoch||current?.id!==authUser.id)return;
      const operatorResult=await window.sriOperatorAfterAuth?.({startup:true});
      // The user directory and the temporarily hidden closure view are not startup dependencies.
-     ok=tasks.slice(0,2).every(t=>t.status==='fulfilled'&&t.value!==false)&&operatorResult!==false;
+     ok=tasks.slice(0,2).every(t=>t.status==='fulfilled'&&t.value===true)&&operatorResult===true;
    }catch(err){console.warn('[Inicialização] Falha de sincronização da equipe',err);}
    finally{if(authorizationEpoch===sriAuthEpoch){if(progressive)sriBootRecovery.endProgressive(authorizationEpoch,ok);else sriBootRecovery.endCloud();}}
  },0));
@@ -8411,7 +8411,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261202-09"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261202-07"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261202-10"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 </body>
 </html>
