@@ -1787,6 +1787,24 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <style>.sri-p03-report-tools{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:12px 0}.sri-p03-report-tools label{display:grid;gap:4px}.sri-p03-report-tools input{max-width:100%;padding:8px;border:1px solid var(--border,#b8c6d5);border-radius:8px;background:transparent;color:inherit}.v55-report-option[hidden]{display:none!important}.sri-p03-favorite b::before{content:"★ ";color:#c28b22}.sri-p03-preview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.sri-p03-heat-card{margin-bottom:16px}.sri-p03-heat-scroll{overflow:auto;max-height:420px}.sri-p03-heat-cell{width:100%;min-width:48px;border:1px solid transparent;border-radius:5px;padding:8px;background:color-mix(in srgb,#0B459F var(--heat),#fff);color:#173858;font-weight:600;cursor:pointer}.sri-p03-heat-cell:hover:not(:disabled){outline:2px solid #3475ce}.sri-p03-heat-cell:disabled{opacity:.5;cursor:default}</style>
 <style>#sri-p03-shortcuts [aria-pressed="true"]{outline:2px solid #3475ce;font-weight:700}.sri-p03-processed td{background:color-mix(in srgb,#16a34a 10%,transparent)}#sri33-task-table.sri-p03-detail td{padding-block:16px;white-space:normal}</style>
 <link rel="stylesheet" href="/assets/sri-interface.css?v=2">
+<style id="sri-import-ticker-css">
+#sri-import-ticker[hidden],#sri-import-ticker [hidden]{display:none!important}
+#sri-import-ticker{display:flex;align-items:center;flex:1 1 420px;min-width:0;max-width:620px;height:36px;border:1px solid var(--line,#dce6f2);border-radius:9px;overflow:hidden;background:var(--card,#f8fafd);color:var(--ink,#173d66);font-size:11px}
+#sri-import-ticker .sri-ticker-label{flex:none;align-self:stretch;display:flex;align-items:center;padding:0 10px;background:var(--surface,#eaf1fa);border-right:1px solid var(--line,#dce6f2);font-size:10px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+#sri-import-ticker .sri-ticker-window{overflow:hidden;flex:1;min-width:0}
+#sri-import-ticker .sri-ticker-track{display:flex;width:max-content;animation:sriImportTickerSlide var(--sri-ticker-duration,28s) linear infinite;will-change:transform}
+#sri-import-ticker .sri-ticker-group{display:flex;flex:none;align-items:center}
+#sri-import-ticker .sri-ticker-item{display:flex;flex:none;align-items:center;gap:8px;white-space:nowrap;padding:0 18px 0 0;font-weight:650}
+#sri-import-ticker .sri-ticker-item::before{content:"◆";color:#3573b4;font-size:8px;margin-left:18px}
+#sri-import-ticker .sri-ticker-item strong{font-weight:800;color:inherit}
+#sri-import-ticker:hover .sri-ticker-track,#sri-import-ticker:focus-within .sri-ticker-track,#sri-import-ticker[data-paused=true] .sri-ticker-track{animation-play-state:paused}
+#sri-ticker-pause{flex:none;align-self:stretch;border:0;border-left:1px solid var(--line,#dce6f2);background:transparent;color:inherit;padding:0 10px;font-size:14px;cursor:pointer}
+#sri-import-ticker:focus-within,#sri-ticker-pause:focus-visible{outline:2px solid #3475ce;outline-offset:2px}
+@keyframes sriImportTickerSlide{to{transform:translateX(-50%)}}
+@media(max-width:1250px){.v5-app .topbar:has(#sri-import-ticker:not([hidden])){height:auto!important;min-height:60px;flex-wrap:wrap;gap:7px;padding-block:9px!important}#sri-import-ticker{order:3;flex:1 0 100%;max-width:100%;height:32px}}
+@media(prefers-reduced-motion:reduce){#sri-import-ticker .sri-ticker-track{animation:none!important;transform:none}#sri-import-ticker .sri-ticker-window{overflow-x:auto}#sri-ticker-copy,#sri-ticker-pause{display:none!important}}
+@media print{#sri-import-ticker{display:none!important}}
+</style>
 </head>
 <body>
 <div id="sri-boot-modal" role="dialog" aria-modal="true" aria-labelledby="sri-boot-title" aria-describedby="sri-boot-message" tabindex="-1" data-state="loading" hidden>
@@ -1820,7 +1838,15 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 </nav></div>
 </aside>
 <main class="main">
-<header class="topbar" role="banner"><div class="v5-top-identity"><div><div class="v5-top-name">SAC Retorno Intelligence</div><div class="v5-top-subtitle" id="v5-active-context">Gestão Operacional · acompanhamento consolidado</div></div></div><div class="top-right"><div id="sri-startup-status" class="sri-startup-status" hidden><span id="sri-startup-message" role="status" aria-live="polite"></span><button id="sri-startup-retry" type="button" hidden>Tentar novamente</button></div><div class="top-chip" id="sri-connection-chip" data-connection="checking" title="Verificando a conexão com o sistema"><span class="privacy-dot" style="margin-right:0"></span><span id="connection-text" role="status" aria-live="polite">Verificando...</span></div><div class="top-chip" title="Data e hora do processamento SAC + ATIVO, no horário de Brasília">ÚLTIMA IMPORTAÇÃO SAC + ATIVO <strong id="update-clock">—</strong></div></div></header>
+<header class="topbar" role="banner"><div class="v5-top-identity"><div><div class="v5-top-name">SAC Retorno Intelligence</div><div class="v5-top-subtitle" id="v5-active-context">Gestão Operacional · acompanhamento consolidado</div></div></div><div id="sri-import-ticker" hidden aria-label="Últimas importações, horário de Brasília">
+ <span class="sri-ticker-label">ATUALIZAÇÕES</span><div class="sri-ticker-window" tabindex="0" aria-label="Passe o mouse ou use o foco para pausar o letreiro">
+ <div class="sri-ticker-track"><div class="sri-ticker-group" id="sri-ticker-original">
+ <span class="sri-ticker-item" id="sri-ticker-sac"><span>ÚLTIMA IMPORTAÇÃO SAC + ATIVO</span><strong id="update-clock">—</strong></span>
+ <span class="sri-ticker-item" id="sri-ticker-dist" hidden><span>ÚLTIMA IMPORTAÇÃO DA DISTRIBUIÇÃO (LOCAL)</span><strong id="sri-ticker-dist-time">—</strong></span>
+ <span class="sri-ticker-item" id="sri-ticker-ra" hidden><span>ÚLTIMA IMPORTAÇÃO SAC REANÁLISE</span><strong id="sri-ticker-ra-time">—</strong></span></div>
+ <div class="sri-ticker-group" id="sri-ticker-copy" aria-hidden="true" inert></div></div></div>
+ <button type="button" id="sri-ticker-pause" aria-label="Pausar letreiro" aria-pressed="false" title="Pausar letreiro">Ⅱ</button>
+ </div><div class="top-right"><div id="sri-startup-status" class="sri-startup-status" hidden><span id="sri-startup-message" role="status" aria-live="polite"></span><button id="sri-startup-retry" type="button" hidden>Tentar novamente</button></div><div class="top-chip" id="sri-connection-chip" data-connection="checking" title="Verificando a conexão com o sistema"><span class="privacy-dot" style="margin-right:0"></span><span id="connection-text" role="status" aria-live="polite">Verificando...</span></div></div></header>
 <section class="hero"><div class="hero-copy"><div class="eyebrow">CENTRAL DE MONITORAMENTO • HAPVIDA</div><h1>SAC Retorno Intelligence</h1><p>SAC + ATIVO: indicadores, prioridades e distribuição em uma única ferramenta.</p></div><div class="hero-actions" id="hero-actions"><button class="btn btn-white" id="hero-upload"><span class="i" data-icon="upload"></span> Importar novas bases</button></div></section>
 <div aria-label="Filtros e ações dos painéis analíticos" id="global-controls">
 <div class="toolbar v114-toolbar"><div class="toolbar-left"><span class="mini-pill demo" id="source-pill">SEM DADOS</span><div class="summary-status" id="status-text">Nenhuma extração processada</div></div><details class="v114-filter-details" id="v114-filter-details"><summary><span class="v114-filter-summary">Filtros gerais <span aria-hidden="true" class="v114-filter-chevron">⌄</span></span><span class="v114-filter-description">Operadora · Área · Canal · Fila</span></summary><div class="toolbar-right"><div class="field multi-field"><label>Operadora</label><div class="multi-select" data-placeholder="Todas as operadoras" id="f-bko"></div></div><div class="field multi-field"><label>Área</label><div class="multi-select" data-placeholder="Todas as áreas" id="f-area"></div></div><div class="field multi-field"><label>Canal</label><div class="multi-select" data-placeholder="Todos os canais" id="f-canal"></div></div><div class="field multi-field"><label>Fila</label><div class="multi-select" data-placeholder="Todas as filas" id="f-fila"></div></div><div class="field-date"><label for="ref-date">Data-base</label><input disabled="" id="ref-date" type="date"/></div><button class="btn btn-ghost" id="clear-filters" title="Limpar todos os filtros do sistema"><span class="i" data-icon="refresh"></span> Limpar filtros gerais</button></div></details></div>
@@ -4065,6 +4091,7 @@ function v47Option(el,options,prev){el.innerHTML=options.map(([v,label])=>`<opti
 function v47Render(){
  const root=document.getElementById('v47-evolution');if(!root)return;
  const all=v47History,day=document.getElementById('v47-day'),sup=document.getElementById('v47-supervisor'),op=document.getElementById('v47-operator');
+ window.sriRefreshImportTicker?.();
  const last=all[all.length-1];document.getElementById('v47-last-import').textContent=last?'Última importação: '+v47When(last.at):'Nenhuma importação de distribuição registrada';
  const days=[...new Set(all.map(x=>v47DateKey(x.at)))].sort().reverse();const priorDay=day.value;
  v47Option(day,[['all','Todos os dias'],...days.map(d=>[d,v47DateLabel(d)])],v47DayInitialized?(priorDay==='all'?'all':(days.includes(priorDay)?priorDay:(days[0]||'all'))):(days[0]||'all'));
@@ -8413,5 +8440,45 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-reanalise-reports.js?v=20261202-09"></script>
 <script defer src="/assets/sri-reanalise.js?v=20261202-10"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
+<script id="sri-import-ticker-script">
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const root=$('sri-import-ticker'),group=$('sri-ticker-original'),copy=$('sri-ticker-copy'),clock=$('update-clock'),pause=$('sri-ticker-pause');
+if(!root||!group||!copy||!clock||!pause)return;
+function latest(rows,key){let max=-Infinity;for(const row of rows||[]){const raw=row?.[key];const n=raw?Date.parse(raw):NaN;if(Number.isFinite(n)&&n>max)max=n;}return Number.isFinite(max)?new Date(max).toISOString():null;}
+function text(el,value){if(el&&el.textContent!==value)el.textContent=value;}
+let signature='';
+function refresh(){
+ const role=document.body.dataset.v20Role;
+ const authorized=Boolean(role)&&!document.body.classList.contains('v20-not-logged');
+ const manages=['admin','manager','supervisor','assistant'].includes(role);
+ root.hidden=!authorized;
+ if(!authorized){copy.replaceChildren();signature='';text($('sri-ticker-dist-time'),'—');text($('sri-ticker-ra-time'),'—');$('sri-ticker-dist').hidden=true;$('sri-ticker-ra').hidden=true;return;}
+ $('sri-ticker-sac').hidden=role==='operator_reanalise';
+ $('sri-ticker-dist').hidden=!manages;
+ const ra=manages?window.sriRaImportHistory?.():null;
+ $('sri-ticker-ra').hidden=!manages;
+ const dist=manages&&typeof v47History!=='undefined'?latest(v47History,'at'):null;
+ const rean=latest(ra,'imported_at');
+ const pending=['loading','slow'].includes(document.body.dataset.sriStartup);
+ const unavailable=document.body.dataset.sriStartup==='error';
+ const format=v=>v?sriFormatImportMoment(v):'Nenhuma registrada';
+ text($('sri-ticker-dist-time'),manages?format(dist):'—');
+ text($('sri-ticker-ra-time'),manages?(ra===null||ra===undefined||pending?(unavailable?'Não confirmado':'Sincronizando…'):format(rean)):'—');
+ // Preserve the original SAC + ATIVO DOM id and writer. Copies contain no ids.
+ const next=[role,clock.textContent,dist,rean,ra==null,pending,unavailable].join('|');
+ if(next===signature)return;signature=next;
+ const nodes=[...group.children].filter(el=>!el.hidden).map(el=>{const clone=el.cloneNode(true);clone.removeAttribute('id');for(const child of clone.querySelectorAll('[id]'))child.removeAttribute('id');return clone;});
+ copy.replaceChildren(...nodes);
+ root.style.setProperty('--sri-ticker-duration',Math.max(18,Math.round(group.scrollWidth/45))+'s');
+ if(role==='operator_reanalise'){root.hidden=true;}
+}
+window.sriRefreshImportTicker=refresh;
+pause.addEventListener('click',()=>{const value=root.dataset.paused!=='true';root.dataset.paused=String(value);pause.setAttribute('aria-pressed',String(value));pause.setAttribute('aria-label',value?'Retomar letreiro':'Pausar letreiro');pause.title=value?'Retomar letreiro':'Pausar letreiro';pause.textContent=value?'▶':'Ⅱ';});
+const observer=new MutationObserver(refresh);observer.observe(clock,{childList:true,characterData:true,subtree:true});observer.observe(document.body,{attributes:true,attributeFilter:['data-v20-role','data-sri-startup','class']});
+refresh();
+})();
+</script>
 </body>
 </html>
