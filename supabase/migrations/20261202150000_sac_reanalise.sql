@@ -79,7 +79,7 @@ begin
  if cardinality(p_protocols)<>(select count(distinct x) from unnest(p_protocols) x) or cardinality(p_users)<>(select count(distinct x) from unnest(p_users) x) then raise exception 'Seleção duplicada'; end if;
  for r in select p.* from public.sri_ra_protocols p where p.protocol=any(p_protocols) order by p.opened_at,p.protocol for update loop
   if not sri_ra_private.can_manage(r.assigned_to) or r.treated_at is not null or (r.assigned_to is not null and not coalesce(p_redistribute,false)) then raise exception 'Registro indisponível: %',r.protocol; end if;
-  if r.source->>'Status Fechamento' ilike 'CONCLUIDO%' or nullif(r.source->>'Data Conclusão','') is not null then raise exception 'Registro concluído na origem: %',r.protocol; end if;
+  if translate(upper(r.source->>'Status Fechamento'),'Í','I') like 'CONCLUIDO%' or nullif(r.source->>'Data Conclusão','') is not null then raise exception 'Registro concluído na origem: %',r.protocol; end if;
   v_target:=p_users[1+(v_idx%cardinality(p_users))];
   update public.sri_ra_protocols set assigned_to=v_target,assigned_at=now() where protocol=r.protocol;
   insert into public.sri_ra_events(protocol,actor,action,detail) values(r.protocol,auth.uid(),case when r.assigned_to is null then 'assigned' else 'reassigned' end,jsonb_build_object('from',r.assigned_to,'to',v_target));
@@ -95,7 +95,7 @@ begin
  if p_outcome='Procedente' and (p_area is null or not exists(select 1 from public.sri_ra_areas where code=p_area)) then raise exception 'Selecione uma área válida'; end if;
  if p_outcome='Improcedente' and (p_observation is null or length(btrim(p_observation)) not between 1 and 4000 or length(p_observation)>4000) then raise exception 'Observação obrigatória (até 4000 caracteres)'; end if;
  update public.sri_ra_protocols set treated_by=auth.uid(),treated_at=now(),origin_login=upper(btrim(p_login)),outcome=p_outcome,area_code=case when p_outcome='Procedente' then p_area end,observation=case when p_outcome='Improcedente' then btrim(p_observation) end
- where protocol=p_protocol and assigned_to=auth.uid() and treated_at is null;
+ where protocol=p_protocol and assigned_to=auth.uid() and treated_at is null and coalesce(translate(upper(source->>'Status Fechamento'),'Í','I'),'') not like 'CONCLUIDO%' and nullif(source->>'Data Conclusão','') is null;
  if not found then raise exception 'Registro indisponível ou já tratado'; end if;
  insert into public.sri_ra_events(protocol,actor,action,detail) values(p_protocol,auth.uid(),'treated',jsonb_build_object('outcome',p_outcome,'area',p_area));
 end $$;
@@ -125,4 +125,62 @@ begin
  update public.profiles set role=p_new_role where id=p_user_id;
  insert into public.audit_events(user_id,action,object_type,object_id,details) values(auth.uid(),'USER_ROLE_CHANGED','profile',p_user_id::text,jsonb_build_object('old_role',old_role,'new_role',p_new_role));
 end $$;
+CREATE OR REPLACE FUNCTION public.sri_set_user_team(p_user uuid, p_team uuid, p_status text DEFAULT 'Ativo'::text, p_supervisor uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE v_role text; v_name text; v_sup_role text;
+BEGIN
+ IF auth.uid() IS NULL OR NOT private.is_manager() THEN
+   RAISE EXCEPTION 'Somente gestores e administradores podem configurar equipes';
+ END IF;
+ IF p_status NOT IN ('Ativo','Promovido','Férias','Afastamento','Desligado') THEN
+   RAISE EXCEPTION 'Situação operacional inválida';
+ END IF;
+ SELECT role, full_name INTO v_role,v_name FROM public.profiles WHERE id=p_user FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Usuário não encontrado'; END IF;
+ IF v_role NOT IN ('operator','operator_reanalise','supervisor','assistant') THEN
+   RAISE EXCEPTION 'Esta configuração é destinada a operadores e supervisores';
+ END IF;
+ IF p_team IS NOT NULL AND NOT EXISTS(
+   SELECT 1 FROM public.teams WHERE id=p_team AND active
+ ) THEN RAISE EXCEPTION 'Selecione uma equipe ativa'; END IF;
+ IF p_supervisor IS NOT NULL THEN
+   IF v_role NOT IN ('operator','operator_reanalise') THEN RAISE EXCEPTION 'Supervisor responsável se aplica a Operadores'; END IF;
+   SELECT role INTO v_sup_role FROM public.profiles WHERE id=p_supervisor;
+   IF v_sup_role NOT IN ('supervisor','assistant','manager','admin') THEN
+     RAISE EXCEPTION 'Supervisor responsável inválido'; END IF;
+   IF p_team IS NULL OR (v_sup_role IN ('supervisor','assistant') AND NOT EXISTS(
+     SELECT 1 FROM public.team_memberships WHERE team_id=p_team AND user_id=p_supervisor
+   )) THEN RAISE EXCEPTION 'O supervisor precisa estar na equipe selecionada'; END IF;
+ END IF;
+ -- Reanálises pendentes devem ser redistribuídas antes de trocar equipe ou indisponibilizar a conta.
+ IF v_role='operator_reanalise' AND EXISTS (SELECT 1 FROM public.sri_ra_protocols WHERE assigned_to=p_user AND treated_at IS NULL) AND (p_team IS NULL OR NOT EXISTS(SELECT 1 FROM public.team_memberships WHERE user_id=p_user AND team_id=p_team) OR p_status NOT IN ('Ativo','Promovido')) THEN RAISE EXCEPTION 'Redistribua as reanálises pendentes antes de alterar equipe ou disponibilidade'; END IF;
+ -- Proteção de atribuições existentes em outras equipes.
+ IF EXISTS (SELECT 1 FROM public.daily_operator_tasks t
+   WHERE t.operator_user_id=p_user AND t.active AND private.sri_task_blocks_transfer(t.operational_day,t.team_id,t.shift_label)
+    AND (p_team IS NULL OR t.team_id IS DISTINCT FROM p_team OR p_status NOT IN ('Ativo','Promovido')))
+ THEN RAISE EXCEPTION 'Existem protocolos ativos; redistribua-os antes de mudar equipe ou indisponibilizar o operador';
+ END IF;
+ UPDATE public.profiles SET operational_status=p_status, supervisor_id=p_supervisor WHERE id=p_user;
+ DELETE FROM public.team_memberships WHERE user_id=p_user AND (p_team IS NULL OR team_id<>p_team);
+ IF p_team IS NOT NULL THEN
+   INSERT INTO public.team_memberships(user_id,team_id) VALUES(p_user,p_team)
+   ON CONFLICT DO NOTHING;
+   IF v_role='operator' THEN
+     -- Identificador técnico único. O nome visível permanece o do perfil.
+     INSERT INTO public.operator_links(team_id,user_id,operator_name,linked_by)
+     VALUES(p_team,p_user,'USER:'||p_user::text,auth.uid())
+     ON CONFLICT (team_id,user_id) DO NOTHING;
+   END IF;
+ END IF;
+ INSERT INTO public.audit_events(user_id,action,object_type,object_id,details)
+ VALUES(auth.uid(),'USER_TEAM_CONFIGURED','profile',p_user::text,
+   jsonb_build_object('team_id',p_team,'status',p_status,'supervisor_id',p_supervisor));
+ RETURN jsonb_build_object('user_id',p_user,'team_id',p_team,'status',p_status);
+END;
+$function$
+;
 commit;
