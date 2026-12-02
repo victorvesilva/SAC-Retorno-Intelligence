@@ -116,3 +116,5 @@
  #ra-distribution-modal .ra-modal-actions{flex-direction:column}
  #ra-distribution-modal .ra-modal-actions button{width:100%}
 }
+
+#v20-reanalise .ra-distribution-entry .dist-btn:not(.primary){background:#fff;color:#244b7f;border:1px solid #d9e5f6}
