@@ -316,21 +316,21 @@ function renderControls(){
    '<div class="v110-entry-buttons"><span class="ra-selected-pill" id="ra-selected">0 selecionados</span>'+
    '<button class="dist-btn" id="ra-select-all" type="button">Selecionar todos filtrados</button>'+
    '<button class="dist-btn" id="ra-unselect" type="button">Desmarcar</button>'+
-   '<button class="dist-btn primary" id="ra-open-distribution" type="button" disabled>Distribuição</button></div></div>'+
+   '<button class="dist-btn primary" id="ra-open-distribution" type="button" disabled>Distribuição</button></div></div>'+(!state.candidates.length?'<div class="ra-no-operators" role="status"><strong>Não há operadores elegíveis para receber SAC Reanálise.</strong> Os registros podem ser selecionados, mas a atribuição requer usuários com perfil <b>Operador - SAC Reanálise</b>, situação Ativo/Promovido e, quando aplicável, vínculo com a equipe. Clique em <b>Distribuição</b> para ver como habilitar.</div>':'')+
    '<dialog id="ra-distribution-modal" class="ra-modal" aria-labelledby="ra-dist-title">'+
    '<div class="ra-modal-heading"><div><h3 id="ra-dist-title">Distribuição SAC Reanálise</h3><p>Confirme a seleção antes de atribuir protocolos.</p></div>'+
    '<button class="dist-btn" type="button" id="ra-close-distribution">Fechar</button></div>'+
    '<div class="ra-distribution-step"><strong><span class="ra-step-number">1</span> Protocolos selecionados</strong>'+
    '<div class="ra-selected-box" id="ra-modal-selected">Nenhum protocolo selecionado</div></div>'+
-   '<div class="ra-distribution-step"><strong><span class="ra-step-number">2</span> Operadores responsáveis</strong>'+
-   '<label class="v20-field">Pesquisar operador<input id="ra-operator-search" type="search" placeholder="Digite o nome do operador"></label>'+
-   '<label class="v20-field">Selecione um ou mais operadores<select id="ra-operators" multiple size="6">'+
+   '<div class="ra-distribution-step"><strong><span class="ra-step-number">2</span> Operadores responsáveis</strong>'+(!state.candidates.length?'<div class="ra-no-operators ra-no-operators-modal" role="alert"><strong>Nenhum operador SAC Reanálise disponível.</strong> Verifique em Configurações → Gestão de usuários o perfil <b>Operador - SAC Reanálise</b>, a situação <b>Ativo/Promovido</b> e a vinculação à equipe responsável. Após o cadastro ou ajuste, volte à Distribuição e clique em <b>Atualizar carteira</b>.</div>':'')+
+   '<label class="v20-field">Pesquisar operador<input id="ra-operator-search" type="search" placeholder="Digite o nome do operador" '+(!state.candidates.length?'disabled':'')+'></label>'+
+   '<label class="v20-field">Selecione um ou mais operadores<select id="ra-operators" multiple size="6" '+(!state.candidates.length?'disabled':'')+'>'+
    state.candidates.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.full_name)+'</option>').join('')+'</select></label>'+
    '<span class="v20-muted">Segure Ctrl para selecionar vários operadores. Os protocolos serão divididos em quantidades equivalentes.</span></div>'+
    '<div class="ra-distribution-step"><strong><span class="ra-step-number">3</span> Conferência da distribuição</strong>'+
    '<label class="ra-safeguard"><input type="checkbox" id="ra-redistribute"> Permitir redistribuição de demandas já atribuídas</label></div>'+
-   '<div class="ra-modal-actions"><button class="dist-btn" type="button" id="ra-cancel-distribution">Cancelar</button>'+
-   '<button class="dist-btn primary" id="ra-assign" type="button">Confirmar distribuição</button></div></dialog>':'');
+   '<div class="ra-modal-actions">'+(!state.candidates.length&&['admin','manager'].includes(state.profile.role)?'<button class="dist-btn" type="button" id="ra-go-users">Gestão de usuários</button>':'')+'<button class="dist-btn" type="button" id="ra-cancel-distribution">Cancelar</button>'+
+   '<button class="dist-btn primary" id="ra-assign" type="button" disabled>Confirmar distribuição</button></div></dialog>':'');
  $('ra-query').oninput=e=>{state.query=e.target.value;state.page=0;filterSummary();renderTable()};
  $('ra-clear').onclick=()=>{state.filters={};state.query='';state.chartDrill=null;state.page=0;renderControls();renderTable()};if($('ra-drill-clear'))$('ra-drill-clear').onclick=()=>{state.chartDrill=null;state.page=0;renderControls();renderTable()};
  root.querySelectorAll('[data-ra-key]').forEach(el=>el.onchange=()=>{state.filters[el.dataset.raKey]=el.value;state.page=0;filterSummary();renderTable()});
@@ -349,15 +349,18 @@ function renderControls(){
   $('ra-open-distribution').onclick=()=>{if(!state.selected.size)return;const d=$('ra-distribution-modal');$('ra-modal-selected').textContent=fmt(state.selected.size)+' protocolos selecionados para atribuição';d.showModal()};
   $('ra-close-distribution').onclick=()=>$('ra-distribution-modal')?.close();
   $('ra-cancel-distribution').onclick=()=>$('ra-distribution-modal')?.close();
+  if($('ra-go-users'))$('ra-go-users').onclick=()=>{$('ra-distribution-modal')?.close();window.switchTab('v20-settings');document.querySelector('[data-v20="settingsUsers"]')?.click()};
   $('ra-assign').onclick=()=>assign().catch(reportError);
   $('ra-operator-search').oninput=e=>{const term=norm(e.target.value);for(const option of $('ra-operators').options)option.hidden=!norm(option.textContent).includes(term);};
+  $('ra-operators').onchange=updateSelectionUI;
   updateSelectionUI();
  }
 }
 function updateSelectionUI(){
  const number=state.selected.size;
  if($('ra-selected'))$('ra-selected').textContent=fmt(number)+(number===1?' selecionado':' selecionados');
- if($('ra-open-distribution'))$('ra-open-distribution').disabled=!number||!state.candidates.length;
+ if($('ra-open-distribution'))$('ra-open-distribution').disabled=!number;
+ if($('ra-assign'))$('ra-assign').disabled=!number||!state.candidates.length||!($('ra-operators')?.selectedOptions?.length);
  if($('ra-modal-selected'))$('ra-modal-selected').textContent=fmt(number)+(number===1?' protocolo selecionado':' protocolos selecionados')+' para atribuição';
 }
 function sourceDisplay(row,key){
