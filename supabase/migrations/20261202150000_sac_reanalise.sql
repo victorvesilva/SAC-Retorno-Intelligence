@@ -13,7 +13,7 @@ create table public.sri_ra_protocols (
  protocol text primary key, source jsonb not null, opened_at timestamptz not null, deadline_at timestamptz,
  first_seen timestamptz not null default now(), last_seen timestamptz not null default now(), last_import_id bigint references public.sri_ra_imports(id),
  assigned_to uuid references public.profiles(id), assigned_at timestamptz,
- treated_by uuid references public.profiles(id), treated_at timestamptz,
+ treated_by uuid references public.profiles(id), treated_at timestamptz, treated_age_seconds bigint check(treated_age_seconds>=0),
  origin_login text, outcome text check(outcome in ('Procedente','Improcedente')), area_code text references public.sri_ra_areas(code), observation text,
  check ((treated_at is null and outcome is null and treated_by is null and origin_login is null and area_code is null and observation is null) or
  (treated_at is not null and treated_by is not null and length(btrim(origin_login)) between 1 and 100 and
@@ -37,7 +37,7 @@ create schema if not exists sri_ra_private;
 revoke all on schema sri_ra_private from public,anon,authenticated;
 grant usage on schema sri_ra_private to authenticated;
 create function sri_ra_private.role_now() returns text language sql stable security definer set search_path='' as $$
- select role from public.profiles where id=auth.uid() and operational_status is distinct from 'Desligado'
+ select role from public.profiles where id=auth.uid() and operational_status is distinct from 'Desligado' and (role<>'operator_reanalise' or operational_status in ('Ativo','Promovido'))
 $$;
 create function sri_ra_private.can_manage(p_user uuid) returns boolean language sql stable security definer set search_path='' as $$
  select coalesce(sri_ra_private.role_now() in ('admin','manager') or
@@ -94,7 +94,7 @@ begin
  if p_login is null or length(btrim(p_login)) not between 1 and 100 or p_outcome is null or p_outcome not in ('Procedente','Improcedente') then raise exception 'Informe login e resultado'; end if;
  if p_outcome='Procedente' and (p_area is null or not exists(select 1 from public.sri_ra_areas where code=p_area)) then raise exception 'Selecione uma área válida'; end if;
  if p_outcome='Improcedente' and (p_observation is null or length(btrim(p_observation)) not between 1 and 4000 or length(p_observation)>4000) then raise exception 'Observação obrigatória (até 4000 caracteres)'; end if;
- update public.sri_ra_protocols set treated_by=auth.uid(),treated_at=now(),origin_login=upper(btrim(p_login)),outcome=p_outcome,area_code=case when p_outcome='Procedente' then p_area end,observation=case when p_outcome='Improcedente' then btrim(p_observation) end
+ update public.sri_ra_protocols set treated_by=auth.uid(),treated_at=now(),treated_age_seconds=greatest(0,floor(extract(epoch from now()-opened_at)))::bigint,origin_login=upper(btrim(p_login)),outcome=p_outcome,area_code=case when p_outcome='Procedente' then p_area end,observation=case when p_outcome='Improcedente' then btrim(p_observation) end
  where protocol=p_protocol and assigned_to=auth.uid() and treated_at is null and coalesce(translate(upper(source->>'Status Fechamento'),'Í','I'),'') not like 'CONCLUIDO%' and nullif(source->>'Data Conclusão','') is null;
  if not found then raise exception 'Registro indisponível ou já tratado'; end if;
  insert into public.sri_ra_events(protocol,actor,action,detail) values(p_protocol,auth.uid(),'treated',jsonb_build_object('outcome',p_outcome,'area',p_area));
