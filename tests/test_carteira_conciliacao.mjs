@@ -7,7 +7,7 @@ function check(condition,name){if(!condition)throw Error(name);passed++;console.
 function snippet(a,b){const start=html.indexOf(a),end=html.indexOf(b,start);if(start<0||end<0)throw Error('Trecho não encontrado: '+a);return html.slice(start,end)}
 let compiled=0;
 for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(!/\bsrc=|type=["'](?:module|application\/json)/i.test(m[1])&&m[2].trim()){new Function(m[2]);compiled++}}
-new Function(cloud);new Function(theme);check(compiled===8,'8 scripts internos e 2 externos compilam');
+new Function(cloud);new Function(theme);check(compiled===9,'9 scripts internos (incluindo letreiro) e 2 externos compilam');
 const compare=new Function(snippet('function v113NewTotals(){','function v113Record(){')+'\nreturn v113Compare;')();
 const mk=(s,p='SAC + ATIVO')=>({s,p,scope12:s==='12',w:'SAC RETORNO',a:'RETORNO'});
 const from={day:'2026-11-24',time:'2026-11-24T10:00:00Z',rows:{a:mk('12'),b:mk('12'),c:mk('12'),d:mk('11')}};
