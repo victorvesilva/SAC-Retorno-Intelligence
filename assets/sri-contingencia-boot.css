@@ -28,3 +28,18 @@
  @media(max-width:600px){#sri-boot-modal .sri-boot-card{padding:26px 18px}#sri-boot-modal h2{font-size:19px}#dist-pane-exports .sri-contingency-actions>*{width:100%;justify-content:center}}
 }
 @media(prefers-reduced-motion:reduce){#sri-boot-modal .sri-boot-spinner,#sri-boot-modal .sri-boot-progress:before{animation-duration:3s}}
+
+/* Pacote 4: cabeçalho não bloqueante e indicadores não confirmados claramente sinalizados. */
+#sri-startup-status[hidden],#sri-startup-retry[hidden]{display:none!important}
+#sri-startup-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;border:1px solid #cdddf1;border-radius:9px;background:#edf4ff;color:#164584;font-size:11px;font-weight:650;max-width:320px}
+#sri-startup-status[data-state=loading]::before,#sri-startup-status[data-state=slow]::before{content:"";width:12px;height:12px;flex:none;border-radius:50%;border:2px solid #c9dbf2;border-top-color:#1454ad;animation:sriBootSpin .85s linear infinite}
+#sri-startup-status[data-state=ready]{background:#e8f5ee;color:#17653c;border-color:#c1e2d1}
+#sri-startup-status[data-state=error]{background:#fff4e5;color:#854b13;border-color:#e8cc9c}
+#sri-startup-retry{border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;padding:5px 8px;cursor:pointer;font:inherit}
+body:is([data-sri-startup=loading],[data-sri-startup=slow],[data-sri-startup=error]) #overview .sri-ov-metric strong{font-size:0!important;min-height:29px}
+body:is([data-sri-startup=loading],[data-sri-startup=slow]) #overview .sri-ov-metric strong::after{content:"";display:block;height:20px;width:55%;margin-top:5px;background:#dbe6f3;border-radius:5px;animation:sriStartupPulse 1.3s ease-in-out infinite alternate}
+body[data-sri-startup=error] #overview .sri-ov-metric strong::after{content:"—";font-size:25px;color:#687c92}
+body:is([data-sri-startup=loading],[data-sri-startup=slow],[data-sri-startup=error]) .tab-content[inert].active,body:is([data-sri-startup=loading],[data-sri-startup=slow],[data-sri-startup=error]) .sri-overview-pane[inert]:not([hidden]){opacity:.62}
+@keyframes sriStartupPulse{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){#sri-startup-status::before,#overview .sri-ov-metric strong::after{animation:none!important}}
+@media(max-width:700px){#sri-startup-status{max-width:100%;font-size:10px;padding:5px 7px}}
