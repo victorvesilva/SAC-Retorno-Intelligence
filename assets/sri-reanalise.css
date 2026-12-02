@@ -118,3 +118,21 @@
 }
 
 #v20-reanalise .ra-distribution-entry .dist-btn:not(.primary){background:#fff;color:#244b7f;border:1px solid #d9e5f6}
+
+/* Estado vazio: operadores de Reanálise não cadastrados ou fora do escopo. */
+#v20-reanalise .ra-no-operators,
+#ra-distribution-modal .ra-no-operators{
+ background:#fff8e9;
+ border:1px solid #efd7a1;
+ border-left:3px solid #c28a1e;
+ border-radius:10px;
+ color:#72521c;
+ font-size:12px;
+ line-height:1.65;
+ margin:12px 0 14px;
+ padding:12px 15px;
+}
+#v20-reanalise .ra-no-operators strong,
+#ra-distribution-modal .ra-no-operators strong{display:block;color:#6d4915;font-size:12px}
+#ra-distribution-modal .ra-no-operators-modal{margin:0 0 15px}
+#ra-distribution-modal #ra-go-users{margin-right:auto}
