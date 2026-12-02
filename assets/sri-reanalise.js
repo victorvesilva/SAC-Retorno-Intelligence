@@ -130,9 +130,72 @@ function dashboard(){
 }
 function filterValues(key,row){if(key==='Criticidade')return critical(row);if(key==='Situação')return status(row);if(key==='Operador atribuído')return state.candidates.find(x=>x.id===row.assigned_to)?.full_name||'Não distribuído';return String(row.source[key]||'');}
 function matches(r){if(state.query&&!norm(allFields.map(k=>r.source[k]).join(' ')).includes(norm(state.query)))return false;return Object.entries(state.filters).every(([k,v])=>!v||(k==='Situação'&&v==='Pendente'?(!r.treated_at&&!isClosed(r)):k==='Situação'&&v==='Vencido'?(!r.treated_at&&!isClosed(r)&&r.deadline_at&&Date.parse(r.deadline_at)<Date.now()):k==='Situação'&&v==='Distribuído'?!!r.assigned_to:k==='Situação'&&v==='Concluído no SIGO'?isClosed(r):k==='Situação'&&['Procedente','Improcedente'].includes(v)?r.outcome===v:filterValues(k,r)===v))}
-function renderControls(){const root=$('ra-controls');if(!root)return;const keys=[...fields,...(canManage()?extra:[]),'Criticidade','Situação',...(canManage()?['Operador atribuído']:[])];root.innerHTML='<h3>Carteira de protocolos</h3><div class="ra-actions"><label class="v20-field">Pesquisar<input id="ra-query" placeholder="Registro, assunto, operadora…" value="'+esc(state.query)+'"></label><button id="ra-clear" type="button" class="v20-button secondary">Limpar filtros</button>'+(canManage()?'<button id="ra-export" type="button" class="v20-button secondary">Exportar carteira XLSX</button>':'')+'</div><details><summary>Filtros da base e da operação</summary><div class="ra-filter-grid">'+keys.map((k,i)=>{const opts=k==='Situação'?['Pendente','Não distribuído','Distribuído','Tratado','Concluído no SIGO','Procedente','Improcedente','Vencido']:Array.from(new Set(state.rows.map(r=>filterValues(k,r)).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));if(opts.length>300)return '<label class="v20-field">'+esc(k)+'<input data-ra-key="'+esc(k)+'" value="'+esc(state.filters[k]||'')+'" placeholder="Valor exato"></label>';return '<label class="v20-field">'+esc(k)+'<select data-ra-key="'+esc(k)+'"><option value="">Todos</option>'+opts.map(v=>'<option '+(state.filters[k]===v?'selected':'')+' value="'+esc(v)+'">'+esc(v)+'</option>').join('')+'</select></label>'}).join('')+'</div></details>'+(canManage()?'<div class="ra-actions"><label class="v20-field">Operadores elegíveis (selecione um ou mais)<select id="ra-operators" multiple size="4">'+state.candidates.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.full_name)+'</option>').join('')+'</select></label><label><input type="checkbox" id="ra-redistribute"> Permitir redistribuição de pendentes</label><button type="button" class="v20-button" id="ra-assign">Distribuir seleção</button><span id="ra-selected"></span><button type="button" class="v20-button secondary" id="ra-select-all">Selecionar todos filtrados</button><button type="button" class="v20-button secondary" id="ra-unselect">Limpar seleção</button></div>':'');
-$('ra-query').oninput=e=>{state.query=e.target.value;state.page=0;renderTable();};$('ra-clear').onclick=()=>{state.filters={};state.query='';state.page=0;renderControls();renderTable()};root.querySelectorAll('[data-ra-key]').forEach(el=>el.onchange=()=>{state.filters[el.dataset.raKey]=el.value;state.page=0;renderTable()});
-if(canManage()){$('ra-export').onclick=()=>{try{const cols=[...fields,'Operador atribuído','Criticidade','Tempo decorrido','Situação','Resultado','Área','Data tratativa'];const matrix=[cols,...state.rows.filter(matches).map(r=>[...fields.map(k=>r.source[k]),filterValues('Operador atribuído',r),critical(r),mins(r),status(r),r.outcome||'',r.area_code||'',dateFmt(r.treated_at)])];if(typeof v195MakeXlsx!=='function')throw Error('Exportador XLSX indisponível.');v195MakeXlsx([['REANALISE',matrix]],'SAC_REANALISE_'+dayKey(Date.now())+'.xlsx')}catch(err){reportError(err)}};$('ra-select-all').onclick=()=>{state.rows.filter(matches).filter(r=>!r.treated_at&&!isClosed(r)).forEach(r=>state.selected.add(r.protocol));renderTable()};$('ra-unselect').onclick=()=>{state.selected.clear();renderTable()};$('ra-assign').onclick=()=>assign().catch(reportError);}
+function filterMarkup(key){
+ const options=key==='Situação'?['Pendente','Não distribuído','Distribuído','Tratado','Concluído no SIGO','Procedente','Improcedente','Vencido']:
+  Array.from(new Set(state.rows.map(r=>filterValues(key,r)).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ if(options.length>300)return '<label class="dist-field"><span>'+esc(key)+'</span><input type="text" data-ra-key="'+esc(key)+'" value="'+esc(state.filters[key]||'')+'" placeholder="Valor exato"></label>';
+ return '<label class="dist-field"><span>'+esc(key)+'</span><select data-ra-key="'+esc(key)+'"><option value="">Todos</option>'+
+   options.map(v=>'<option value="'+esc(v)+'" '+(state.filters[key]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
+}
+function filterSummary(){
+ const count=Object.values(state.filters).filter(Boolean).length+(state.query?1:0);
+ const target=$('ra-filter-summary');if(target)target.textContent=count?count+' filtro(s) ativo(s)':'Nenhum filtro aplicado';
+}
+function renderControls(){
+ const root=$('ra-controls');if(!root)return;
+ const quick=['Situação','Operadora','UF','Criticidade'];
+ const full=[...fields,...(canManage()?extra:[]),'Criticidade','Situação',...(canManage()?['Operador atribuído']:[])];
+ const additional=full.filter(x=>!quick.includes(x));
+ root.innerHTML='<div class="ra-panel-heading"><div><h3>Protocolos disponíveis</h3><p>Filtre pela base de origem, selecione os registros e defina os responsáveis.</p></div>'+
+  '<div class="ra-panel-actions"><button class="dist-btn" id="ra-clear" type="button">Limpar filtros</button>'+
+  (canManage()?'<button class="dist-btn" id="ra-export" type="button">Exportar carteira XLSX</button>':'')+'</div></div>'+
+  '<div class="ra-quick-filters"><label class="dist-field"><span>Buscar protocolo ou assunto</span><input id="ra-query" type="search" placeholder="Número, motivo, beneficiário..." value="'+esc(state.query)+'"></label>'+
+  quick.map(filterMarkup).join('')+'</div>'+
+  '<div class="ra-filter-actions"><details class="ra-more-filters" id="ra-more"><summary>Mostrar todos os filtros da planilha</summary>'+
+  '<div class="ra-filter-grid">'+additional.map(filterMarkup).join('')+'</div></details>'+
+  '<span class="ra-active-filter-count" id="ra-filter-summary">Nenhum filtro aplicado</span></div>'+
+  (canManage()?'<div class="v199-entry v110-entry ra-distribution-entry"><div><strong>Distribuição de protocolos</strong>'+
+   '<p>Escolha as demandas e distribua igualmente entre operadores SAC Reanálise.</p></div>'+
+   '<div class="v110-entry-buttons"><span class="ra-selected-pill" id="ra-selected">0 selecionados</span>'+
+   '<button class="dist-btn" id="ra-select-all" type="button">Selecionar todos filtrados</button>'+
+   '<button class="dist-btn" id="ra-unselect" type="button">Desmarcar</button>'+
+   '<button class="dist-btn primary" id="ra-open-distribution" type="button" disabled>Distribuição</button></div></div>'+
+   '<dialog id="ra-distribution-modal" class="ra-modal" aria-labelledby="ra-dist-title">'+
+   '<div class="ra-modal-heading"><div><h3 id="ra-dist-title">Distribuição SAC Reanálise</h3><p>Confirme a seleção antes de atribuir protocolos.</p></div>'+
+   '<button class="dist-btn" type="button" id="ra-close-distribution">Fechar</button></div>'+
+   '<div class="ra-distribution-step"><strong><span class="ra-step-number">1</span> Protocolos selecionados</strong>'+
+   '<div class="ra-selected-box" id="ra-modal-selected">Nenhum protocolo selecionado</div></div>'+
+   '<div class="ra-distribution-step"><strong><span class="ra-step-number">2</span> Operadores responsáveis</strong>'+
+   '<label class="v20-field">Pesquisar operador<input id="ra-operator-search" type="search" placeholder="Digite o nome do operador"></label>'+
+   '<label class="v20-field">Selecione um ou mais operadores<select id="ra-operators" multiple size="6">'+
+   state.candidates.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.full_name)+'</option>').join('')+'</select></label>'+
+   '<span class="v20-muted">Segure Ctrl para selecionar vários operadores. Os protocolos serão divididos em quantidades equivalentes.</span></div>'+
+   '<div class="ra-distribution-step"><strong><span class="ra-step-number">3</span> Conferência da distribuição</strong>'+
+   '<label class="ra-safeguard"><input type="checkbox" id="ra-redistribute"> Permitir redistribuição de demandas já atribuídas</label></div>'+
+   '<div class="ra-modal-actions"><button class="dist-btn" type="button" id="ra-cancel-distribution">Cancelar</button>'+
+   '<button class="dist-btn primary" id="ra-assign" type="button">Confirmar distribuição</button></div></dialog>':'');
+ $('ra-query').oninput=e=>{state.query=e.target.value;state.page=0;filterSummary();renderTable()};
+ $('ra-clear').onclick=()=>{state.filters={};state.query='';state.page=0;renderControls();renderTable()};
+ root.querySelectorAll('[data-ra-key]').forEach(el=>el.onchange=()=>{state.filters[el.dataset.raKey]=el.value;state.page=0;filterSummary();renderTable()});
+ filterSummary();
+ if(canManage()){
+  $('ra-export').onclick=()=>{
+   try{
+    const cols=[...fields,'Operador atribuído','Criticidade','Tempo decorrido','Situação','Resultado','Área','Data tratativa'];
+    const matrix=[cols,...state.rows.filter(matches).map(r=>[...fields.map(k=>r.source[k]),filterValues('Operador atribuído',r),critical(r),mins(r),status(r),r.outcome||'',r.area_code||'',dateFmt(r.treated_at)])];
+    if(typeof v195MakeXlsx!=='function')throw Error('Exportador XLSX indisponível.');
+    v195MakeXlsx([['REANALISE',matrix]],'SAC_REANALISE_'+dayKey(Date.now())+'.xlsx');
+   }catch(err){reportError(err)}
+  };
+  $('ra-select-all').onclick=()=>{state.rows.filter(matches).filter(r=>!r.treated_at&&!isClosed(r)).forEach(r=>state.selected.add(r.protocol));renderTable()};
+  $('ra-unselect').onclick=()=>{state.selected.clear();renderTable()};
+  $('ra-open-distribution').onclick=()=>{if(!state.selected.size)return;const d=$('ra-distribution-modal');$('ra-modal-selected').textContent=fmt(state.selected.size)+' protocolos selecionados para atribuição';d.showModal()};
+  $('ra-close-distribution').onclick=()=>$('ra-distribution-modal')?.close();
+  $('ra-cancel-distribution').onclick=()=>$('ra-distribution-modal')?.close();
+  $('ra-assign').onclick=()=>assign().catch(reportError);
+  $('ra-operator-search').oninput=e=>{const term=norm(e.target.value);for(const option of $('ra-operators').options)option.hidden=!norm(option.textContent).includes(term);};
+  updateSelectionUI();
+ }
 }
 function renderTable(){const root=$('ra-table');if(!root)return;const rr=state.rows.filter(matches).sort((a,b)=>Number(!!a.treated_at)-Number(!!b.treated_at)||+new Date(a.opened_at)-+new Date(b.opened_at));const max=Math.max(0,Math.ceil(rr.length/50)-1);state.page=Math.min(max,state.page);const visible=rr.slice(state.page*50,state.page*50+50);const mg=canManage();root.innerHTML='<div class="table-scroll"><table class="v20-table"><thead><tr>'+(mg?'<th>Seleção</th>':'')+fields.map(f=>'<th>'+esc(f)+'</th>').join('')+(mg?'<th>Operador atribuído</th>':'')+'<th>Criticidade</th><th>Tempo</th><th>Situação</th><th>Resultado</th><th>Ação</th></tr></thead><tbody>'+visible.map(r=>'<tr>'+(mg?'<td><input type="checkbox" aria-label="Selecionar '+esc(r.protocol)+'" data-ra-select="'+esc(r.protocol)+'" '+(state.selected.has(r.protocol)?'checked':'')+' '+(r.treated_at||isClosed(r)?'disabled':'')+'></td>':'')+fields.map(f=>'<td>'+esc(r.source[f]||'—')+'</td>').join('')+(mg?'<td>'+esc(filterValues('Operador atribuído',r))+'</td>':'')+'<td>'+critHTML(r)+'</td><td>'+mins(r)+'</td><td>'+esc(status(r))+'</td><td>'+esc(r.outcome||'—')+'</td><td><button type="button" class="v20-button secondary" data-ra-open="'+esc(r.protocol)+'">'+(own()&&!r.treated_at&&!isClosed(r)?'Tratar':'Consultar')+'</button></td></tr>').join('')+'</tbody></table></div><div class="ra-actions"><span>'+fmt(rr.length)+' protocolos</span><button class="v20-button secondary" id="ra-prev" '+(!state.page?'disabled':'')+'>Anterior</button><span>Página '+(state.page+1)+' / '+(max+1)+'</span><button class="v20-button secondary" id="ra-next" '+(state.page>=max?'disabled':'')+'>Próxima</button></div>';
 if($('ra-selected'))$('ra-selected').textContent=fmt(state.selected.size)+' selecionados';root.querySelectorAll('[data-ra-select]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.raSelect):state.selected.delete(el.dataset.raSelect);$('ra-selected').textContent=fmt(state.selected.size)+' selecionados'});root.querySelectorAll('[data-ra-open]').forEach(el=>el.onclick=()=>openModal(el.dataset.raOpen));$('ra-prev').onclick=()=>{state.page--;renderTable()};$('ra-next').onclick=()=>{state.page++;renderTable()};}
