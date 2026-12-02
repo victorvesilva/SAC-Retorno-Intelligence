@@ -4,7 +4,7 @@
 const fmt=new Intl.NumberFormat('pt-BR');
 const dayFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
 const dateFmt=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
-function day(v){const d=new Date(v);return Number.isFinite(+d)?dayFmt.format(d):'';}
+function day(v){if(v==null||v==='')return '';const d=new Date(v);if(!Number.isFinite(+d))return '';const parts=Object.fromEntries(dayFmt.formatToParts(d).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
 function compare(rows,previous,key){
  const ids=new Set();for(const row of rows||[]){const id=row?.[key];if(id!=null&&String(id).trim())ids.add(String(id));}
  if(previous==null)return {total:ids.size,newCount:null,existing:null};
@@ -21,7 +21,7 @@ const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.classNam
 const val=n=>n==null?'—':fmt.format(n);
 const ops=[['retorno','SAC Retorno'],['reanalise','SAC Reanálise'],['historico','Histórico'],['seguranca','Segurança e backup']];
 const label=op=>op==='retorno'?'SAC Retorno':'SAC Reanálise';
-let locked=null,active='retorno',modal=null,signature='',lastRoot=null;
+let locked=null,active='retorno',modal=null,signature='',lastRoot=null,selectedHistory=null;
 const css='\
 #sri-ic-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}\
 #sri-ic-tabs button{flex:1 1 130px;min-width:0;min-height:44px;white-space:normal}\
@@ -76,19 +76,19 @@ function block(title,cls){const el=node('div',cls);el.append(node('h4','',title)
 function updateBox(p,id){const el=node('div','sri-ic-update');el.id=id;el.append(node('b','','Última atualização'),node('span','','Aguardando extração'));p.append(el);return el;}
 function checks(p,id){const el=node('div','sri-ic-checklist');el.id=id;el.append(node('b','','Checklist de validação'),node('ul'));p.append(el);return el;}
 function setChecks(id,items){const list=$(id)?.querySelector('ul');if(!list)return;const sig=JSON.stringify(items);if(list.dataset.signature===sig)return;list.dataset.signature=sig;list.replaceChildren(...items.map(([ok,text])=>{const li=node('li','',(ok?'✓ ':'○ ')+text);li.dataset.ok=String(ok);return li;}));}
-function addFormat(id,format){const e=$(id);if(e&&!e.querySelector('.sri-ic-format')){const badge=node('span','sri-ic-format',format);badge.setAttribute('aria-label','Formato de arquivo '+format);e.append(badge);}}
+function addFormat(id,format){const e=$(id);if(e&&!e.querySelector('.sri-ic-format')){const badge=node('span','sri-ic-format',format);badge.setAttribute('aria-label','Formato de arquivo '+format);e.append(badge);e.tabIndex=0;e.setAttribute('role','button');e.addEventListener('keydown',event=>{if(!locked&&['Enter',' '].includes(event.key)){event.preventDefault();e.querySelector('input[type=file]')?.click();}});}}
 function setupHistory(p){
  const tools=node('div');tools.id='sri-ic-history-tools';
  const input=(id,text,type)=>{const l=node('label','',text),e=node(type==='select'?'select':'input');e.id=id;if(type==='select'){for(const [v,n]of [['','Todas as operações'],['retorno','SAC Retorno'],['reanalise','SAC Reanálise']]){const opt=node('option','',n);opt.value=v;e.append(opt);}}else e.type=type;l.append(e);tools.append(l);e.addEventListener('change',()=>{signature='';renderHistory()});};
  input('sri-ic-op','Operação','select');input('sri-ic-from','De','date');input('sri-ic-to','Até','date');p.append(tools);
  const b=node('div','sri-ic-history-block');b.append(node('h3','','Evolução das importações'));const legend=node('p','','Quantidade de rodadas por dia · Azul: Retorno · Verde: Reanálise');b.append(legend);
  const chart=node('div','sri-ic-chart');chart.id='sri-ic-chart';chart.setAttribute('aria-label','Número de importações por dia e operação');b.append(chart);p.append(b);
- const tableWrap=node('div','sri-ic-scroll'),table=node('table'),head=node('thead'),row=node('tr');for(const name of ['Data e hora','Operação','Arquivo(s)','Novos','Existentes/atualizados','Ocorrências'])row.append(node('th','',name));head.append(row);table.append(head);const body=node('tbody');body.id='sri-ic-history-body';table.append(body);tableWrap.append(table);p.append(tableWrap);
- const empty=node('p','','Nenhuma importação no período selecionado.');empty.id='sri-ic-history-empty';p.append(empty);p.append(node('p','','O histórico reúne os registros disponíveis para este perfil. Retorno usa as extrações registradas neste navegador; Reanálise usa o histórico autorizado da operação. Os volumes não são somados entre operações.'));
+ const tableWrap=node('div','sri-ic-scroll'),table=node('table'),head=node('thead'),row=node('tr');for(const name of ['Data e hora','Operação','Arquivo(s)','Novos','Existentes/atualizados','Ocorrências','Detalhes'])row.append(node('th','',name));head.append(row);table.append(head);const body=node('tbody');body.id='sri-ic-history-body';table.append(body);tableWrap.append(table);p.append(tableWrap);
+ const empty=node('p','','Nenhuma importação no período selecionado.');empty.id='sri-ic-history-empty';p.append(empty);const detail=node('div','sri-ic-history-block');detail.id='sri-ic-history-detail';detail.hidden=true;p.append(detail);p.append(node('p','','O histórico reúne os registros disponíveis para este perfil. Retorno usa as extrações registradas neste navegador; Reanálise usa o histórico autorizado da operação. Os volumes não são somados entre operações.'));
 }
 function raHistory(){return global.sriRaImportHistory?.()||null;}
 function readHistory(){
- let ret=[];try{if(typeof v2History!=='undefined'&&Array.isArray(v2History))ret=v2History.map(h=>({op:'retorno',at:h.timestamp,files:[h.sacName,h.ativoName].filter(Boolean).join(' / '),newCount:h.added,existing:h.retained,issue:h.missing==null?'—':val(h.missing)+' ausentes'}));}catch{}
+ let ret=[];try{if(typeof v2History!=='undefined'&&Array.isArray(v2History))ret=v2History.map(h=>({op:'retorno',at:h.timestamp,files:[h.sacName,h.ativoName].filter(Boolean).join(' / '),newCount:h.added,existing:h.retained,issue:h.missing==null?'—':val(h.missing)+' ausentes',total:h.unique??h.total,changed:h.changed,filialReturns:h.filialReturns}));}catch{}
  const ra=raHistory();return ret.concat((ra||[]).map(h=>({op:'reanalise',at:h.imported_at,files:h.source_name,newCount:h.new_count,existing:h.updated_count,issue:val(h.conflict_count)+' conflitos'+(h.incomplete?' · Parcial':'')})));
 }
 function renderHistory(){
@@ -96,7 +96,7 @@ function renderHistory(){
  const op=$('sri-ic-op'),from=$('sri-ic-from').value,to=$('sri-ic-to').value,hasRA=raHistory()!==null;
  const option=op.querySelector('[value=reanalise]');option.disabled=!hasRA;if(!hasRA&&op.value==='reanalise')op.value='';
  const rows=from&&to&&from>to?[]:filterHistory(readHistory(),op.value,from,to),sig=JSON.stringify([op.value,from,to,rows]);if(sig===signature)return;signature=sig;
- const body=$('sri-ic-history-body');body.replaceChildren(...rows.map(r=>{const tr=node('tr');for(const v of [dateFmt.format(new Date(r.at)),label(r.op),r.files||'—',val(r.newCount),val(r.existing),r.issue])tr.append(node('td','',v));return tr;}));
+ const detail=$('sri-ic-history-detail');selectedHistory=null;detail.hidden=true;detail.replaceChildren();const body=$('sri-ic-history-body');body.replaceChildren(...rows.map(r=>{const tr=node('tr');for(const v of [dateFmt.format(new Date(r.at)),label(r.op),r.files||'—',val(r.newCount),val(r.existing),r.issue])tr.append(node('td','',v));const td=node('td'),btn=node('button','light-button','Conferir');btn.type='button';btn.setAttribute('aria-label','Conferir importação de '+label(r.op)+' em '+dateFmt.format(new Date(r.at)));btn.onclick=()=>{selectedHistory=r;detail.replaceChildren(node('h3','','Detalhes da importação'),node('p','',label(r.op)+' · '+dateFmt.format(new Date(r.at))),node('p','',r.files||'Arquivo não identificado'),node('p','','Novos: '+val(r.newCount)+' · Existentes/atualizados: '+val(r.existing)+' · '+r.issue));if(r.op==='retorno')detail.append(node('p','','Carteira única: '+val(r.total)+' · Alterados: '+val(r.changed)+' · Retornos filial: '+val(r.filialReturns)));detail.hidden=false;detail.scrollIntoView({block:'nearest'});};td.append(btn);tr.append(td);return tr;}));
  const empty=$('sri-ic-history-empty');empty.hidden=rows.length>0;empty.textContent=from&&to&&from>to?'A data inicial deve ser anterior à final.':'Nenhuma importação no período selecionado.';
  const chart=$('sri-ic-chart'),groups=groupDays(rows),max=Math.max(1,...groups.map(g=>g.retorno+g.reanalise));chart.replaceChildren(...groups.map(g=>{const row=node('div','sri-ic-chart-row');row.append(node('span','',g.day.split('-').reverse().join('/')));const bar=node('div','sri-ic-bar');for(const k of ['retorno','reanalise'])if(g[k]){const span=node('span',k,val(g[k]));span.style.width=100*g[k]/max+'%';span.title=label(k)+': '+g[k];bar.append(span);}row.append(bar);return row;}));
  const retHistory=$('v114-history-collapse'),ra=$('ra-import-history-details');if(retHistory)retHistory.hidden=op.value==='reanalise';if(ra)ra.hidden=op.value==='retorno';
@@ -116,7 +116,7 @@ function mount(){
  }
  const ret=pane('retorno'),ra=pane('reanalise'),hist=pane('historico'),sec=pane('seguranca'),danger=$('sri-ic-sensitive');
  for(const el of [wrap.querySelector('.upload-grid'),$('v52-pair-notice'),$('v57-last-import'),wrap.querySelector('.v20-saneamento-hint'),wrap.querySelector('.upload-foot'),$('progress-box'),wrap.querySelector('.source-current-actions'),$('v3-preflight')?.closest('details'),wrap.querySelector('.v195-shortcut'),$('v53-import-notice')])move(ret,el);
- move(ra,$('ra-import-panel'));move(hist,$('v114-history-collapse'));move(hist,$('ra-import-history-details'));move(sec,$('v42-vault'));move(danger,$('remove-active-extraction'));move(danger,$('v42-forget-current'));move(danger,$('source-history-details'));
+ move(ra,$('ra-import-panel'));move(hist,$('v114-history-collapse'));move(hist,$('ra-import-history-details'));move(sec,$('v42-vault'));if($('v42-vault')?.nextElementSibling!==danger)sec.append(danger);move(danger,$('remove-active-extraction'));move(danger,$('v42-forget-current'));move(danger,$('source-history-details'));
  const grid=ret.querySelector('.upload-grid');grid?.classList.remove('ra-three-sources');
  const hasRA=!!$('ra-import-panel');$('sri-ic-tab-reanalise').hidden=!hasRA;
  if(active==='reanalise'&&!hasRA){active='retorno';if(modal)modal.close('cancel');}
@@ -125,12 +125,12 @@ function mount(){
  const retUpdate=$('active-extraction-info')?.textContent||'Aguardando extração';$('sri-ic-ret-update').lastChild.textContent=retUpdate;
  const imports=raHistory();const last=imports?.at(-1);$('sri-ic-ra-update').lastChild.textContent=last&&day(last.imported_at)?dateFmt.format(new Date(last.imported_at)):'Aguardando extração';
  const pair=$('v52-pair-notice'),sac=$('drop-sac')?.classList.contains('file-ok'),ativo=$('drop-ativo')?.classList.contains('file-ok'),rf=$('ra-file')?.files?.[0];
- setChecks('sri-ic-ret-check',[[sac,'Base SAC selecionada (CSV)'],[ativo,'Base ATIVO selecionada (CSV)'],[pair?.classList.contains('good'),'Arquivos da mesma rodada identificada'],[false,'Estrutura e conferência antes de publicar']]);
+ const checksPassed=(()=>{try{return typeof v3Preflight!=='undefined'&&v3Preflight.length===2&&v3Preflight.every(c=>c.valid&&c.filename===ui.files[c.type]?.name);}catch{return false;}})();setChecks('sri-ic-ret-check',[[sac,'Base SAC selecionada (CSV)'],[ativo,'Base ATIVO selecionada (CSV)'],[pair?.classList.contains('good'),'Arquivos da mesma rodada identificada'],[checksPassed,'Estrutura das bases verificada']]);
  setChecks('sri-ic-ra-check',[[!!rf,'Arquivo selecionado'],[!!rf&&/\.xlsx$/i.test(rf.name)&&rf.size<=50*1024*1024,'Formato XLSX de até 50 MB'],[false,'Colunas, elegibilidade e conflitos conferidos antes de publicar']]);
  if(active==='historico')renderHistory();
 }
-function begin(op){if(locked)return false;locked=op;const root=$('import');if(root){root.dataset.sriIcBusy=op;pane(op)?.setAttribute('aria-busy','true');}return true;}
-function end(op){if(locked!==op)return;locked=null;$('import')?.removeAttribute('data-sri-ic-busy');pane(op)?.removeAttribute('aria-busy');mount();}
+function begin(op){if(locked)return false;locked=op;const root=$('import');if(root){root.dataset.sriIcBusy=op;pane(op)?.setAttribute('aria-busy','true');for(const btn of $('sri-ic-tabs')?.querySelectorAll('button')||[])btn.disabled=true;}return true;}
+function end(op){if(locked!==op)return;locked=null;$('import')?.removeAttribute('data-sri-ic-busy');pane(op)?.removeAttribute('aria-busy');for(const btn of $('sri-ic-tabs')?.querySelectorAll('button')||[])btn.disabled=false;mount();}
 function confirmPreview(op,data){
  if(!locked||locked!==op)return Promise.resolve(false);
  if(document.body.classList.contains('v20-not-logged'))return Promise.resolve(false);
@@ -148,7 +148,8 @@ function confirmPreview(op,data){
 }
 function guard(e){if(!locked||!e.target.closest?.('#import'))return;if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;if(e.type==='click'&&!e.target.closest('button,label,input,select,summary,a'))return;e.preventDefault();e.stopImmediatePropagation();}
 for(const ev of ['click','change','drop','keydown'])document.addEventListener(ev,guard,true);
-global.sriImportCenter={begin,end,confirmPreview,compare,isBusy:()=>!!locked};
+function resetSession(){signature='';selectedHistory=null;if(modal)modal.close('cancel');$('sri-ic-history-body')?.replaceChildren();$('sri-ic-chart')?.replaceChildren();const detail=$('sri-ic-history-detail');if(detail){detail.replaceChildren();detail.hidden=true;}if(active==='reanalise')active='retorno';mount();}
+global.sriImportCenter={begin,end,confirmPreview,compare,isBusy:()=>!!locked,resetSession};
 function tick(){try{if(modal&&document.body.classList.contains('v20-not-logged'))modal.close('cancel');if($('import')?.classList.contains('active')||!$('sri-ic-tabs'))mount();}catch(error){console.error('Central de Importações:',error);}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
 setInterval(tick,500);
