@@ -197,8 +197,78 @@ function renderControls(){
   updateSelectionUI();
  }
 }
-function renderTable(){const root=$('ra-table');if(!root)return;const rr=state.rows.filter(matches).sort((a,b)=>Number(!!a.treated_at)-Number(!!b.treated_at)||+new Date(a.opened_at)-+new Date(b.opened_at));const max=Math.max(0,Math.ceil(rr.length/50)-1);state.page=Math.min(max,state.page);const visible=rr.slice(state.page*50,state.page*50+50);const mg=canManage();root.innerHTML='<div class="table-scroll"><table class="v20-table"><thead><tr>'+(mg?'<th>Seleção</th>':'')+fields.map(f=>'<th>'+esc(f)+'</th>').join('')+(mg?'<th>Operador atribuído</th>':'')+'<th>Criticidade</th><th>Tempo</th><th>Situação</th><th>Resultado</th><th>Ação</th></tr></thead><tbody>'+visible.map(r=>'<tr>'+(mg?'<td><input type="checkbox" aria-label="Selecionar '+esc(r.protocol)+'" data-ra-select="'+esc(r.protocol)+'" '+(state.selected.has(r.protocol)?'checked':'')+' '+(r.treated_at||isClosed(r)?'disabled':'')+'></td>':'')+fields.map(f=>'<td>'+esc(r.source[f]||'—')+'</td>').join('')+(mg?'<td>'+esc(filterValues('Operador atribuído',r))+'</td>':'')+'<td>'+critHTML(r)+'</td><td>'+mins(r)+'</td><td>'+esc(status(r))+'</td><td>'+esc(r.outcome||'—')+'</td><td><button type="button" class="v20-button secondary" data-ra-open="'+esc(r.protocol)+'">'+(own()&&!r.treated_at&&!isClosed(r)?'Tratar':'Consultar')+'</button></td></tr>').join('')+'</tbody></table></div><div class="ra-actions"><span>'+fmt(rr.length)+' protocolos</span><button class="v20-button secondary" id="ra-prev" '+(!state.page?'disabled':'')+'>Anterior</button><span>Página '+(state.page+1)+' / '+(max+1)+'</span><button class="v20-button secondary" id="ra-next" '+(state.page>=max?'disabled':'')+'>Próxima</button></div>';
-if($('ra-selected'))$('ra-selected').textContent=fmt(state.selected.size)+' selecionados';root.querySelectorAll('[data-ra-select]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.raSelect):state.selected.delete(el.dataset.raSelect);$('ra-selected').textContent=fmt(state.selected.size)+' selecionados'});root.querySelectorAll('[data-ra-open]').forEach(el=>el.onclick=()=>openModal(el.dataset.raOpen));$('ra-prev').onclick=()=>{state.page--;renderTable()};$('ra-next').onclick=()=>{state.page++;renderTable()};}
+function updateSelectionUI(){
+ const number=state.selected.size;
+ if($('ra-selected'))$('ra-selected').textContent=fmt(number)+(number===1?' selecionado':' selecionados');
+ if($('ra-open-distribution'))$('ra-open-distribution').disabled=!number||!state.candidates.length;
+ if($('ra-modal-selected'))$('ra-modal-selected').textContent=fmt(number)+(number===1?' protocolo selecionado':' protocolos selecionados')+' para atribuição';
+}
+function sourceDisplay(row,key){
+ const value=String(row.source[key]??'');
+ if(!value)return '—';
+ if(dates.has(key)&&/^\d{4}-\d{2}-\d{2}/.test(value)){
+  return value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4)+(value.length>10?' '+value.slice(11,16):'');
+ }
+ return value;
+}
+function renderTable(){
+ const root=$('ra-table');if(!root)return;
+ const rr=state.rows.filter(matches).sort((a,b)=>Number(!!a.treated_at)-Number(!!b.treated_at)||+new Date(a.opened_at)-+new Date(b.opened_at));
+ const max=Math.max(0,Math.ceil(rr.length/50)-1);
+ state.page=Math.max(0,Math.min(max,state.page));
+ const visible=rr.slice(state.page*50,state.page*50+50),mg=canManage(),full=state.showAllColumns;
+ const compact=['Nº do Registro','Operadora','Motivo','Assunto','Data Hora Abertura','Data Limite Conclusão'];
+ const columns=full?fields:compact;
+ const selectable=visible.filter(r=>!r.treated_at&&!isClosed(r));
+ root.innerHTML='<div class="ra-table-heading"><div><strong>Carteira operacional</strong><span>'+fmt(rr.length)+' registros conforme os filtros • detalhes completos disponíveis em Consultar/Tratar</span></div>'+
+  '<button type="button" class="dist-btn" id="ra-columns-toggle" aria-pressed="'+full+'">'+(full?'Mostrar colunas essenciais':'Mostrar todas as colunas')+'</button></div>'+
+  (rr.length?'<div class="ra-table-wrap" role="region" aria-label="Tabela de protocolos SAC Reanálise" tabindex="0">'+
+   '<table class="v20-table"><thead><tr>'+
+   (mg?'<th><input type="checkbox" id="ra-check-page" aria-label="Selecionar todos os protocolos da página"></th>':'')+
+   columns.map(x=>'<th>'+esc(x)+'</th>').join('')+
+   (mg?'<th>Operador</th>':'')+
+   '<th>Criticidade</th>'+
+   (full?'<th>Tempo</th>':'')+
+   '<th>Situação</th>'+
+   (full?'<th>Resultado</th>':'')+
+   '<th>Ação</th></tr></thead><tbody>'+
+   visible.map(r=>'<tr>'+
+    (mg?'<td><input type="checkbox" aria-label="Selecionar '+esc(r.protocol)+'" data-ra-select="'+esc(r.protocol)+'" '+(state.selected.has(r.protocol)?'checked':'')+' '+(r.treated_at||isClosed(r)?'disabled':'')+'></td>':'')+
+    columns.map(key=>{
+      const val=sourceDisplay(r,key);
+      if(key==='Nº do Registro')return '<td class="ra-protocol">'+esc(val)+'</td>';
+      if(key==='Assunto'&&!full)return '<td class="ra-subject">'+esc(val)+'<small>'+esc(sourceDisplay(r,'SubAssunto'))+'</small></td>';
+      return '<td title="'+esc(val)+'">'+esc(val)+'</td>';
+    }).join('')+
+    (mg?'<td>'+esc(filterValues('Operador atribuído',r))+'</td>':'')+
+    '<td>'+critHTML(r)+(full?'':'<small style="display:block;margin-top:4px;color:#7a90aa">'+esc(mins(r))+'</small>')+'</td>'+
+    (full?'<td>'+esc(mins(r))+'</td>':'')+
+    '<td>'+esc(status(r))+'</td>'+
+    (full?'<td>'+esc(r.outcome||'—')+'</td>':'')+
+    '<td><button type="button" class="dist-btn '+(own()&&!r.treated_at&&!isClosed(r)?'primary':'')+'" data-ra-open="'+esc(r.protocol)+'">'+(own()&&!r.treated_at&&!isClosed(r)?'Tratar':'Consultar')+'</button></td></tr>').join('')+
+   '</tbody></table></div>':
+   '<div class="ra-empty-state"><strong>Nenhum protocolo encontrado</strong>Revise os filtros ou importe uma extração SAC Reanálise para iniciar.</div>')+
+  '<div class="ra-table-footer"><span>Exibindo '+(rr.length?fmt(state.page*50+1)+'–'+fmt(Math.min(rr.length,(state.page+1)*50)):'0')+' de '+fmt(rr.length)+' protocolos</span>'+
+  '<div class="ra-pagination"><button type="button" class="dist-btn" id="ra-prev" '+(!state.page?'disabled':'')+'>Anterior</button><span>Página '+(state.page+1)+' de '+(max+1)+'</span>'+
+  '<button type="button" class="dist-btn" id="ra-next" '+(state.page>=max?'disabled':'')+'>Próxima</button></div></div>';
+ $('ra-columns-toggle').onclick=()=>{state.showAllColumns=!state.showAllColumns;renderTable()};
+ root.querySelectorAll('[data-ra-select]').forEach(el=>el.onchange=()=>{
+  if(el.checked)state.selected.add(el.dataset.raSelect);else state.selected.delete(el.dataset.raSelect);
+  updateSelectionUI();
+  const all=$('ra-check-page');
+  if(all){all.checked=selectable.length>0&&selectable.every(r=>state.selected.has(r.protocol));all.indeterminate=selectable.some(r=>state.selected.has(r.protocol))&&!all.checked;}
+ });
+ const checkPage=$('ra-check-page');
+ if(checkPage){
+  checkPage.checked=selectable.length>0&&selectable.every(r=>state.selected.has(r.protocol));
+  checkPage.indeterminate=selectable.some(r=>state.selected.has(r.protocol))&&!checkPage.checked;
+  checkPage.onchange=()=>{selectable.forEach(r=>checkPage.checked?state.selected.add(r.protocol):state.selected.delete(r.protocol));renderTable()};
+ }
+ root.querySelectorAll('[data-ra-open]').forEach(el=>el.onclick=()=>openModal(el.dataset.raOpen));
+ $('ra-prev').onclick=()=>{state.page--;renderTable()};
+ $('ra-next').onclick=()=>{state.page++;renderTable()};
+ updateSelectionUI();
+}
 async function assign(){const ids=[...state.selected],ops=[...$('ra-operators').selectedOptions].map(o=>o.value);if(!ids.length||!ops.length)throw Error('Selecione protocolos e operadores.');if(!confirm('Distribuir '+ids.length+' protocolos igualmente entre '+ops.length+' operador(es)?'))return;const b=$('ra-assign'),e=state.epoch;b.disabled=true;try{const n=await rpc('sri_ra_assign',{p_protocols:ids,p_users:ops,p_redistribute:$('ra-redistribute').checked});if(e!==state.epoch)return;state.selected.clear();await refresh();$('ra-message').textContent=fmt(n)+' protocolos distribuídos.';}finally{if(b.isConnected)b.disabled=false;}}
 function openModal(id){const row=state.rows.find(r=>r.protocol===id);if(!row)return;$('ra-modal')?.remove();const d=document.createElement('dialog');d.className='ra-modal';d.id='ra-modal';const editable=own()&&!row.treated_at&&!isClosed(row);d.innerHTML='<div class="v20-between"><h2>Tratativa SAC Reanálise · '+esc(row.protocol)+'</h2><button type="button" class="v20-button secondary" id="ra-close">Fechar</button></div><p>'+critHTML(row)+' · '+mins(row)+'</p><dl class="ra-fields">'+fields.map(k=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(row.source[k]||'—')+'</dd></div>').join('')+'</dl><hr>'+(editable?'<form id="ra-form"><label class="v20-field">LOGIN SIGO QUE FEZ ABERTURA SAC REANÁLISE<input id="ra-login" required maxlength="100"></label><label class="v20-field">STATUS<select id="ra-outcome" required><option value="">Selecione</option><option>Procedente</option><option>Improcedente</option></select></label><div id="ra-condition"></div><p id="ra-form-msg" role="status"></p><button class="v20-button" type="submit">Concluir tratativa</button></form>':'<p><b>Resultado:</b> '+esc(row.outcome||'Ainda não tratado')+'</p><p><b>Login de abertura:</b> '+esc(row.origin_login||'—')+'</p><p><b>Área:</b> '+esc(state.areas.find(a=>a.code===row.area_code)?.name||'—')+'</p><p><b>Observação:</b> '+esc(row.observation||'—')+'</p><p><b>Tratado em:</b> '+esc(dateFmt(row.treated_at))+'</p>')+'<details><summary>Histórico de movimentações</summary><div id="ra-event-list">Carregando…</div></details>';
 document.body.append(d);d.showModal();$('ra-close').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());const epoch=state.epoch;state.client.from('sri_ra_events').select('at,action,detail').eq('protocol',id).order('at').then(({data,error})=>{if(epoch!==state.epoch||!d.isConnected)return;$('ra-event-list').innerHTML=error?esc(error.message):(data||[]).map(x=>'<p>'+esc(dateFmt(x.at))+' · '+esc(({assigned:'Distribuição',reassigned:'Redistribuição',treated:'Tratativa'}[x.action]||x.action))+' '+esc(x.detail?.outcome||'')+'</p>').join('')||'Sem movimentações';});
