@@ -132,6 +132,42 @@ function raBarChart(rows,kind,labels,limit=8,style=''){
  }).join('');
  return '<div class="ra-bars">'+bars+'</div>'+(rows.length>limit?'<p class="ra-graph-callout">Exibindo '+fmt(limit)+' de '+fmt(rows.length)+' categorias. Consulte a tabela para ver todas.</p>':'');
 }
+function raOperatorChart(rows,operators){
+ const all=new Map();
+ for(const row of rows){
+  if(!row.assigned_to)continue;
+  const key=String(row.assigned_to);
+  if(!all.has(key))all.set(key,{key,total:0,treated:0,pending:0,closed:0});
+  const item=all.get(key);item.total++;
+  if(row.treated_at)item.treated++;
+  else if(isClosed(row))item.closed++;
+  else item.pending++;
+ }
+ const data=[...all.values()].sort((a,b)=>b.treated-a.treated||b.total-a.total);
+ if(!data.length)return raGraphEmpty();
+ const max=Math.max(1,...data.map(x=>x.total));
+ const bars='<div class="ra-graph-legend"><span><i style="background:#0b45b7"></i>Tratadas</span>'+
+  '<span><i style="background:#e9a340"></i>Pendentes</span><span><i style="background:#bdcadc"></i>Concluídas no SIGO</span></div>'+
+  '<div class="ra-bars">'+data.slice(0,8).map(item=>{
+   const label=operators.get(item.key)||'Operador fora da lista atual';
+   return '<button class="ra-bar-row" type="button" data-ra-chart-kind="operator" data-ra-chart-key="'+esc(item.key)+'" title="Ver carteira de '+esc(label)+'">'+
+    '<span class="ra-bar-name">'+esc(label)+'</span><span class="ra-bar-value">'+fmt(item.treated)+' tratadas · '+fmt(item.total)+' na carteira</span>'+
+    '<span class="ra-bar-track ra-bar-stack" style="width:100%">'+
+    '<span style="width:'+(item.treated/max*100)+'%;background:#0b45b7"></span>'+
+    '<span style="width:'+(item.pending/max*100)+'%;background:#e9a340"></span>'+
+    '<span style="width:'+(item.closed/max*100)+'%;background:#bdcadc"></span>'+
+    '</span></button>';
+  }).join('')+'</div>';
+ const table='<details class="ra-chart-detail"><summary>Ver tabela de desempenho por operador</summary><div class="table-scroll"><table class="v20-table">'+
+  '<thead><tr><th>Operador</th><th>Carteira</th><th>Tratadas</th><th>Pendentes</th><th>Concl. SIGO</th><th>% tratada</th><th>Consulta</th></tr></thead><tbody>'+
+  data.map(item=>'<tr><td>'+esc(operators.get(item.key)||'Operador fora da lista atual')+'</td><td>'+fmt(item.total)+'</td>'+
+   '<td>'+fmt(item.treated)+'</td><td>'+fmt(item.pending)+'</td><td>'+fmt(item.closed)+'</td>'+
+   '<td>'+((100*item.treated/item.total).toFixed(1).replace('.',','))+'%</td>'+
+   '<td><button type="button" class="dist-btn" data-ra-chart-kind="operator" data-ra-chart-key="'+esc(item.key)+'">Consultar</button></td></tr>').join('')+
+  '</tbody></table></div></details>';
+ return bars+(data.length>8?'<p class="ra-graph-callout">Exibindo os oito primeiros operadores. Consulte a tabela para a relação completa.</p>':'')+table;
+}
+
 function raDonut(ordered,kind){
  const data=ordered.filter(([,count])=>count>0);const total=data.reduce((sum,x)=>sum+x[1],0);
  if(!total)return raGraphEmpty();
@@ -200,7 +236,6 @@ function renderCharts(){
  const areaNames=new Map(state.areas.map(a=>[a.code,a.name]));
  const areas=raGroup(rows.filter(r=>r.outcome==='Procedente'),r=>r.area_code);
  const operadoras=raGroup(rows,r=>r.source.Operadora);
- const byOperator=raGroup(rows.filter(r=>r.assigned_to),r=>r.assigned_to);
  const opLabels=new Map(state.candidates.map(o=>[o.id,o.full_name]));
  const improc=raGroup(rows.filter(r=>r.outcome==='Improcedente'),r=>r.origin_login);
  const opened=Array(24).fill(0),treated=Array(24).fill(0),day=state.period;
@@ -217,8 +252,8 @@ function renderCharts(){
  const hourCard=raGraphCard('Aberturas x tratativas por hora','Selecione o dia para comparar dois movimentos distintos.', 
   '<div class="ra-graph-day"><label for="ra-graph-day">Dia da apuração</label><input type="date" id="ra-graph-day" value="'+esc(day)+'"></div>'+
   raHourChart(day,opened,treated));
- const opsCard=raGraphCard('Desempenho individual dos operadores','Carteira atribuída por operador. As tratativas permanecem consultáveis pelo protocolo.',
-  raBarChart(byOperator,'operator',opLabels),raDetailTable(byOperator,'operator',opLabels));
+ const opsCard=raGraphCard('Desempenho individual dos operadores','Volume distribuído, tratado e pendente por responsável; consulte a carteira de cada operador.',
+  raOperatorChart(rows,opLabels));
  const loginCard=raGraphCard('Improcedências por login SIGO','Logins informados nas tratativas Improcedentes, para identificar concentração.',
   raBarChart(improc,'login'),raDetailTable(improc,'login'));
  root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+
