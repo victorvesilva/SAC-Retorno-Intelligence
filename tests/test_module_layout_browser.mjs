@@ -20,6 +20,9 @@ const ui={tab:'overview'},distState={};function dmManagerRender(){}
 let v47History=[{at:'2026-12-02T13:00:00Z'},{at:'2026-12-02T12:00:00Z'}];
 function sriFormatImportMoment(v){return new Date(v).toISOString()+' (Brasília)';}
 document.body.dataset.v20Role='manager';
+document.querySelector('.sidebar').innerHTML='<nav id="nav"><button class="v20-nav-entry" data-tab="overview">Início</button><button class="v20-nav-entry" data-tab="distribution">Distribuição</button><button class="v20-nav-entry" data-tab="intelligence">Indicadores</button><button class="v20-nav-entry" data-tab="v20-mine">Minha Carteira</button><button class="v20-nav-entry" data-tab="v20-mine-history">Histórico</button></nav>';
+document.querySelector('#nav').addEventListener('click',e=>{const btn=e.target.closest('[data-tab]');if(btn){document.querySelectorAll('#nav button').forEach(b=>b.removeAttribute('aria-current'));btn.setAttribute('aria-current','page');window.switchTab(btn.dataset.tab);}});
+document.getElementById('dist-table-body').innerHTML='<tr>'+['<input type="checkbox" aria-label="Selecionar protocolo" data-dist-id="1234567890">','<strong>1234567890</strong>','02/12','Hapvida','SACRPR','NO PRAZO','NIP','<select aria-label="Status"><option>Pendente</option><option>Concluído</option></select>','<input aria-label="Operador" value="Sem responsável">','Supervisor','<select aria-label="Criticidade"><option>Alto</option></select>','6','D6','WHATSAPP','—'].map(x=>'<td>'+x+'</td>').join('')+'</tr>';
 let v2History=[{timestamp:'2026-12-02T12:00:00-03:00',sacName:'SAC.csv',ativoName:'ATIVO.csv',added:3,retained:8,missing:1}];
 window.sriRaImportHistory=()=>[{imported_at:'2026-12-02T13:00:00-03:00',source_name:'RA.xlsx',new_count:2,updated_count:4,conflict_count:1,incomplete:false}];
 document.querySelector('#import .upload-grid').insertAdjacentHTML('beforeend','<div id="ra-import-panel" class="source-upload"><label id="ra-drop" class="dropzone"><strong>Reanálise</strong><input id="ra-file" type="file" hidden></label><button id="ra-import">Processar</button></div>');
@@ -60,7 +63,7 @@ window.sriPriorityScoreHelp=sriBindInfoPopover(document.getElementById('sri-prio
 `;
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sri-module-layout-'));
 const fixture=path.join(dir,'fixture.html');
-fs.writeFileSync(fixture,'<!doctype html><meta charset="utf-8"><style>'+styles+'</style><div class="app v5-app"><aside class="sidebar"></aside>'+main+'</div><script>'+routing+setup+'</script><script>'+read('assets/sri-layout-clarity.js')+'</script><script>'+read('assets/sri-menu-help.js')+'</script><script>'+read('assets/sri-import-center.js')+'</script><script>'+ticker+'</script>');
+fs.writeFileSync(fixture,'<!doctype html><meta charset="utf-8"><style>'+styles+'</style><div class="app v5-app"><aside class="sidebar"></aside>'+main+'</div><script>'+routing+setup+'</script><script>'+read('assets/sri-layout-clarity.js')+'</script><script>'+read('assets/sri-menu-help.js')+'</script><script>'+read('assets/sri-import-center.js')+'</script><script>'+ticker+'</script><script>'+read('assets/sri-mobile-navigation.js')+'</script>');
 const browser=await startChromium(process.env.CHROME_BIN||'/usr/bin/chromium',path.join(dir,'profile'));
 try {
  for(const width of [1440,768,390]){
@@ -84,6 +87,27 @@ try {
   await run("document.body.dataset.v20Role='manager'");
   await page.waitFor("!document.getElementById('sri-import-ticker').hidden");
   assert.equal(await run("document.documentElement.scrollWidth<=innerWidth+5"),true,'Letreiro sem overflow horizontal');
+  await page.waitFor("document.getElementById('sri-mobile-bottom')");
+  if(width<=760){
+   assert.equal(await run("getComputedStyle(document.getElementById('sri-mobile-bottom')).display"),'flex','Menu inferior no celular');
+   await run("document.querySelector('#sri-mobile-bottom [data-shortcut=wallet]').click()");
+   assert.equal(await run("document.getElementById('distribution').classList.contains('active')"),true,'Atalho usa rota autorizada');
+   assert.equal(await run("getComputedStyle(document.getElementById('dist-filter-group')).display"),'none','Filtros inicialmente recolhidos');
+   await run("document.getElementById('sri-mobile-filter-toggle').click()");
+   assert.equal(await run("getComputedStyle(document.getElementById('dist-filter-group')).display"),'grid','Filtros expansíveis');
+   assert.equal(await run("getComputedStyle(document.querySelector('#dist-table-body tr')).display"),'grid','Cartões no celular');
+   await run("document.querySelector('#dist-table-body input[type=checkbox]').checked=true;document.querySelector('#dist-table-body select').value='Concluído';document.getElementById('sri-mobile-view-toggle').click()");
+   assert.equal(await run("getComputedStyle(document.querySelector('#dist-table-body tr')).display"),'table-row','Tabela tradicional disponível');
+   assert.equal(await run("document.querySelector('#dist-table-body input[type=checkbox]').checked"),true,'Seleção preservada');
+   assert.equal(await run("document.querySelector('#dist-table-body select').value"),'Concluído','Controle original preservado');
+   await run("document.body.dataset.v20Role='operator'");
+   await page.waitFor("document.querySelector('#sri-mobile-bottom [data-shortcut=home]').dataset.target==='v20-mine'");
+   assert.equal(await run("document.querySelector('#sri-mobile-bottom [data-shortcut=chart]').hidden"),true,'Operador sem atalho gerencial');
+   await run("document.body.dataset.v20Role='manager';window.switchTab('overview')");
+  }else{
+   assert.equal(await run("getComputedStyle(document.getElementById('sri-mobile-bottom')).display"),'none','Desktop preservado');
+   assert.equal(await run("getComputedStyle(document.querySelector('#dist-table-body tr')).display"),'table-row','Tabela desktop preservada');
+  }
   assert.equal(await run("getComputedStyle(document.querySelector('.main > .hero')).display"),'none','Título da tela sem banner duplicado');
   assert.equal(await run("document.getElementById('hero-upload').closest('.tab-content').id"),'overview','Atalho de importação preservado');
   for(const id of ['overview','details','agents','intelligence','priorities']){
