@@ -66,9 +66,8 @@ window.sriOverviewEnsureTabs=init;
 window.sriOverviewSelectTab=activate;
 window.sriOverviewSetReanaliseSummary=data=>{
  if(!initialized)init();
- if(!data)return;
  for(const [id,key]of [['sri-overview-ra-total','total'],['sri-overview-ra-pending','pending'],['sri-overview-ra-treated','treated'],['sri-overview-ra-proc','proc']]){
-  const el=$(id);if(el)el.textContent=fmt(data[key]);
+  const el=$(id);if(el)el.textContent=data&&Number.isFinite(Number(data[key]))?fmt(data[key]):'—';
  }
 };
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
