@@ -469,10 +469,114 @@ function renderTable(){
  updateSelectionUI();
 }
 async function assign(){const ids=[...state.selected],ops=[...$('ra-operators').selectedOptions].map(o=>o.value);if(!ids.length||!ops.length)throw Error('Selecione protocolos e operadores.');if(!confirm('Distribuir '+ids.length+' protocolos igualmente entre '+ops.length+' operador(es)?'))return;const b=$('ra-assign'),e=state.epoch;b.disabled=true;try{const n=await rpc('sri_ra_assign',{p_protocols:ids,p_users:ops,p_redistribute:$('ra-redistribute').checked});if(e!==state.epoch)return;state.selected.clear();await refresh();$('ra-message').textContent=fmt(n)+' protocolos distribuídos.';}finally{if(b.isConnected)b.disabled=false;}}
-function openModal(id){const row=state.rows.find(r=>r.protocol===id);if(!row)return;$('ra-modal')?.remove();const d=document.createElement('dialog');d.className='ra-modal';d.id='ra-modal';const editable=own()&&!row.treated_at&&!isClosed(row);d.innerHTML='<div class="v20-between"><h2>Tratativa SAC Reanálise · '+esc(row.protocol)+'</h2><button type="button" class="v20-button secondary" id="ra-close">Fechar</button></div><p>'+critHTML(row)+' · '+mins(row)+'</p><dl class="ra-fields">'+fields.map(k=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(row.source[k]||'—')+'</dd></div>').join('')+'</dl><hr>'+(editable?'<form id="ra-form"><label class="v20-field">LOGIN SIGO QUE FEZ ABERTURA SAC REANÁLISE<input id="ra-login" required maxlength="100"></label><label class="v20-field">STATUS<select id="ra-outcome" required><option value="">Selecione</option><option>Procedente</option><option>Improcedente</option></select></label><div id="ra-condition"></div><p id="ra-form-msg" role="status"></p><button class="v20-button" type="submit">Concluir tratativa</button></form>':'<p><b>Resultado:</b> '+esc(row.outcome||'Ainda não tratado')+'</p><p><b>Login de abertura:</b> '+esc(row.origin_login||'—')+'</p><p><b>Área:</b> '+esc(state.areas.find(a=>a.code===row.area_code)?.name||'—')+'</p><p><b>Observação:</b> '+esc(row.observation||'—')+'</p><p><b>Tratado em:</b> '+esc(dateFmt(row.treated_at))+'</p>')+'<details><summary>Histórico de movimentações</summary><div id="ra-event-list">Carregando…</div></details>';
-document.body.append(d);d.showModal();$('ra-close').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());const epoch=state.epoch;state.client.from('sri_ra_events').select('at,action,detail').eq('protocol',id).order('at').then(({data,error})=>{if(epoch!==state.epoch||!d.isConnected)return;$('ra-event-list').innerHTML=error?esc(error.message):(data||[]).map(x=>'<p>'+esc(dateFmt(x.at))+' · '+esc(({assigned:'Distribuição',reassigned:'Redistribuição',treated:'Tratativa'}[x.action]||x.action))+' '+esc(x.detail?.outcome||'')+'</p>').join('')||'Sem movimentações';});
-if(!editable)return;$('ra-outcome').onchange=e=>{const root=$('ra-condition');root.innerHTML=e.target.value==='Procedente'?'<label class="v20-field">Buscar área<input id="ra-area-search" placeholder="Nome ou código"></label><label class="v20-field">Área responsável<select id="ra-area" required></select></label>':e.target.value==='Improcedente'?'<label class="v20-field">Observação<textarea id="ra-observation" required maxlength="4000"></textarea></label><small id="ra-count">0 / 4000</small>':'';if($('ra-area')){const fill=()=>{const v=$('ra-area').value,q=norm($('ra-area-search').value);$('ra-area').innerHTML='<option value="">Selecione</option>'+state.areas.filter(a=>norm(a.name+' '+a.code).includes(q)||a.code===v).map(a=>'<option value="'+esc(a.code)+'" '+(v===a.code?'selected':'')+'>'+esc(a.name+' - '+a.code)+'</option>').join('')};$('ra-area-search').oninput=fill;fill();}if($('ra-observation'))$('ra-observation').oninput=()=>{$('ra-count').textContent=$('ra-observation').value.length+' / 4000'};};
-$('ra-form').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{await rpc('sri_ra_treat',{p_protocol:id,p_login:$('ra-login').value,p_outcome:$('ra-outcome').value,p_area:$('ra-area')?.value||null,p_observation:$('ra-observation')?.value||null});if(epoch!==state.epoch)return;d.close();await refresh();$('ra-message').textContent='Tratativa registrada no Intelligence. O SIGO não foi alterado.';}catch(err){if(d.isConnected)$('ra-form-msg').textContent=err.message;}finally{btn.disabled=false;}};}
+/* Seleção de área: consulta local, ordem pt-BR e código validado separadamente do texto. */
+function raAreaOptions(areas,query=''){
+ const q=norm(query).trim();
+ return [...areas].filter(a=>a&&a.code!=null&&a.name!=null).filter(a=>!q||norm(a.name+' '+a.code).includes(q))
+  .sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR',{sensitivity:'base'})||String(a.code).localeCompare(String(b.code),'pt-BR'));
+}
+function raAreaPicker(root,areas){
+ root.innerHTML='<div class="ra-field"><label for="ra-area-search">Área responsável <span aria-hidden="true">*</span></label><div class="ra-combobox"><div class="ra-combo-input"><span aria-hidden="true">⌕</span><input id="ra-area-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ra-area-list" autocomplete="off" placeholder="Pesquisar área por nome ou código..." required><button type="button" class="ra-combo-clear" id="ra-area-clear" aria-label="Limpar área">×</button></div><input id="ra-area" type="hidden" value=""><div id="ra-area-list" class="ra-area-list" role="listbox" aria-label="Áreas disponíveis" hidden></div></div><small id="ra-area-hint" class="ra-field-hint">Selecione uma área da lista.</small></div>';
+ const input=$('ra-area-search'),list=$('ra-area-list'),hidden=$('ra-area'),hint=$('ra-area-hint'),clear=$('ra-area-clear');
+ let visible=[],active=-1;
+ function close(){list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1}
+ function mark(index){
+  active=index;
+  const opts=list.querySelectorAll('[role="option"]');
+  opts.forEach((el,i)=>{el.classList.toggle('active',i===index);el.setAttribute('aria-selected',String(i===index))});
+  if(index>=0&&opts[index]){input.setAttribute('aria-activedescendant',opts[index].id);opts[index].scrollIntoView({block:'nearest'})}else input.removeAttribute('aria-activedescendant');
+ }
+ function choose(a){
+  if(!a||!areas.some(x=>String(x.code)===String(a.code)))return;
+  hidden.value=String(a.code);input.value=String(a.name);input.setCustomValidity('');hint.textContent='Área selecionada: '+a.name+' ('+a.code+')';hint.classList.add('ra-field-valid');close();input.focus({preventScroll:true});
+ }
+ function paint(query){
+  visible=raAreaOptions(areas,query);active=-1;input.removeAttribute('aria-activedescendant');
+  list.innerHTML=visible.length?visible.map((a,i)=>'<div role="option" id="ra-area-option-'+i+'" aria-selected="false" data-ra-area-index="'+i+'" class="ra-area-option"><strong>'+esc(a.name)+'</strong><small>'+esc(a.code)+'</small></div>').join(''):'<div class="ra-area-empty">Nenhuma área encontrada.</div>';
+  list.hidden=false;input.setAttribute('aria-expanded','true');
+  hint.textContent=visible.length+' área(s) encontrada(s)';hint.classList.remove('ra-field-valid');
+ }
+ function invalidate(){hidden.value='';input.setCustomValidity(input.value.trim()?'Selecione uma área válida na lista.':'');hint.classList.remove('ra-field-valid')}
+ input.addEventListener('input',()=>{invalidate();paint(input.value)});
+ input.addEventListener('focus',()=>{if(!hidden.value)paint(input.value)});
+ input.addEventListener('click',()=>{if(list.hidden)paint(hidden.value?'':input.value)});
+ clear.onclick=()=>{input.value='';invalidate();paint('');input.focus()};
+ list.addEventListener('pointerdown',e=>{if(e.target.closest('[data-ra-area-index]'))e.preventDefault()});
+ list.addEventListener('click',e=>{const opt=e.target.closest('[data-ra-area-index]');if(opt)choose(visible[Number(opt.dataset.raAreaIndex)])});
+ input.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();close();return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();if(list.hidden)paint(hidden.value?'':input.value);
+   if(visible.length)mark(active<0?(e.key==='ArrowDown'?0:visible.length-1):(active+(e.key==='ArrowDown'?1:-1)+visible.length)%visible.length);
+  }else if(e.key==='Enter'&&!list.hidden){
+   e.preventDefault();if(active>=0)choose(visible[active]);else if(visible.length===1)choose(visible[0]);
+  }else if(e.key==='Tab')close();
+ });
+ input.addEventListener('blur',()=>{setTimeout(()=>{if(!root.contains(document.activeElement))close()},0)});
+}
+function raModalDate(value){return value?dateFmt(value).replace(',',''):'—'}
+function raFieldData(row,keys){return '<dl class="ra-detail-grid">'+keys.map(k=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(sourceDisplay(row,k))+'</dd></div>').join('')+'</dl>'}
+function openModal(id){
+ const row=state.rows.find(r=>r.protocol===id);if(!row)return;
+ $('ra-modal')?.remove();
+ const d=document.createElement('dialog');d.className='ra-modal ra-modern-modal';d.id='ra-modal';d.setAttribute('aria-labelledby','ra-modal-title');
+ const editable=own()&&!row.treated_at&&!isClosed(row),epoch=state.epoch;let saving=false,closing=false;
+ const activeTrigger=document.activeElement;
+ const title=editable?'Nova tratativa':'Consulta de protocolo';
+ const result=row.outcome||'Ainda não tratado';
+ const overview='<section class="ra-modal-section"><div class="ra-section-label"><span>01</span><div><h3>Dados do protocolo</h3><p>Informações da extração de origem</p></div></div>'+
+ raFieldData(row,['Nº do Registro','Status Fechamento','Operadora','UF','Cidade Endereço','Código Usuário'])+
+ '<div class="ra-detail-subtitle">Classificação da demanda</div>'+raFieldData(row,['Setor','Motivo','Assunto','SubAssunto'])+
+ '<div class="ra-detail-subtitle">Datas e prazos</div>'+raFieldData(row,['Data Abertura','Data Hora Abertura','Data Limite Conclusão','Data Conclusão'])+'</section>';
+ const treatment=editable?'<section class="ra-modal-section ra-treatment-section"><div class="ra-section-label"><span>02</span><div><h3>Registro da tratativa</h3><p>Preencha os campos obrigatórios para concluir.</p></div></div><form id="ra-form"><div class="ra-field"><label for="ra-login">Login SIGO que realizou a abertura <span aria-hidden="true">*</span></label><input id="ra-login" required maxlength="100" placeholder="Informe o login SIGO" autocomplete="off"></div><fieldset class="ra-outcome-group"><legend>Resultado da análise *</legend><div class="ra-outcome-grid"><label class="ra-outcome-option ra-outcome-proc"><input type="radio" name="ra-outcome-choice" value="Procedente" required><span class="ra-outcome-symbol" aria-hidden="true">✓</span><span><strong>Procedente</strong><small>Indique a área responsável</small></span></label><label class="ra-outcome-option ra-outcome-improc"><input type="radio" name="ra-outcome-choice" value="Improcedente" required><span class="ra-outcome-symbol" aria-hidden="true">×</span><span><strong>Improcedente</strong><small>Registre a justificativa</small></span></label></div></fieldset><div id="ra-condition" class="ra-condition"></div><div id="ra-form-msg" class="ra-form-message" role="alert"></div></form></section>':
+ '<section class="ra-modal-section ra-result-section"><div class="ra-section-label"><span>02</span><div><h3>Resultado da análise</h3><p>'+ (row.treated_at?'Tratativa registrada no Intelligence':'Protocolo disponível apenas para consulta')+'</p></div></div>'+
+ '<div class="ra-result-banner '+(row.outcome==='Procedente'?'ra-result-proc':row.outcome==='Improcedente'?'ra-result-improc':'')+'"><span aria-hidden="true">'+(row.treated_at?'✓':'i')+'</span><div><small>Resultado registrado</small><strong>'+esc(result)+'</strong></div><small>'+esc(raModalDate(row.treated_at))+'</small></div>'+
+ '<dl class="ra-detail-grid ra-result-data"><div><dt>Login SIGO de abertura</dt><dd>'+esc(row.origin_login||'—')+'</dd></div><div><dt>Área responsável</dt><dd>'+esc(state.areas.find(a=>a.code===row.area_code)?.name||row.area_code||'—')+'</dd></div><div class="ra-detail-wide"><dt>Observação</dt><dd>'+esc(row.observation||'—')+'</dd></div></dl></section>';
+ d.innerHTML='<header class="ra-modern-head"><div><span class="ra-modal-eyebrow">SAC REANÁLISE · '+esc(title.toUpperCase())+'</span><h2 id="ra-modal-title">Protocolo '+esc(row.protocol)+'</h2><div class="ra-modal-badges">'+critHTML(row)+raStatusBadge(row)+'<span class="ra-modal-time">'+esc(mins(row))+' desde a abertura'+(row.treated_at?' até a tratativa':'')+'</span></div></div><button type="button" class="ra-modal-close" id="ra-close" aria-label="Fechar modal">×</button></header>'+
+ '<div class="ra-modal-body">'+overview+treatment+'<details class="ra-modal-section ra-history"><summary><span class="ra-section-label"><span>03</span><span><strong>Histórico de movimentações</strong><small>Acompanhe os eventos deste protocolo</small></span></span><span aria-hidden="true" class="ra-history-arrow">⌄</span></summary><div id="ra-event-list" role="status" class="ra-timeline">Carregando histórico…</div></details></div>'+
+ '<footer class="ra-modern-footer"><span>'+ (editable?'* Campos obrigatórios':'Modo consulta · sem edição')+'</span><div><button type="button" class="dist-btn" id="ra-cancel">'+(editable?'Cancelar':'Fechar')+'</button>'+(editable?'<button type="submit" form="ra-form" class="dist-btn primary" id="ra-save">Concluir tratativa</button>':'')+'</div></footer>';
+ document.body.append(d);
+ function closeModal(){
+  if(saving||closing)return;closing=true;
+  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if(reduced){d.close();return}
+  d.classList.add('ra-closing');setTimeout(()=>{if(d.isConnected&&d.open)d.close()},150);
+ }
+ d.showModal();$('ra-close').onclick=closeModal;$('ra-cancel').onclick=closeModal;
+ d.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
+ d.addEventListener('close',()=>{d.remove();if(activeTrigger?.isConnected)activeTrigger.focus({preventScroll:true})});
+ state.client.from('sri_ra_events').select('at,action,detail').eq('protocol',id).order('at').then(({data,error})=>{
+  if(epoch!==state.epoch||!d.isConnected)return;
+  $('ra-event-list').innerHTML=error?'<p>Não foi possível carregar o histórico.</p>':(data||[]).map(x=>'<div class="ra-timeline-item"><i aria-hidden="true"></i><div><strong>'+esc(({assigned:'Distribuição',reassigned:'Redistribuição',treated:'Tratativa concluída'}[x.action]||x.action))+'</strong><small>'+esc(raModalDate(x.at))+'</small>'+(x.detail?.outcome?'<span>'+esc(x.detail.outcome)+'</span>':'')+'</div></div>').join('')||'<p>Sem movimentações registradas.</p>';
+ }).catch(()=>{if(epoch===state.epoch&&d.isConnected)$('ra-event-list').textContent='Não foi possível carregar o histórico.'});
+ if(!editable)return;
+ const form=$('ra-form'),btn=$('ra-save'),message=$('ra-form-msg');
+ form.querySelectorAll('[name="ra-outcome-choice"]').forEach(el=>el.onchange=()=>{
+  const root=$('ra-condition');message.textContent='';
+  form.querySelectorAll('.ra-outcome-option').forEach(label=>label.classList.toggle('selected',label.querySelector('input').checked));
+  if(el.value==='Procedente')raAreaPicker(root,state.areas);
+  else{
+   root.innerHTML='<div class="ra-field"><label for="ra-observation">Observação / justificativa *</label><textarea id="ra-observation" required maxlength="4000" placeholder="Descreva a justificativa da improcedência..."></textarea><small id="ra-count" class="ra-field-hint">0 / 4000 caracteres</small></div>';
+   $('ra-observation').oninput=()=>{$('ra-count').textContent=$('ra-observation').value.length+' / 4000 caracteres'};
+  }
+ });
+ form.onsubmit=async e=>{
+  e.preventDefault();if(saving||closing)return;
+  const outcome=form.querySelector('[name="ra-outcome-choice"]:checked')?.value,login=$('ra-login').value.trim(),area=$('ra-area')?.value||null,observation=$('ra-observation')?.value.trim()||null;
+  if(!login){message.textContent='Informe o login SIGO.';$('ra-login').focus();return}
+  if(!['Procedente','Improcedente'].includes(outcome)){message.textContent='Selecione o resultado da análise.';return}
+  if(outcome==='Procedente'&&!state.areas.some(a=>String(a.code)===area)){message.textContent='Selecione uma área válida na lista.';$('ra-area-search')?.focus();return}
+  if(outcome==='Improcedente'&&!observation){message.textContent='Informe a justificativa da improcedência.';$('ra-observation')?.focus();return}
+  saving=true;btn.disabled=true;btn.textContent='Salvando…';message.textContent='';$('ra-close').disabled=true;$('ra-cancel').disabled=true;d.setAttribute('aria-busy','true');
+  try{
+   await rpc('sri_ra_treat',{p_protocol:id,p_login:login,p_outcome:outcome,p_area:outcome==='Procedente'?area:null,p_observation:outcome==='Improcedente'?observation:null});
+  }catch(err){if(d.isConnected){message.textContent='Não foi possível concluir: '+String(err?.message||err);saving=false;btn.disabled=false;btn.textContent='Concluir tratativa';$('ra-close').disabled=false;$('ra-cancel').disabled=false;d.removeAttribute('aria-busy')}return}
+  if(epoch!==state.epoch)return;
+  saving=false;d.close();
+  try{await refresh();raNotice('Tratativa registrada com sucesso.','success')}catch(err){raNotice('Tratativa registrada. Atualize a carteira para conferir a situação.','info')}
+ };
+}
+
 function importHistory(){const root=$('ra-import-history');if(!root)return;const last=state.imports.at(-1),over=last&&Date.now()-Date.parse(last.imported_at)>3600000;root.innerHTML='<p>Última atualização: <b>'+esc(last?dateFmt(last.imported_at):'Nenhuma')+'</b> · '+(over?'Atualização atrasada':last?'Próxima prevista: '+esc(dateFmt(Date.parse(last.imported_at)+3600000)):'Aguardando extração')+'</p><details><summary>Histórico de importações</summary><div class="table-scroll"><table class="v20-table"><thead><tr><th>Horário</th><th>Arquivo</th><th>Novos</th><th>Atualizados</th><th>Aviso</th></tr></thead><tbody>'+state.imports.slice(-30).reverse().map(i=>'<tr><td>'+esc(dateFmt(i.imported_at))+'</td><td>'+esc(i.source_name)+'</td><td>'+fmt(i.new_count)+'</td><td>'+fmt(i.updated_count)+'</td><td>'+esc(i.incomplete?'Extração parcial':'')+' '+fmt(i.conflict_count)+' conflitos</td></tr>').join('')+'</tbody></table></div></details>';}
 function render(){if($('ra-title'))$('ra-title').textContent=own()?'Minha carteira — SAC Reanálise':'Distribuição SAC Reanálise';dashboard();renderControls();renderTable();importHistory();}
 window.sriReanaliseReset=clear;
