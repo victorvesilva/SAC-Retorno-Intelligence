@@ -257,6 +257,8 @@ body:not([data-sri-module="reports"]) #v194-pdf { display:none!important; }
 #distribution #dist-pane-followup,
 #distribution #v194-from-distribution,
 #reports .v194-report-block,
+#v115-result-history,
+[data-v20="openPending"],
 [data-v114-close],
 [data-v20="goClosing"],
 [data-v20-go="v20-closure"],
