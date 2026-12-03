@@ -69,34 +69,34 @@ body .v5-app .vop-graphs h3{font-size:var(--ds-text-sm)!important}
 body .v5-app .vop-context{background:var(--ds-selected);color:var(--ds-text);border-radius:var(--ds-radius-sm)}
 body .v5-app .vop-operator-link{font-size:var(--ds-text-sm);color:var(--ds-link)}
 /* Shared action variants. Existing destructive and semantic flags retain their meanings. */
-body :is(.v5-app,#v20-login,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.btn,button.light-button,button.dist-btn,button.v20-button,.sri-login-submit){
+body :is(.v5-app,#v20-login,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.btn,button.light-button,button.dist-btn,button.v20-button,.sri-login-submit){
   min-height:var(--ds-control)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)!important;font-weight:600;line-height:1.35;
   transition:background-color var(--ds-fast) ease,color var(--ds-fast) ease,border-color var(--ds-fast) ease,box-shadow var(--ds-fast) ease!important;
 }
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.v20-button:not(.secondary):not(.danger):not(.orange):not(#sri-users-done),button.dist-btn.primary,button.btn.primary),
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.v20-button:where(:not(.secondary):not(.danger):not(.orange):not(#sri-users-done)),button.dist-btn.primary,button.btn.primary),
 body #v20-login .sri-login-submit{background:var(--ds-brand)!important;color:var(--ds-on-brand)!important;border-color:var(--ds-brand)!important}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.v20-button.secondary,button.dist-btn:not(.primary):not(.orange):not(.danger),button.light-button){background:var(--ds-surface)!important;color:var(--ds-link)!important;border-color:var(--ds-border)!important}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(button.dist-btn.orange,button.v20-button.orange,#sri-users-done){background:var(--ds-accent)!important;color:var(--ds-on-accent)!important;border-color:var(--ds-accent)!important}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(button.v20-button.danger,button.dist-btn.danger,button.btn.danger){background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important;border-color:var(--ds-danger)!important}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#v20-login) :is(button.btn,button.dist-btn,button.v20-button,button.light-button,.sri-login-submit):disabled{background:var(--ds-disabled)!important;color:var(--ds-disabled-text)!important;border-color:var(--ds-border)!important;opacity:.75;cursor:not-allowed}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(button.v20-button.secondary,button.dist-btn:not(.primary):not(.orange):not(.danger)):hover:not(:disabled){background:var(--ds-selected)!important}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(button.v20-button:not(.secondary):not(.danger):not(.orange):not(#sri-users-done),button.dist-btn.primary):hover:not(:disabled){background:var(--ds-brand-deep)!important}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal,#v20-login) :is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid var(--ds-focus)!important;outline-offset:2px}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#v20-login) :is(.v20-field,.dist-field,.field,.sri-login-field,.ra-rpt-filters,.ra-quick-filters,.ra-filter-grid) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){font-size:var(--ds-text-sm)!important;line-height:1.5;border-radius:var(--ds-radius-sm)!important;border-color:var(--ds-border)!important;background-color:var(--ds-surface)!important;color:var(--ds-text)!important;min-height:var(--ds-control)}
-body :is(.v5-app,#v20-modal,#ra-modal,#v20-login) :is(input,textarea)::placeholder{color:var(--ds-muted);opacity:1}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.v20-button.secondary,button.dist-btn:not(.primary):not(.orange):not(.danger),button.light-button){background:var(--ds-surface)!important;color:var(--ds-link)!important;border-color:var(--ds-border)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal) :is(button.dist-btn.orange,button.v20-button.orange,#sri-users-done){background:var(--ds-accent)!important;color:var(--ds-on-accent)!important;border-color:var(--ds-accent)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal) :is(button.v20-button.danger,button.dist-btn.danger,button.btn.danger){background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important;border-color:var(--ds-danger)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#v20-login) :is(button.btn,button.dist-btn,button.v20-button,button.light-button,.sri-login-submit):disabled{background:var(--ds-disabled)!important;color:var(--ds-disabled-text)!important;border-color:var(--ds-border)!important;opacity:.75;cursor:not-allowed}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal) :is(button.v20-button.secondary,button.dist-btn:not(.primary):not(.orange):not(.danger)):hover:not(:disabled){background:var(--ds-selected)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal) :is(button.v20-button:where(:not(.secondary):not(.danger):not(.orange):not(#sri-users-done)),button.dist-btn.primary):hover:not(:disabled){background:var(--ds-brand-deep)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#dist-export-modal,#v20-login) :is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid var(--ds-focus)!important;outline-offset:2px}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#v20-login) :is(.v20-field,.dist-field,.field,.sri-login-field,.ra-rpt-filters,.ra-quick-filters,.ra-filter-grid) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){font-size:var(--ds-text-sm)!important;line-height:1.5;border-radius:var(--ds-radius-sm)!important;border-color:var(--ds-border)!important;background-color:var(--ds-surface)!important;color:var(--ds-text)!important;min-height:var(--ds-control)}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#v20-login) :is(input,textarea)::placeholder{color:var(--ds-muted);opacity:1}
 body .v5-app :is(.v20-module-tab,.dist-tab,.v49-tab,.v46-subtab,.vop-tabs button,.ra-quick-tab,.sri-overview-tab,#sri-report-operation-tabs button){font-size:var(--ds-text-sm)!important;border-radius:var(--ds-radius-sm)!important;min-height:var(--ds-control);font-weight:600;transition:background-color var(--ds-fast) ease,color var(--ds-fast) ease}
 body .v5-app :is(.v20-module-tab,.dist-tab,.v49-tab,.v46-subtab,.vop-tabs button,.ra-quick-tab,.sri-overview-tab,#sri-report-operation-tabs button):is(.active,[aria-selected=true],[aria-current=page]){background:var(--ds-selected)!important;color:var(--ds-link)!important;border-color:var(--ds-border)!important;box-shadow:none!important}
 body .v5-app .vop-tabs button.active{box-shadow:inset 0 -3px var(--ds-accent)!important}
 /* Tables. Keep sticky positioning and width rules from each module. */
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(.v20-table,.dist-table,.v3-table,.dm-table,.ra-table-wrap table,.ra-rpt-table table){font-size:var(--ds-text-sm)!important;line-height:1.45;color:var(--ds-text)}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(.v20-table,.dist-table,.v3-table,.dm-table,.ra-table-wrap table,.ra-rpt-table table) th{font-size:var(--ds-text-xs)!important;font-weight:650;color:var(--ds-text)!important;background-color:var(--ds-header)!important;border-color:var(--ds-border)!important;padding-block:var(--ds-space-3)}
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(.v20-table,.dist-table,.v3-table,.dm-table,.ra-table-wrap table,.ra-rpt-table table) td{border-color:var(--ds-border);color:var(--ds-text);padding-block:var(--ds-space-2)}
-body :is(.v5-app,#v20-modal,#ra-modal) :is(.v20-tablewrap,.vop-table,.ra-table-wrap,.sri-p03-report-table){border-color:var(--ds-border)!important;border-radius:var(--ds-radius)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(.v20-table,.dist-table,.v3-table,.dm-table,.ra-table-wrap table,.ra-rpt-table table){font-size:var(--ds-text-sm)!important;line-height:1.45;color:var(--ds-text)}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(.v20-table,.dist-table,.v3-table,.dm-table,.ra-table-wrap table,.ra-rpt-table table) th{font-size:var(--ds-text-xs)!important;font-weight:650;color:var(--ds-text)!important;background-color:var(--ds-header)!important;border-color:var(--ds-border)!important;padding-block:var(--ds-space-3)}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(.v20-table,.dist-table,.v3-table,.dm-table,.ra-table-wrap table,.ra-rpt-table table) td{border-color:var(--ds-border);color:var(--ds-text);padding-block:var(--ds-space-2)}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal) :is(.v20-tablewrap,.vop-table,.ra-table-wrap,.sri-p03-report-table){border-color:var(--ds-border)!important;border-radius:var(--ds-radius)!important}
 body .v5-app :is(.v20-pill,.dist-tag,.status-badge,.ra-status,.v3-pill){font-size:var(--ds-text-xs)!important;font-weight:650;border-radius:var(--ds-radius-pill)!important;line-height:1.35}
-body :is(.v5-app,#v20-modal,#ra-modal) :is(.v20-pill.ok,.status-badge.s-green,.ra-status-treated){background:var(--ds-success-bg)!important;color:var(--ds-success)!important}
-body :is(.v5-app,#v20-modal,#ra-modal) :is(.v20-pill.warn,.ra-status-pending){background:var(--ds-warning-bg)!important;color:var(--ds-warning)!important}
-body :is(.v5-app,#v20-modal,#ra-modal) :is(.v20-pill.red,.status-badge.s-danger,.status-badge.ra-dark-red){background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important}
-body :is(.v5-app,#v20-modal,#ra-modal) .status-badge.ra-yellow{background:var(--ds-medium-bg)!important;color:var(--ds-medium)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal) :is(.v20-pill.ok,.status-badge.s-green,.ra-status-treated){background:var(--ds-success-bg)!important;color:var(--ds-success)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal) :is(.v20-pill.warn,.ra-status-pending){background:var(--ds-warning-bg)!important;color:var(--ds-warning)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal) :is(.v20-pill.red,.status-badge.s-danger,.status-badge.ra-dark-red){background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important}
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal) .status-badge.ra-yellow{background:var(--ds-medium-bg)!important;color:var(--ds-medium)!important}
 /* Dialog shell. No modifications to open/close, focus management, sizing or scrolling. */
 body :is(.v20-dialog,.sri33-dialog,.sri-users-dialog,.ra-modal,#ra-modal.ra-modern-modal,#ra-distribution-modal){border-radius:var(--ds-radius-lg)!important;border-color:var(--ds-border)!important;background-color:var(--ds-surface)!important;color:var(--ds-text)!important;box-shadow:var(--ds-dialog-shadow)!important}
 body :is(.v20-dialog,.sri33-dialog,.sri-users-dialog,#ra-modal,#ra-distribution-modal) h2{font-size:var(--ds-title-md)!important;font-weight:650;line-height:1.3}
@@ -130,10 +130,10 @@ html[data-sri-theme="dark"] :is(#v20-reanalise,#ra-modal,#ra-distribution-modal,
 html[data-sri-theme="dark"] #v20-login .sri-login-main{background-color:var(--ds-surface);color:var(--ds-text)}
 html[data-sri-theme="dark"] #v20-login :is(.sri-login-intro h1,.sri-login-intro p,.sri-login-field,.sri-login-disclaimer){color:var(--ds-text)}
 /* Shared feedback, startup and semantic levels. */
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(.v20-notice,.v20-accessbar){
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal) :is(.v20-notice,.v20-accessbar){
  background:var(--ds-info-bg)!important;color:var(--ds-text)!important;border-color:var(--ds-info)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)
 }
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(.v20-notice.warning,.v20-hint){
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal) :is(.v20-notice.warning,.v20-hint){
  background:var(--ds-warning-bg)!important;color:var(--ds-warning)!important;border-color:var(--ds-warning)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)
 }
 body :is(.toast,.sri-auto-toast,.sri-pack-toast article){border-radius:var(--ds-radius)!important;font-size:var(--ds-text-sm);transition:opacity var(--ds-enter) ease,transform var(--ds-enter) var(--ds-ease)}
@@ -182,4 +182,45 @@ html[data-sri-theme="dark"] #ra-modal .ra-modern-head h2{color:var(--ds-on-brand
 @media print {
  html:root{--ds-bg:#fff;--ds-surface:#fff;--ds-subtle:#fff;--ds-text:#111;--ds-muted:#333;--ds-border:#ccc;--ds-shadow:none;--ds-header:#eee}
  body .v5-app :is(.card,.v20-panel,.vop-panel,.v20-stat,.vop-kpi){box-shadow:none!important}
+}
+
+/* Pacote 7 — regressão da cascata e estados semânticos. */
+body #v20-operator-view .vop-tabs button.v20-button.secondary.active,
+body #v20-operator-view .vop-tabs button.v20-button.secondary[aria-current=page]{
+ background:var(--ds-selected)!important;color:var(--ds-link)!important;border-color:var(--ds-border)!important;box-shadow:inset 0 -3px var(--ds-accent)!important
+}
+body #v20-operator-view .vop-tabs button.v20-button.secondary:not(.active):not([aria-current=page]){
+ background:transparent!important;color:var(--ds-link)!important;border-color:transparent!important;box-shadow:none!important
+}
+body #v20-operator-view .vop-tabs button.v20-button.secondary:hover:not(.active):not([aria-current=page]){background:var(--ds-selected)!important}
+body #sri-users-modal .sri-users-footer #sri-users-done:not(:disabled){
+ background:var(--ds-accent)!important;color:var(--ds-on-accent)!important;border-color:var(--ds-accent)!important;min-height:var(--ds-control)
+}
+body #sri-users-modal .sri-users-footer #sri-users-done:disabled,
+body :is(.v5-app,#v20-modal,#sri-users-modal,#sri33-treatment,#ra-modal,#ra-distribution-modal,#dist-export-modal,#v20-login) button:is(.btn,.dist-btn,.v20-button,.light-button,.sri-login-submit):disabled{
+ background:var(--ds-disabled)!important;color:var(--ds-disabled-text)!important;border-color:var(--ds-border)!important;opacity:.75;cursor:not-allowed
+}
+body #sri-users-modal .sri-users-header h2,
+body #ra-modal .ra-modern-head h2{color:var(--ds-on-brand)!important}
+body #sri-users-modal .sri-users-header p,
+body #ra-modal :is(.ra-modal-eyebrow,.ra-modal-time){color:#E1EDFF!important}
+body #v20-operator-view .vop-operator-link.selected{background:var(--ds-selected);color:var(--ds-link)}
+body #ra-modal :is(.ra-detail-grid,.ra-outcome-option){
+ background:var(--ds-surface)!important;border-color:var(--ds-border)!important;border-radius:var(--ds-radius)
+}
+body #ra-modal .ra-detail-grid>div{border-color:var(--ds-border)!important}
+body #ra-modal :is(.ra-detail-grid dt,.ra-detail-subtitle,.ra-outcome-option small,.ra-modern-footer>span){color:var(--ds-muted)!important;font-size:var(--ds-text-xs)!important}
+body #ra-modal :is(.ra-detail-grid dd,.ra-field label,.ra-outcome-group legend,.ra-outcome-option strong){color:var(--ds-text)!important;font-size:var(--ds-text-sm)!important}
+body #ra-modal .ra-outcome-proc.selected,body #ra-modal .ra-result-proc{background:var(--ds-success-bg)!important;color:var(--ds-success)!important;border-color:var(--ds-success)!important;box-shadow:none}
+body #ra-modal .ra-outcome-improc.selected,body #ra-modal .ra-result-improc{background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important;border-color:var(--ds-danger)!important;box-shadow:none}
+body #ra-modal .ra-outcome-symbol{color:var(--ds-success)}
+body #ra-modal .ra-outcome-improc .ra-outcome-symbol{color:var(--ds-danger)}
+body #ra-modal .ra-result-banner>span{background:var(--ds-surface)}
+body :is(#v20-reanalise,#ra-modal,#overview,#reports) .ra-status-closed{background:var(--ds-subtle)!important;color:var(--ds-muted)!important;border-color:var(--ds-border)!important}
+body :is(#v20-reanalise,#ra-modal,#overview,#reports) .status-badge.s-danger{background:var(--ds-warning-bg)!important;color:var(--ds-warning)!important}
+body :is(#v20-reanalise,#ra-modal,#overview,#reports) .status-badge.ra-dark-red{background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important}
+body #v20-operator-view .vop-graphs details summary:focus-visible{outline:3px solid var(--ds-focus);outline-offset:2px}
+@media(max-width:760px){body #v20-operator-view .vop-tabs button.v20-button{min-height:var(--ds-control)!important}}
+@media print{
+ html[data-sri-theme="dark"]{--ds-bg:#fff;--ds-surface:#fff;--ds-subtle:#fff;--ds-text:#111;--ds-muted:#333;--ds-border:#ccc;--ds-header:#eee;--ds-link:#0B45B7;--ds-selected:#EAF2FF;--ds-shadow:none;--ds-success:#137A38;--ds-warning:#A94D09;--ds-danger:#B42318;--ds-medium:#856100;--ds-success-bg:#E6F5EA;--ds-warning-bg:#FFF0DF;--ds-danger-bg:#FDECEC;--ds-medium-bg:#FFF7D6}
 }
