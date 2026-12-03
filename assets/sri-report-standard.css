@@ -48,3 +48,16 @@ html body .v5-app #reports :is(#sri-p03-productivity,#sri-movement-panel) table 
 html body .v5-app #reports :is(#sri-p03-productivity,#sri-movement-panel) :is(td,th){padding:9px!important;border-bottom:1px solid var(--ds-border,#dce5ef)!important;font-size:12px!important}
 html[data-sri-theme=dark] #reports :is(.ra-rpt-summary,.ra-rpt-section,.ra-rpt-table,.ra-rpt-table th,.ra-rpt-table td){background:var(--ds-surface)!important;color:var(--ds-text)!important;border-color:var(--ds-border)!important}
 html[data-sri-theme=dark] #reports :is(.ra-rpt-section h3,.ra-rpt-section p,.ra-rpt-summary small,.ra-rpt-summary strong,.ra-rpt-config h4,.ra-rpt-intro h3,.ra-rpt-intro p,.ra-rpt-note){color:var(--ds-text)!important}
+
+/* Report catalogue search uses the same field tokens as the report filters. */
+html body .v5-app #reports .sri-rpt-catalog-tools{gap:12px;align-items:end;margin-bottom:12px}
+html body .v5-app #reports .sri-rpt-catalog-tools label{display:grid;gap:5px;min-width:0;color:var(--ds-muted,#52677f);font-size:11px;font-weight:750}
+html body .v5-app #reports .sri-rpt-catalog-tools input[type=search],
+html body .v5-app #reports .ra-rpt-filters :is(input,select){
+ box-sizing:border-box;min-width:0;width:100%;min-height:var(--ds-control,40px)!important;height:var(--ds-control,40px)!important;
+ padding:8px 12px!important;border:1px solid var(--ds-border,#dce5ef)!important;border-radius:var(--ds-radius-sm,8px)!important;
+ background:var(--ds-surface,#fff)!important;color:var(--ds-text,#17314e)!important;font-size:var(--ds-text-sm,13px)!important;font-weight:400!important;line-height:1.5!important
+}
+html body .v5-app #reports .sri-rpt-catalog-tools input[type=search]::placeholder{color:var(--ds-muted,#52677f);font-weight:400;opacity:1}
+html body .v5-app #reports #ra-report-count{display:flex;align-items:center;min-height:var(--ds-control,40px);font-size:12px;color:var(--ds-muted,#52677f);white-space:nowrap}
+@media(max-width:530px){html body .v5-app #reports .sri-rpt-catalog-tools label{flex:1 1 100%}html body .v5-app #reports #ra-report-count{min-height:0}}
