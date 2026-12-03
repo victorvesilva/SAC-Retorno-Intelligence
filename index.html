@@ -2,6 +2,8 @@
 
 <html lang="pt-BR">
 <head>
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'">
+<style>#sri-demo-banner{padding:10px 14px;margin:0 0 14px;border:1px solid #e8c28a;background:#fff5e6;color:#774400;border-radius:9px;font:600 12px/1.5 Arial,sans-serif}#sri-demo-login-notice{margin:10px 0;padding:9px 12px;border-radius:8px;background:#fff5e6;color:#774400;font-size:12px}#sri-auth-switch{display:none!important}</style>
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="#0B45B7" name="theme-color"/>
@@ -1861,6 +1863,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
  <div class="sri-ticker-group" id="sri-ticker-copy" aria-hidden="true" inert></div></div></div>
  <button type="button" id="sri-ticker-pause" aria-label="Pausar letreiro" aria-pressed="false" title="Pausar letreiro">Ⅱ</button>
  </div><div class="top-right"><div id="sri-startup-status" class="sri-startup-status" hidden><span id="sri-startup-message" role="status" aria-live="polite"></span><button id="sri-startup-retry" type="button" hidden>Tentar novamente</button></div><div class="top-chip" id="sri-connection-chip" data-connection="checking" title="Verificando a conexão com o sistema"><span class="privacy-dot" style="margin-right:0"></span><span id="connection-text" role="status" aria-live="polite">Verificando...</span></div></div></header>
+<div id="sri-demo-banner">HOMOLOGAÇÃO LOCAL · Dados fictícios · Sem conexão com produção · Gravações remotas bloqueadas</div>
 <section id="sri-operation-context" aria-label="Contexto de operação" hidden><div class="sri-opctx-copy"><strong>Frente de atendimento</strong><small id="sri-operation-note" role="status">As operações mantêm bases e regras independentes.</small></div><label for="sri-operation-select" class="sri-opctx-label">Operação selecionada</label><select id="sri-operation-select" aria-describedby="sri-operation-note"><option value="consolidado">Consolidado</option><option value="retorno">SAC Retorno</option><option value="reanalise">SAC Reanálise</option></select></section>
 <section class="hero"><div class="hero-copy"><div class="eyebrow">CENTRAL DE MONITORAMENTO • HAPVIDA</div><h1>SAC Retorno Intelligence</h1><p>SAC + ATIVO: indicadores, prioridades e distribuição em uma única ferramenta.</p></div><div class="hero-actions" id="hero-actions"><button class="btn btn-white" id="hero-upload"><span class="i" data-icon="upload"></span> Importar novas bases</button></div></section>
 <div aria-label="Filtros e ações dos painéis analíticos" id="global-controls">
@@ -2163,7 +2166,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
     <label class="v20-field sri-login-field">Senha<input autocomplete="current-password" id="v20-pass" placeholder="Digite sua senha" required type="password" /></label>
     <label class="sri-login-show"><input id="v20-show-pass" type="checkbox" /> Mostrar senha</label>
     <div id="sri-signup-fields" hidden><label class="v20-field sri-login-field">Nome completo<input id="sri-register-name" type="text" autocomplete="name" maxlength="120" placeholder="Seu nome" /></label><label class="v20-field sri-login-field">Confirmar senha<input id="sri-register-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Digite a senha novamente" /></label><p class="sri-login-signup-note">Novas contas recebem inicialmente o perfil Operador. A carteira depende de autorização e vínculo com a equipe.</p></div>
-    <div class="v20-login-error" id="v20-login-error" role="alert"></div><div id="sri-auth-info" class="sri-login-info" role="status"></div>
+    <div id="sri-demo-login-notice">Ambiente de demonstração local. Use apenas dados fictícios. Não utilize credenciais ou planilhas reais.</div><div class="v20-login-error" id="v20-login-error" role="alert"></div><div id="sri-auth-info" class="sri-login-info" role="status"></div>
     <button class="v20-button sri-login-submit" type="submit" id="sri-auth-submit">Entrar no sistema</button>
     <button class="v20-button secondary sri-login-register" type="button" id="sri-auth-switch">Criar minha conta</button>
    </form>
@@ -5943,7 +5946,7 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 })();
 
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
+<script src="/assets/sri-local-demo.js?v=20261203-01"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -6136,11 +6139,13 @@ switchTab=function(tab){
 };
 function visibleNavigation(){sriOperationContext='consolidado';buildNav();
  $('v20-user-name').textContent=`${current.name} · ${role()==='admin'?'Gestor/ADM':current.serverRole==='assistant'?'Assistente':current.serverRole==='operator_reanalise'?'Operador - SAC Reanálise':role()==='supervisor'?'Supervisor':'Operador'}`;
- const h=document.querySelector('.hero-copy p');if(h)h.textContent='Acesso pelo Supabase · apuração e carteiras sincronizadas conforme módulos integrados.';
+ const h=document.querySelector('.hero-copy p');if(h)h.textContent='Demonstração local · dados fictícios · sem sincronização com Supabase.';
 }
 let sriAuthClientPromise=null;
 let sriRegisterMode=false;
 async function sriClient(){
+ if(!window.sriLocalDemoClient)throw Error('Adaptador de demonstração indisponível.');return window.sriLocalDemoClient;
+ /* Código de conexão remota desativado nesta branch de demonstração. */
  if(sriAuthClientPromise)return sriAuthClientPromise;
  sriAuthClientPromise=(async()=>{
   if(!window.supabase?.createClient)throw Error('Biblioteca Supabase indisponível. Verifique a conexão de internet.');
@@ -6194,11 +6199,11 @@ async function sriAuthorizeUser(authUser){
  $('v20-login').hidden=true;document.body.classList.remove('v20-not-logged');document.body.classList.add('v20-active');
  visibleNavigation();
  if(result.role==='operator_reanalise'){await window.sriReanaliseAfterAuth?.();if(authorizationEpoch===sriAuthEpoch)switchTab('v20-reanalise');return;}
- const progressive=['admin','manager','supervisor','assistant'].includes(result.role);
+ const progressive=false; // Demonstração: sem sincronização ou dependência de produção.
  if(progressive)sriBootRecovery.beginProgressive(authorizationEpoch);
  switchTab(uiRole==='operator'?'v20-mine':'overview');
  const warn=document.getElementById('sri-stage2-warning');if(warn)warn.hidden=false;
- if(!progressive)sriBootRecovery.beginCloud();
+ // Demonstração: não bloquear navegação por ausência de sincronização remota.
  // Let the browser paint the authorized shell before starting the heavy synchronization.
  requestAnimationFrame(()=>setTimeout(async()=>{
    let ok=false;
@@ -6206,7 +6211,7 @@ async function sriAuthorizeUser(authUser){
      await sriBootRecovery.waitForLocal();
      if(authorizationEpoch!==sriAuthEpoch||current?.id!==authUser.id)return;
      const tasks=await Promise.allSettled([
-       Promise.resolve().then(()=>window.sriSnapshotAfterAuth?.()),
+       Promise.resolve(true),
        Promise.resolve().then(()=>window.sriReanaliseAfterAuth?.(result)),
        Promise.resolve().then(()=>window.sriPackIdentity?.())
      ]);
@@ -6226,6 +6231,7 @@ async function doLogin(email,password){
  try{await sriAuthorizeUser(result.user);}catch(err){await client.auth.signOut();throw err;}
 }
 async function sriSignUp(){
+ throw Error('Cadastro desativado no ambiente de demonstração.');
  const fullName=$('sri-register-name').value.trim();
  const email=$('v20-email').value.trim();const password=$('v20-pass').value;
  if(fullName.length<3)throw Error('Digite seu nome completo.');
