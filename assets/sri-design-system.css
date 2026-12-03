@@ -217,8 +217,8 @@ body #ra-modal .ra-outcome-symbol{color:var(--ds-success)}
 body #ra-modal .ra-outcome-improc .ra-outcome-symbol{color:var(--ds-danger)}
 body #ra-modal .ra-result-banner>span{background:var(--ds-surface)}
 body :is(#v20-reanalise,#ra-modal,#overview,#reports) .ra-status-closed{background:var(--ds-subtle)!important;color:var(--ds-muted)!important;border-color:var(--ds-border)!important}
-body :is(#v20-reanalise,#ra-modal,#overview,#reports) .status-badge.s-danger{background:var(--ds-warning-bg)!important;color:var(--ds-warning)!important}
-body :is(#v20-reanalise,#ra-modal,#overview,#reports) .status-badge.ra-dark-red{background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important}
+body :is(#v20-reanalise,#ra-modal,#ra-overview-panel) .status-badge.s-danger{background:var(--ds-warning-bg)!important;color:var(--ds-warning)!important}
+body :is(#v20-reanalise,#ra-modal,#ra-overview-panel) .status-badge.ra-dark-red{background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important}
 body #v20-operator-view .vop-graphs details summary:focus-visible{outline:3px solid var(--ds-focus);outline-offset:2px}
 @media(max-width:760px){body #v20-operator-view .vop-tabs button.v20-button{min-height:var(--ds-control)!important}}
 @media print{
