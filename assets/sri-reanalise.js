@@ -693,8 +693,8 @@ async function autoRefreshWallet(){
  finally{if(autoWalletRequest===request)autoWalletRequest=null;}
 }
 setInterval(()=>{void autoRefreshWallet()},RA_WALLET_REFRESH_MS);
-window.addEventListener('focus',()=>{void autoRefreshWallet()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void autoRefreshWallet()});
+window.addEventListener?.('focus',()=>{void autoRefreshWallet()});
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)void autoRefreshWallet()});
 setInterval(()=>{if(!state.profile||document.hidden)return;const active=$('v20-reanalise')?.classList.contains('active');if(active&&!state.refreshing&&!document.querySelector('#ra-modal[open],#ra-distribution-modal[open]')&&!$('ra-table')?.contains(document.activeElement)){renderTable();dashboard();}importHistory();},60000);
 window.sriReanaliseCore={critical,excelDate,cellValues,parse};
 })();
