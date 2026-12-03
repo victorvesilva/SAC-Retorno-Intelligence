@@ -73,7 +73,7 @@ function status(msg){const el=$('ra-report-message');if(el)el.textContent=msg}
 function setActions(ok){for(const id of ['ra-report-print','ra-report-xlsx'])if($(id))$(id).disabled=!ok}
 function reset(){
  epoch++;request++;model=null;data=null;
- if(host){host.replaceChildren();host=null}view='period';pagesByTable.clear();
+ if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',pdf:'completo',productivity:'produtividade',movements:'distribuicao'});pagesByTable.clear();
 }
 function fieldOptions(id,items,label){
  const el=$(id);if(!el)return;const prior=el.value;
@@ -93,8 +93,8 @@ function htmlTable(t,preview=false,key=''){
 }
 function chart(s){
  const supported={gerencial:0,procedencias:0,improcedencias:0,criticidade:0,horario:0,distribuicao:0};
- if(!(s.id in supported))return '';const t=s.tables[supported[s.id]],rows=t?.rows.filter(r=>typeof r[1]==='number').slice(0,12)||[];if(!rows.length)return '';
- const max=Math.max(1,...rows.map(r=>r[1]));return '<div class="sri-rpt-chart"><strong>'+esc(t.name)+' · '+esc(t.headers[1])+(t.rows.length>12?' · primeiras 12 linhas':'')+'</strong>'+rows.map(r=>'<div class="sri-rpt-chart-row"><span>'+esc(r[0])+'</span><div class="sri-rpt-chart-track"><span style="width:'+Math.max(0,Math.min(100,100*r[1]/max))+'%"></span></div><b>'+esc(fmt(r[1]))+'</b></div>').join('')+'</div>';
+ if(!(s.id in supported))return '';const t=s.tables[supported[s.id]],rows=t?.rows.filter(r=>typeof r[1]==='number').slice(0,s.id==='horario'?24:12)||[];if(!rows.length)return '';
+ const max=Math.max(1,...rows.map(r=>r[1]));return '<div class="sri-rpt-chart"><strong>'+esc(t.name)+' · '+esc(t.headers[1])+(t.rows.length>rows.length?' · primeiras '+rows.length+' linhas':'')+'</strong>'+rows.map(r=>'<div class="sri-rpt-chart-row"><span>'+esc(r[0])+'</span><div class="sri-rpt-chart-track"><span style="width:'+Math.max(0,Math.min(100,100*r[1]/max))+'%"></span></div><b>'+esc(fmt(r[1]))+'</b></div>').join('')+'</div>';
 }
 function sectionHTML(s,preview=false){
  return '<section class="ra-rpt-section"><h3>'+esc(s.title)+'</h3><details class="sri-rpt-method"><summary>Metodologia e interpretação</summary><p>'+esc(s.subtitle)+'</p></details><div class="ra-rpt-kpis">'+s.kpis.map(([l,v])=>'<div><small>'+esc(l)+'</small><strong>'+esc(typeof v==='number'?fmt(v):v)+'</strong></div>').join('')+'</div>'+chart(s)+s.tables.map((t,i)=>htmlTable(t,preview,s.id+':'+i)).join('')+'</section>';
@@ -103,7 +103,7 @@ function exportModel(m,k){return {operation:'SAC Reanálise',title:titles[k],con
 function paint(){
  if(!data)return;
  const f=readFilters();if(f.from&&f.to&&f.from>f.to){model=null;setActions(false);status('A data inicial deve ser anterior ou igual à final.');$('ra-report-preview').replaceChildren();return}
- model=buildReports(data,f);model.label=filterLabel(f);
+ model=buildReports(data,f,Date.parse(data.loadedAt));model.label=filterLabel(f);
  const k=$('ra-report-kind').value;
  $('ra-report-preview').innerHTML='<div class="ra-rpt-summary"><strong>'+esc(titles[k])+'</strong><small>'+esc(model.label)+'</small><small>'+esc(model.scopeNote)+'</small></div>'+visibleSections(model,k).map(s=>sectionHTML(s,true)).join('');
  $('ra-report-preview').querySelectorAll('[data-rpt-page]').forEach(b=>b.onclick=()=>{pagesByTable.set(b.dataset.rptPage,Number(b.dataset.page));paint()});

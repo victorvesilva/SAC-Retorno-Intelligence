@@ -43,3 +43,8 @@ html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) :is(td,th){p
 #reports .sri-rpt-pagination button{padding:7px 10px;border:1px solid var(--ds-border,#dce5ef);background:var(--ds-surface,#fff);color:var(--ds-link,#0b45b7);border-radius:7px}
 #reports .sri-rpt-pagination button:disabled{opacity:.5}
 @media(max-width:760px){html body .v5-app #reports :is(#sri-report-tabs,#sri-ra-report-tabs){grid-template-columns:repeat(2,minmax(0,1fr))!important}html body .v5-app #reports :is(.v55-main-grid>div,.ra-rpt-config>section,.ra-rpt-intro){padding:12px!important}}
+
+html body .v5-app #reports :is(#sri-p03-productivity,#sri-movement-panel) table th{background:var(--ds-subtle,#f3f6fc)!important;color:var(--ds-text,#17314e)!important;font-weight:700!important;text-align:left}
+html body .v5-app #reports :is(#sri-p03-productivity,#sri-movement-panel) :is(td,th){padding:9px!important;border-bottom:1px solid var(--ds-border,#dce5ef)!important;font-size:12px!important}
+html[data-sri-theme=dark] #reports :is(.ra-rpt-summary,.ra-rpt-section,.ra-rpt-table,.ra-rpt-table th,.ra-rpt-table td){background:var(--ds-surface)!important;color:var(--ds-text)!important;border-color:var(--ds-border)!important}
+html[data-sri-theme=dark] #reports :is(.ra-rpt-section h3,.ra-rpt-section p,.ra-rpt-summary small,.ra-rpt-summary strong,.ra-rpt-config h4,.ra-rpt-intro h3,.ra-rpt-intro p,.ra-rpt-note){color:var(--ds-text)!important}
