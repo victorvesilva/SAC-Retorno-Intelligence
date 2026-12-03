@@ -6022,6 +6022,7 @@ function sriSyncOperationControl(note){
  bar.hidden=!sriCanUseOperationContext();sel.value=sriOperationContext;if(bar.hidden)return;
  const tab=ui.tab,op=sriRouteOperation(tab);
  let text=op?'Tela específica de '+sriOperationLabels[op]+'.':tab==='reports'||tab==='import'?(sriOperationContext==='consolidado'?'Escolha a frente nesta tela; os registros e indicadores não são somados.':'Contexto aplicado à seleção da frente nesta tela.'):tab==='v20-settings'?'Administração compartilhada; metas atuais específicas do SAC Retorno.':tab==='overview'&&sriOperationContext==='consolidado'?'Painéis independentes das duas operações, sem somar métricas incompatíveis.':'Contexto de navegação: '+sriOperationLabels[sriOperationContext]+'.';
+ if(!note&&tab==='import'&&sriOperationContext!=='consolidado'){const active=document.querySelector('#sri-ic-tabs [aria-selected="true"]');if(active&&['sri-ic-tab-retorno','sri-ic-tab-reanalise'].includes(active.id)&&active.id!=='sri-ic-tab-'+sriOperationContext)text='A aba exibida pertence à outra frente. Selecione a aba '+sriOperationLabels[sriOperationContext]+' antes de importar.';}
  status.textContent=note||text;
  sel.onchange=()=>sriChangeOperation(sel.value);
 }
@@ -6044,7 +6045,7 @@ function sriChangeOperation(next){
  sriOperationContext=next;buildNav();
  const tab=ui.tab,op=sriRouteOperation(tab);
  if(op&&op!==next){
-  if(['distribution','v20-reanalise'].includes(tab)&&next!=='consolidado')switchTab(next==='retorno'?'distribution':'v20-reanalise');
+  if(['distribution','v20-reanalise'].includes(tab)&&next!=='consolidado'){const target=next==='retorno'?'distribution':'v20-reanalise';if($(target))switchTab(target);else{switchTab('overview');sriSyncOperationControl('A distribuição desta frente ainda não está disponível. Confira o carregamento antes de acessá-la.');}}
   else switchTab('overview');
  }else sriApplyOperationContext(tab);
 }
