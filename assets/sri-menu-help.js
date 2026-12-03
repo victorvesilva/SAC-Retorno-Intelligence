@@ -77,6 +77,7 @@ const guidance={
   'O perfil e os vínculos operacionais controlam o que sua conta pode consultar ou alterar. Procure a gestão caso identifique uma informação cadastral incorreta.']
 };
 const contextual={
+ 'reports:reanalise':['SAC Reanálise','Consulte os resultados da operação de Reanálise, incluindo procedência e indicadores disponíveis. Confira o período e o recorte.'],
  'overview:consolidado':['Visão Consolidada','Compare os painéis das duas frentes sem somar automaticamente protocolos de bases diferentes.'],
  'overview:retorno':['SAC Retorno','Consulte prazos, volumes e indicadores da base apurada do Retorno.'],
  'overview:reanalise':['SAC Reanálise','Consulte indicadores da operação independente de Reanálise.'],
@@ -117,7 +118,7 @@ const contextual={
 };
 const mounted=new Map();
 function node(tag,text,parent){const el=document.createElement(tag);if(text)el.textContent=text;parent?.append(el);return el;}
-function contextFor(id,root){if(id==='overview')return 'overview:'+ (root.querySelector('.sri-overview-tab.active')?.id.replace('sri-overview-tab-','')||'consolidado');if(id==='v20-operator-view')return 'vop:'+ (root.querySelector('[data-vop-tab].active')?.dataset.vopTab||root.querySelector('[data-vop-tab][aria-selected=true]')?.dataset.vopTab||'Resumo');if(id==='import')return 'import:'+ (root.querySelector('#sri-ic-tabs [aria-selected=true]')?.id.replace('sri-ic-tab-','')||'retorno');if(id==='distribution')return 'distribution:'+(root.querySelector('.dist-pane.active')?.id.replace('dist-pane-','')||'protocols');if(id==='details')return 'details:'+(root.querySelector('.v46-pane.active')?.id.replace('v46-pane-','')||'records');if(id==='intelligence')return 'intelligence:'+(root.querySelector('.v49-pane.active')?.id.replace('v49-pane-','')||'bko');if(id==='reports')return 'reports:'+(root.dataset.layoutView||'pdf');if(id==='v20-settings')return 'settings:'+(root.dataset.layoutSettings==='monitor'?'monitor':document.body.dataset.sriSettingsPage||'users');return '';}
+function contextFor(id,root){if(id==='overview')return 'overview:'+ (root.querySelector('.sri-overview-tab.active')?.id.replace('sri-overview-tab-','')||'consolidado');if(id==='v20-operator-view')return 'vop:'+ (root.querySelector('[data-vop-tab].active')?.dataset.vopTab||root.querySelector('[data-vop-tab][aria-selected=true]')?.dataset.vopTab||'Resumo');if(id==='import')return 'import:'+ (root.querySelector('#sri-ic-tabs [aria-selected=true]')?.id.replace('sri-ic-tab-','')||'retorno');if(id==='distribution')return 'distribution:'+(root.querySelector('.dist-pane.active')?.id.replace('dist-pane-','')||'protocols');if(id==='details')return 'details:'+(root.querySelector('.v46-pane.active')?.id.replace('v46-pane-','')||'records');if(id==='intelligence')return 'intelligence:'+(root.querySelector('.v49-pane.active')?.id.replace('v49-pane-','')||'bko');if(id==='reports')return root.dataset.reportOperation==='reanalise'?'reports:reanalise':'reports:'+(root.dataset.layoutView||'pdf');if(id==='v20-settings')return 'settings:'+(root.dataset.layoutSettings==='monitor'?'monitor':document.body.dataset.sriSettingsPage||'users');return '';}
 window.sriInstallMenuHelp=()=>{
  if(!window.sriBindInfoPopover)return;
  for(const [id,base] of Object.entries(guidance)){
