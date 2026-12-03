@@ -143,10 +143,11 @@ function reportCatalog(){
   ra=element('section',null,'sri-reports-operation');ra.id='sri-reports-reanalise';
   root.append(retorno,ra);
  }
- const selectedOp=root.dataset.reportOperation||'retorno';
- tabs(root,'sri-report-operation-tabs','Operação do relatório',[['retorno','SAC Retorno',retorno],['reanalise','SAC Reanálise',ra]],selectedOp,key=>{
+ const globalContext=window.sriGetOperationContext?.();const selectedOp=globalContext||root.dataset.reportOperation||'retorno';
+ const opNav=tabs(root,'sri-report-operation-tabs','Operação do relatório',[['retorno','SAC Retorno',retorno],['reanalise','SAC Reanálise',ra]],selectedOp,key=>{
   root.dataset.reportOperation=key;reportCatalog();window.sriSetOperationFromModule?.(key,'reports');
  });
+ opNav.hidden=!!globalContext;let hint=$('sri-reports-operation-hint');if(!hint){hint=element('p','Selecione SAC Retorno ou SAC Reanálise no filtro global para consultar os relatórios. Os indicadores das operações são independentes.','v20-panel');hint.id='sri-reports-operation-hint';opNav.after(hint);}hint.hidden=selectedOp!=='consolidado';for(const [key,panel]of [['retorno',retorno],['reanalise',ra]])if(globalContext){panel.setAttribute('role','region');panel.removeAttribute('aria-labelledby');panel.setAttribute('aria-label',key==='retorno'?'Relatórios SAC Retorno':'Relatórios SAC Reanálise');}
  const pdf=$('sri-layout-pdf')||root.querySelector('.v55-shell');if(pdf)pdf.id='sri-layout-pdf';
  const items=[['period','Resultados por período',$('sri-p03-integrated-reports')],['pdf','Relatórios em PDF',pdf],['productivity','Carga e produtividade',$('sri-p03-productivity')],['movements','Movimentações',$('sri-movement-panel')]];
  // Preserva os elementos e os handlers do Retorno; módulos podem ser montados novamente após login.
@@ -160,8 +161,8 @@ function reportCatalog(){
  if(link.parentElement!==retorno)nav.after(link);
  if(selectedOp==='reanalise')window.sriRaReportsMount?.(ra);
 }
-window.sriSelectReportOperation=key=>{if(!['retorno','reanalise'].includes(key))return false;const root=$('reports');if(!root)return false;root.dataset.reportOperation=key;reportCatalog();return true;};
-window.sriShowReportSection=key=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';root.dataset.layoutView=key;reportCatalog();window.sriSetOperationFromModule?.('retorno','reports');}};
+window.sriSelectReportOperation=key=>{if(!['consolidado','retorno','reanalise'].includes(key))return false;const root=$('reports');if(!root)return false;root.dataset.reportOperation=key;reportCatalog();return true;};
+window.sriShowReportSection=key=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';root.dataset.layoutView=key;window.sriSetOperationFromModule?.('retorno','reports');reportCatalog();}};
 
 function headers(){
  for(const section of document.querySelectorAll('.tab-content')){
