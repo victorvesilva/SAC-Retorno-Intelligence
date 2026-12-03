@@ -224,3 +224,28 @@ body #v20-operator-view .vop-graphs details summary:focus-visible{outline:3px so
 @media print{
  html[data-sri-theme="dark"]{--ds-bg:#fff;--ds-surface:#fff;--ds-subtle:#fff;--ds-text:#111;--ds-muted:#333;--ds-border:#ccc;--ds-header:#eee;--ds-link:#0B45B7;--ds-selected:#EAF2FF;--ds-shadow:none;--ds-success:#137A38;--ds-warning:#A94D09;--ds-danger:#B42318;--ds-medium:#856100;--ds-success-bg:#E6F5EA;--ds-warning-bg:#FFF0DF;--ds-danger-bg:#FDECEC;--ds-medium-bg:#FFF7D6}
 }
+
+/* Central de Importações: estados de navegação prevalecem sobre botões secundários. */
+body #import #sri-ic-tabs button[role="tab"]{
+  background:var(--ds-subtle)!important;color:var(--ds-link)!important;
+  border:1px solid var(--ds-border)!important;border-radius:var(--ds-radius-sm)!important;
+  min-height:44px!important;box-shadow:none!important;
+}
+body #import #sri-ic-tabs button[role="tab"]:hover:not(:disabled):not([aria-selected="true"]){
+  background:var(--ds-selected)!important;border-color:var(--ds-focus)!important;
+}
+body #import #sri-ic-tabs button[role="tab"][aria-selected="true"]{
+  background:var(--ds-brand)!important;color:var(--ds-on-brand)!important;
+  border-color:var(--ds-brand)!important;font-weight:700!important;
+  box-shadow:inset 0 -3px var(--ds-accent)!important;
+}
+body #import #sri-ic-tabs button[role="tab"]:focus-visible{
+  outline:3px solid var(--ds-focus)!important;outline-offset:2px;
+}
+body #import #sri-ic-tabs button[role="tab"]:disabled{
+  background:var(--ds-disabled)!important;color:var(--ds-disabled-text)!important;
+  border-color:var(--ds-border)!important;cursor:not-allowed;opacity:.75;
+}
+body #import #sri-ic-tabs button[role="tab"]:disabled[aria-selected="true"]{
+  border-color:var(--ds-focus)!important;
+}
