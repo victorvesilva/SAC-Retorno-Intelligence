@@ -17,3 +17,14 @@ body .v5-app .sri-standard-header .sri-layout-header-actions{margin-left:auto}
 body .v5-app .sri-standard-header .v501-feature-intro{display:block!important}
 body .v5-app .sri-standard-header > .sri-standard-intro .v501-feature-icon{display:none!important}
 @media(max-width:760px){body .v5-app .tab-content > .sri-standard-header{gap:10px!important;padding:14px!important;min-height:100px!important}body .v5-app .sri-standard-header > .sri-standard-icon{flex-basis:42px;height:42px;border-radius:11px}body .v5-app .sri-standard-header > .sri-standard-intro{flex:1 1 160px}body .v5-app .sri-standard-header :is(h2,h3){font-size:22px!important}body .v5-app .sri-standard-header .sri-standard-category{font-size:10px!important}body .v5-app .sri-standard-header .sri-layout-header-actions{width:100%;justify-content:flex-start;margin-left:0}}
+
+/* Isola o componente dos seletores legados de cabeçalhos e seus filhos. */
+body .v5-app .tab-content > .sri-standard-header{display:grid!important;grid-template-columns:48px minmax(0,1fr) auto;align-items:center!important}
+body .v5-app .sri-standard-header > .sri-standard-icon{grid-column:1;grid-row:1;width:48px!important;min-width:48px!important;max-width:48px!important;margin:0!important}
+body .v5-app .sri-standard-header > .sri-standard-intro{grid-column:2;grid-row:1;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important}
+body .v5-app .sri-standard-header > :not(.sri-standard-icon):not(.sri-standard-intro):not(.sri-standard-old){grid-column:3;justify-self:end}
+body .v5-app .sri-standard-header > .sri-standard-intro .sri-menu-help-heading{display:flex!important;align-items:center!important;gap:7px!important;flex-wrap:nowrap!important;width:auto!important;min-height:0!important;height:auto!important;margin:0!important}
+body .v5-app .sri-standard-header > .sri-standard-intro :is(h2,h3){width:auto!important;min-width:0!important;max-width:none!important;min-height:0!important;height:auto!important;flex:0 1 auto!important;white-space:normal!important;overflow-wrap:break-word}
+body .v5-app .sri-standard-header > .sri-standard-intro p{width:auto!important;min-height:0!important;height:auto!important}
+body .v5-app .sri-standard-header .sri-menu-help-button{flex:none}
+@media(max-width:900px){body .v5-app .tab-content > .sri-standard-header{grid-template-columns:42px minmax(0,1fr)}body .v5-app .sri-standard-header > .sri-standard-icon{width:42px!important;min-width:42px!important;max-width:42px!important;height:42px}body .v5-app .sri-standard-header > :not(.sri-standard-icon):not(.sri-standard-intro):not(.sri-standard-old){grid-column:1/-1;justify-self:start;width:auto!important;max-width:100%!important}body .v5-app .sri-standard-header > .sri-standard-intro :is(h2,h3){font-size:22px!important}}

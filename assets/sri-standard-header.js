@@ -56,6 +56,8 @@ function apply(root){
  if(icon.dataset.sriIcon!==d[3]){icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[d[3]]+'</svg>';icon.dataset.sriIcon=d[3];}
  if(d[1]&&title.textContent!==d[1])title.textContent=d[1];
  if(!intro.querySelector('p'))intro.append(make('p','sri-standard-description',d[2]));
+ const description=intro.querySelector('p');if(['overview','intelligence','v20-catalog','v20-alerts'].includes(id)&&description.textContent!==d[2])description.textContent=d[2];
+ for(const child of [...header.children])if(child!==intro&&child!==icon&&child.tagName==='DIV'&&!child.querySelector('button,input,select,a,[role=button]')&&[...child.children].every(x=>x.classList.contains('sri-standard-old'))&&!Array.from(child.childNodes).some(x=>x.nodeType===3&&x.textContent.trim())&&!child.classList.contains('sri-standard-old'))child.classList.add('sri-standard-old');
  if(root.firstElementChild!==header)root.prepend(header);
 }
 let scheduled=false;
