@@ -5996,8 +5996,8 @@ function closeModal(){ sriCloseDialog($('v20-modal'));$('v20-dialog-body').inner
 function msg(t){try{v2Toast(t)}catch(e){alert(t)}}
 function requireRole(manage=false,admin=false){if(!current)throw Error('Faça login primeiro.');if(manage&&!authManager())throw Error('Permissão de supervisão necessária.');if(admin&&role()!=='admin')throw Error('Ação exclusiva do Gestor/ADM.')}
 const NAV_GROUPS=[
- {id:'ops',title:'OPERAÇÃO DIÁRIA',label:'Operação diária',icon:'activity',first:'overview',items:[['overview','Gestão Operacional','activity'],['distribution','Distribuição SAC Retorno','users'],['v20-reanalise','Distribuição SAC Reanálise','users'],['priorities','Central de Prioridades','alert'],['agents','Carteira por Operador','user-card']]},
- {id:'results',title:'ACOMPANHAMENTO E RESULTADOS',label:'Acompanhamento e resultados',icon:'line',first:'v20-operator-view',items:[['v20-operator-view','Visão do Operador','user-card'],['v20-daily-performance','Desempenho diário','line'],['intelligence','Inteligência e Tendências','line'],['reports','Central de Relatórios','file']]},
+ {id:'ops',title:'OPERAÇÃO DIÁRIA',label:'Operação diária',icon:'activity',first:'overview',items:[['overview','Gestão Operacional','activity'],['distribution','Distribuição SAC Retorno','users'],['v20-reanalise','Distribuição SAC Reanálise','users'],['priorities','Central de Prioridades','alert']]},
+ {id:'results',title:'ACOMPANHAMENTO E RESULTADOS',label:'Acompanhamento e resultados',icon:'line',first:'v20-operator-view',items:[['v20-operator-view','Visão do Operador','user-card'],['intelligence','Inteligência e Tendências','line'],['reports','Central de Relatórios','file']]},
  {id:'quality',title:'DADOS E QUALIDADE',label:'Dados e qualidade',icon:'shield',first:'import',items:[['import','Importar Bases','upload'],['details','Base e Qualidade','shield']]},
  {id:'admin',title:'ADMINISTRAÇÃO',label:'Administração',icon:'settings',first:'v20-settings',items:[['v20-settings','Configurações','settings']]}
 ];
@@ -6053,7 +6053,7 @@ const originalSwitch=switchTab;
 switchTab=function(tab){
  if(!current)return;
  // Ocultação temporária de módulos; regras de negócio e registros continuam intactos.
- if(tab==='v20-closure')tab='v20-daily-performance';if(tab==='v20-pending')tab='overview';
+ if(['v20-closure','v20-daily-performance','agents'].includes(tab))tab='v20-operator-view';if(tab==='v20-pending')tab='overview';
  const operator=role()==='operator';
  if(current.serverRole==='operator_reanalise'){if(tab!=='v20-account')tab='v20-reanalise';originalSwitch(tab);document.querySelector('.hero').style.display='none';document.getElementById('global-controls').hidden=true;if(tab==='v20-account'){renderAccount();window.sriPackAppearance?.($('v20-account-body'));}closeAccountMenu();syncNavigation();return;}
  if(operator&&!['v20-mine','v20-mine-history','v20-operator-pending','v20-account'].includes(tab)) {tab='v20-mine';msg('Acesso limitado à sua carteira.')}
@@ -8496,7 +8496,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
 <script defer src="/assets/sri-p03-reporting.js?v=20261202-09"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
-<script defer src="/assets/sri-operator-view.js?v=20261203-01"></script>
+<script defer src="/assets/sri-operator-view.js?v=20261203-02"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261202-09">
 <script defer src="/assets/sri-layout-clarity.js?v=20261202-09"></script>
