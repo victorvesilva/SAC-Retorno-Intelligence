@@ -1806,6 +1806,19 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 @media print{#sri-import-ticker{display:none!important}}
 </style>
 <link rel="stylesheet" href="/assets/sri-operator-view.css?v=20261203-03">
+
+<style id="sri-operation-context-style">
+#sri-operation-context[hidden]{display:none!important}
+#sri-operation-context{display:flex;align-items:center;gap:12px;padding:12px 16px;margin:0 0 16px;border:1px solid var(--ds-border,#dce5ef);border-radius:12px;background:var(--ds-surface,#fff);color:var(--ds-text,#17314e);box-shadow:var(--ds-shadow,none)}
+#sri-operation-context .sri-opctx-copy{flex:1;min-width:0;display:grid;gap:3px}
+#sri-operation-context strong{color:var(--ds-link,#0b45b7);font-size:14px}
+#sri-operation-context small{color:var(--ds-muted,#52677f);font-size:12px;line-height:1.4}
+#sri-operation-context .sri-opctx-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#sri-operation-select{min-width:190px;max-width:100%;min-height:40px;border:1px solid var(--ds-border,#dce5ef);border-radius:8px;background:var(--ds-subtle,#f5f8fd);color:var(--ds-link,#0b45b7);font:600 13px var(--ds-font,Arial,sans-serif);padding:8px 12px}
+#sri-operation-select:focus-visible{outline:3px solid var(--ds-focus,#0b45b7);outline-offset:2px}
+@media(max-width:650px){#sri-operation-context{align-items:stretch;flex-direction:column;gap:8px}#sri-operation-select{width:100%;min-width:0}}
+@media print{#sri-operation-context{display:none!important}}
+</style>
 </head>
 <body>
 <div id="sri-boot-modal" role="dialog" aria-modal="true" aria-labelledby="sri-boot-title" aria-describedby="sri-boot-message" tabindex="-1" data-state="loading" hidden>
@@ -1848,6 +1861,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
  <div class="sri-ticker-group" id="sri-ticker-copy" aria-hidden="true" inert></div></div></div>
  <button type="button" id="sri-ticker-pause" aria-label="Pausar letreiro" aria-pressed="false" title="Pausar letreiro">Ⅱ</button>
  </div><div class="top-right"><div id="sri-startup-status" class="sri-startup-status" hidden><span id="sri-startup-message" role="status" aria-live="polite"></span><button id="sri-startup-retry" type="button" hidden>Tentar novamente</button></div><div class="top-chip" id="sri-connection-chip" data-connection="checking" title="Verificando a conexão com o sistema"><span class="privacy-dot" style="margin-right:0"></span><span id="connection-text" role="status" aria-live="polite">Verificando...</span></div></div></header>
+<section id="sri-operation-context" aria-label="Contexto de operação" hidden><div class="sri-opctx-copy"><strong>Frente de atendimento</strong><small id="sri-operation-note" role="status">As operações mantêm bases e regras independentes.</small></div><label for="sri-operation-select" class="sri-opctx-label">Operação selecionada</label><select id="sri-operation-select" aria-describedby="sri-operation-note"><option value="consolidado">Consolidado</option><option value="retorno">SAC Retorno</option><option value="reanalise">SAC Reanálise</option></select></section>
 <section class="hero"><div class="hero-copy"><div class="eyebrow">CENTRAL DE MONITORAMENTO • HAPVIDA</div><h1>SAC Retorno Intelligence</h1><p>SAC + ATIVO: indicadores, prioridades e distribuição em uma única ferramenta.</p></div><div class="hero-actions" id="hero-actions"><button class="btn btn-white" id="hero-upload"><span class="i" data-icon="upload"></span> Importar novas bases</button></div></section>
 <div aria-label="Filtros e ações dos painéis analíticos" id="global-controls">
 <div class="toolbar v114-toolbar"><div class="toolbar-left"><span class="mini-pill demo" id="source-pill">SEM DADOS</span><div class="summary-status" id="status-text">Nenhuma extração processada</div></div><details class="v114-filter-details" id="v114-filter-details"><summary><span class="v114-filter-summary">Filtros gerais <span aria-hidden="true" class="v114-filter-chevron">⌄</span></span><span class="v114-filter-description">Operadora · Área · Canal · Fila</span></summary><div class="toolbar-right"><div class="field multi-field"><label>Operadora</label><div class="multi-select" data-placeholder="Todas as operadoras" id="f-bko"></div></div><div class="field multi-field"><label>Área</label><div class="multi-select" data-placeholder="Todas as áreas" id="f-area"></div></div><div class="field multi-field"><label>Canal</label><div class="multi-select" data-placeholder="Todos os canais" id="f-canal"></div></div><div class="field multi-field"><label>Fila</label><div class="multi-select" data-placeholder="Todas as filas" id="f-fila"></div></div><div class="field-date"><label for="ref-date">Data-base</label><input disabled="" id="ref-date" type="date"/></div><button class="btn btn-ghost" id="clear-filters" title="Limpar todos os filtros do sistema"><span class="i" data-icon="refresh"></span> Limpar filtros gerais</button></div></details></div>
@@ -5995,6 +6009,51 @@ function modal(title,html,buttons=''){
 function closeModal(){ sriCloseDialog($('v20-modal'));$('v20-dialog-body').innerHTML='';$('v20-dialog-foot').innerHTML=''}
 function msg(t){try{v2Toast(t)}catch(e){alert(t)}}
 function requireRole(manage=false,admin=false){if(!current)throw Error('Faça login primeiro.');if(manage&&!authManager())throw Error('Permissão de supervisão necessária.');if(admin&&role()!=='admin')throw Error('Ação exclusiva do Gestor/ADM.')}
+
+/* Pacote 8.1 — contexto de navegação; não amplia acesso nem altera dados. */
+let sriOperationContext='consolidado';
+const sriOperationLabels={consolidado:'Consolidado',retorno:'SAC Retorno',reanalise:'SAC Reanálise'};
+const sriRetornoOnly=new Set(['distribution','priorities','intelligence','details','quality','v20-alerts','v20-catalog','bko','compare']);
+function sriCanUseOperationContext(){return !!current&&['admin','manager','supervisor','assistant'].includes(current.serverRole)&&role()!=='operator';}
+function sriRouteOperation(tab){return tab==='v20-reanalise'?'reanalise':sriRetornoOnly.has(tab)?'retorno':null;}
+function sriContextGroups(){if(!sriCanUseOperationContext())return NAV_GROUPS;return NAV_GROUPS.map(g=>({...g,items:g.items.filter(([id])=>sriOperationContext==='consolidado'||id!=='distribution'&&id!=='v20-reanalise'||sriRouteOperation(id)===sriOperationContext).map(([id,label,icon])=>[id,sriOperationContext!=='consolidado'&&['distribution','v20-reanalise'].includes(id)?'Distribuição':sriOperationContext!=='retorno'&&['priorities','intelligence','details'].includes(id)?label+' · Retorno':id==='import'?'Central de Importações':label,icon])}));}
+function sriSyncOperationControl(note){
+ const bar=$('sri-operation-context'),sel=$('sri-operation-select'),status=$('sri-operation-note');if(!bar||!sel||!status)return;
+ bar.hidden=!sriCanUseOperationContext();sel.value=sriOperationContext;if(bar.hidden)return;
+ const tab=ui.tab,op=sriRouteOperation(tab);
+ let text=op?'Tela específica de '+sriOperationLabels[op]+'.':tab==='reports'||tab==='import'?(sriOperationContext==='consolidado'?'Escolha a frente nesta tela; os registros e indicadores não são somados.':'Contexto aplicado à seleção da frente nesta tela.'):tab==='v20-settings'?'Administração compartilhada; metas atuais específicas do SAC Retorno.':tab==='overview'&&sriOperationContext==='consolidado'?'Painéis independentes das duas operações, sem somar métricas incompatíveis.':'Contexto de navegação: '+sriOperationLabels[sriOperationContext]+'.';
+ status.textContent=note||text;
+ sel.onchange=()=>sriChangeOperation(sel.value);
+}
+function sriApplyOperationContext(tab){
+ if(!sriCanUseOperationContext())return;
+ const ctx=sriOperationContext;
+ if(tab==='overview'){window.sriOverviewEnsureTabs?.();window.sriOverviewSelectTab?.(ctx);}
+ if(tab==='reports'&&ctx!=='consolidado')window.sriSelectReportOperation?.(ctx);
+ if(tab==='import'&&ctx!=='consolidado'){
+  const ok=window.sriImportCenter?.selectOperation?.(ctx);
+  if(ok===false){sriSyncOperationControl('A frente selecionada ainda não está disponível nesta tela. Confira o carregamento e selecione a aba correspondente antes de importar.');return;}
+ }
+ if(tab==='v20-operator-view')window.sriOperatorViewSetOperation?.(ctx);
+ sriSyncOperationControl();
+}
+function sriChangeOperation(next){
+ if(!sriCanUseOperationContext()||!Object.prototype.hasOwnProperty.call(sriOperationLabels,next)){sriSyncOperationControl();return;}
+ if(next===sriOperationContext)return;
+ if(window.sriImportCenter?.isBusy?.()||document.querySelector('dialog[open],.modal-backdrop.show,.tab-content.active [data-sri-p03-dirty="true"]')){sriSyncOperationControl('Finalize a ação ou feche o diálogo atual antes de trocar a frente.');return;}
+ sriOperationContext=next;buildNav();
+ const tab=ui.tab,op=sriRouteOperation(tab);
+ if(op&&op!==next){
+  if(['distribution','v20-reanalise'].includes(tab)&&next!=='consolidado')switchTab(next==='retorno'?'distribution':'v20-reanalise');
+  else switchTab('overview');
+ }else sriApplyOperationContext(tab);
+}
+window.sriGetOperationContext=()=>sriCanUseOperationContext()?sriOperationContext:null;
+window.sriSetOperationFromModule=(next,source)=>{
+ if(!sriCanUseOperationContext()||ui.tab!==source||!Object.prototype.hasOwnProperty.call(sriOperationLabels,next)||next===sriOperationContext)return;
+ sriOperationContext=next;buildNav();
+};
+
 const NAV_GROUPS=[
  {id:'ops',title:'OPERAÇÃO DIÁRIA',label:'Operação diária',icon:'activity',first:'overview',items:[['overview','Gestão Operacional','activity'],['distribution','Distribuição SAC Retorno','users'],['v20-reanalise','Distribuição SAC Reanálise','users'],['priorities','Central de Prioridades','alert']]},
  {id:'results',title:'ACOMPANHAMENTO E RESULTADOS',label:'Acompanhamento e resultados',icon:'line',first:'v20-operator-view',items:[['v20-operator-view','Visão do Operador','user-card'],['intelligence','Inteligência e Tendências','line'],['reports','Central de Relatórios','file']]},
@@ -6014,11 +6073,11 @@ function buildNav(){
  const nav=$('nav'),rail=document.querySelector('.v5-rail-links');if(!nav||!rail)return;
  const operator=role()==='operator';
  const items=current?.serverRole==='operator_reanalise'?NAV_RA_OPERATOR:NAV_OPERATOR;
- nav.innerHTML=operator?'<div class="v20-operator-title">ÁREA DO OPERADOR</div>'+items.map(it=>navMarkup(...it)).join(''):NAV_GROUPS.map(showNavGroup).join('');
+ nav.innerHTML=operator?'<div class="v20-operator-title">ÁREA DO OPERADOR</div>'+items.map(it=>navMarkup(...it)).join(''):sriContextGroups().map(showNavGroup).join('');
  rail.innerHTML=operator?items.map(it=>`<button type="button" class="v5-rail-link v20-rail-entry" data-v20-rail-tab="${it[0]}" title="${esc(it[1])}" aria-label="${esc(it[1])}">${navIcon(it[2])}</button>`).join(''):NAV_GROUPS.map(g=>`<button type="button" class="v5-rail-link v20-rail-entry" data-v20-rail-group="${g.id}" title="${g.label}" aria-label="${g.label}">${navIcon(g.icon)}</button>`).join('');
  nav.querySelectorAll('.v20-nav-entry').forEach(b=>b.addEventListener('click',()=>{if(current)switchTab(b.dataset.tab)}));
  rail.querySelectorAll('.v20-rail-entry').forEach(b=>b.addEventListener('click',()=>{if(!current)return;const g=b.dataset.v20RailGroup;if(g){expandedNavGroups[g]=true;persistNavGroups();buildNav();if(document.querySelector('.v5-app')?.classList.contains('v5-collapsed'))document.getElementById('v5-menu-toggle')?.click();switchTab(NAV_GROUPS.find(x=>x.id===g).first)}else switchTab(b.dataset.v20RailTab)}));
- syncNavigation();
+ syncNavigation();sriSyncOperationControl();
 }
 function persistNavGroups(){try{localStorage.setItem('sac20-nav-groups',JSON.stringify(expandedNavGroups))}catch(e){}}
 function toggleNavGroup(id){if(!NAV_GROUPS.some(x=>x.id===id))return;expandedNavGroups[id]=!expandedNavGroups[id];persistNavGroups();buildNav()}
@@ -6060,6 +6119,7 @@ switchTab=function(tab){
  if(operator&&tab==='v20-settings')tab='v20-mine';
  mineMode=tab==='v20-mine-history'?'history':tab==='v20-operator-pending'?'pending':(operator&&tab==='v20-mine'?'active':mineMode);
  const effective=tab==='v20-mine-history'||tab==='v20-operator-pending'?'v20-mine':tab;
+ if(sriCanUseOperationContext()){const targetOp=sriRouteOperation(tab);if(targetOp&&targetOp!==sriOperationContext){sriOperationContext=targetOp;buildNav();}}
  document.body.dataset.sriOperatorView=mineMode; window.sriPackOperatorView?.(mineMode);
  originalSwitch(effective);
  if(effective==='v20-daily-performance')window.sriDailyPerformanceOpen?.();
@@ -6071,9 +6131,9 @@ switchTab=function(tab){
  if(effective==='v20-mine'){if(mineMode==='pending')renderOperatorPending();else renderMine(mineMode==='history')}
  /* H-02: desempenho nunca exibido ao Operador. */if(effective==='overview')v20GoalsRenderOverview();if(effective==='intelligence'&&v49Pane==='metas')v20RenderGoalPerformance();
  if(effective==='v20-closure')renderClosing();if(effective==='v20-pending')renderPending();if(effective==='v20-alerts'){renderAlerts();window.sriCloudReconciliationOpen?.();}if(effective==='v20-settings')renderSettings();if(effective==='v20-account'){renderAccount();window.sriPackAppearance?.($('v20-account-body'));}if(effective==='v20-catalog')renderCatalog();
- closeAccountMenu();syncNavigation();
+ closeAccountMenu();syncNavigation();sriApplyOperationContext(effective);
 };
-function visibleNavigation(){buildNav();
+function visibleNavigation(){sriOperationContext='consolidado';buildNav();
  $('v20-user-name').textContent=`${current.name} · ${role()==='admin'?'Gestor/ADM':current.serverRole==='assistant'?'Assistente':current.serverRole==='operator_reanalise'?'Operador - SAC Reanálise':role()==='supervisor'?'Supervisor':'Operador'}`;
  const h=document.querySelector('.hero-copy p');if(h)h.textContent='Acesso pelo Supabase · apuração e carteiras sincronizadas conforme módulos integrados.';
 }
@@ -6186,7 +6246,7 @@ async function sriRestoreSession(){
 }
 async function logout(){try{const client=await sriClient();await client.auth.signOut()}catch(e){console.warn('Não foi possível encerrar sessão remota',e)}
  window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackLogout?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();document.body.classList.remove('sri33-operator-cloud');sriAuthEpoch++;sriBootRecovery.resetProgressive();sriBootRecovery.endCloud();current=null;data=seed();void window.sriLoadLocalIdentity?.(null);$('v20-email').value='';$('v20-pass').value='';$('v20-login').hidden=false;
- delete document.body.dataset.v20Role;
+ delete document.body.dataset.v20Role;sriOperationContext='consolidado';sriSyncOperationControl();
  document.body.classList.add('v20-not-logged');document.body.classList.remove('v20-active');
  closeModal();$('v20-login-error').textContent='';
 }
@@ -8496,21 +8556,21 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
 <script defer src="/assets/sri-p03-reporting.js?v=20261202-09"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
-<script defer src="/assets/sri-operator-view.js?v=20261203-03"></script>
+<script defer src="/assets/sri-operator-view.js?v=20261203-04"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261202-09">
-<script defer src="/assets/sri-layout-clarity.js?v=20261202-09"></script>
+<script defer src="/assets/sri-layout-clarity.js?v=20261203-01"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
 <script defer src="/assets/sri-menu-help.js?v=20261203-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise.css?v=20261202-05">
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261202-01">
-<script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
+<script defer src="/assets/sri-overview-tabs.js?v=20261203-02"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261202-09"></script>
 <script defer src="/assets/sri-reanalise.js?v=20261203-01"></script>
-<script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
+<script defer src="/assets/sri-import-center.js?v=20261203-02"></script>
 <script id="sri-import-ticker-script">
 (function(){
 'use strict';
