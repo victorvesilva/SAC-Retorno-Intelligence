@@ -396,11 +396,10 @@ function renderControls(){
    '<div class="ra-selected-box" id="ra-modal-selected">Nenhum protocolo selecionado</div></div>'+
    '<div class="ra-distribution-step"><strong><span class="ra-step-number">2</span> Operadores responsáveis</strong>'+(!state.candidates.length?'<div class="ra-no-operators ra-no-operators-modal" role="alert"><strong>Nenhum operador SAC Reanálise disponível.</strong> Verifique em Configurações → Gestão de usuários o perfil <b>Operador - SAC Reanálise</b>, a situação <b>Ativo/Promovido</b> e a vinculação à equipe responsável. Após o cadastro ou ajuste, volte à Distribuição e clique em <b>Atualizar carteira</b>.</div>':'')+
    '<label class="v20-field">Pesquisar operador<input id="ra-operator-search" type="search" placeholder="Digite o nome do operador" '+(!state.candidates.length?'disabled':'')+'></label>'+
-   '<label class="v20-field">Selecione um ou mais operadores<select id="ra-operators" multiple size="6" '+(!state.candidates.length?'disabled':'')+'>'+
-   state.candidates.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.full_name)+'</option>').join('')+'</select></label>'+
-   '<span class="v20-muted">Segure Ctrl para selecionar vários operadores. Os protocolos serão divididos em quantidades equivalentes.</span></div>'+
+   '<div class="v20-field">Selecione um ou mais operadores<div id="ra-operator-checks" role="group" aria-label="Operadores responsáveis">'+(state.candidates.length?'<label><input type="checkbox" id="ra-check-all">Selecionar todos os filtrados</label>'+state.candidates.map(o=>'<label data-ra-check-row><input type="checkbox" data-ra-check value="'+esc(o.id)+'"><span>'+esc(o.full_name)+'</span></label>').join(''):'<span class="v20-muted">Nenhum operador elegível.</span>')+'</div><div id="ra-operator-count" aria-live="polite">0 operadores selecionados</div></div>'+
+   '<span class="v20-muted">Os protocolos serão divididos em quantidades equivalentes.</span></div>'+
    '<div class="ra-distribution-step"><strong><span class="ra-step-number">3</span> Conferência da distribuição</strong>'+
-   '<label class="ra-safeguard"><input type="checkbox" id="ra-redistribute"> Permitir redistribuição de demandas já atribuídas</label></div>'+
+   '<div id="ra-assign-preview" class="sri-assign-preview" aria-live="polite"></div><label class="ra-safeguard"><input type="checkbox" id="ra-redistribute"><span>Permitir redistribuição de demandas já atribuídas</span></label><p class="v20-muted">Desmarcado: protege protocolos que já possuem responsável. Tratados e concluídos na origem nunca podem ser redistribuídos.</p></div>'+
    '<div class="ra-modal-actions">'+(!state.candidates.length&&['admin','manager'].includes(state.profile.role)?'<button class="dist-btn" type="button" id="ra-go-users">Gestão de usuários</button>':'')+'<button class="dist-btn" type="button" id="ra-cancel-distribution">Cancelar</button>'+
    '<button class="dist-btn primary" id="ra-assign" type="button" disabled>Confirmar distribuição</button></div></dialog>':'');
  $('ra-query').oninput=e=>{state.query=e.target.value;state.page=0;filterSummary();renderTable()};
@@ -418,13 +417,14 @@ function renderControls(){
   };
   $('ra-select-all').onclick=()=>{state.rows.filter(matches).filter(r=>!r.treated_at&&!isClosed(r)).forEach(r=>state.selected.add(r.protocol));renderTable()};
   $('ra-unselect').onclick=()=>{state.selected.clear();renderTable()};
-  $('ra-open-distribution').onclick=()=>{if(!state.selected.size)return;const d=$('ra-distribution-modal');$('ra-modal-selected').textContent=fmt(state.selected.size)+' protocolos selecionados para atribuição';d.showModal()};
+  $('ra-open-distribution').onclick=()=>{if(!state.selected.size)return;const d=$('ra-distribution-modal');$('ra-modal-selected').textContent=fmt(state.selected.size)+' protocolos selecionados para atribuição';$('ra-redistribute').checked=false;updateSelectionUI();d.showModal()};
   $('ra-close-distribution').onclick=()=>$('ra-distribution-modal')?.close();
   $('ra-cancel-distribution').onclick=()=>$('ra-distribution-modal')?.close();
   if($('ra-go-users'))$('ra-go-users').onclick=()=>{$('ra-distribution-modal')?.close();window.switchTab('v20-settings');document.querySelector('[data-v20="settingsUsers"]')?.click()};
   $('ra-assign').onclick=()=>assign().catch(reportError);
-  $('ra-operator-search').oninput=e=>{const term=norm(e.target.value);for(const option of $('ra-operators').options)option.hidden=!norm(option.textContent).includes(term);};
-  $('ra-operators').onchange=updateSelectionUI;
+  $('ra-operator-search').oninput=e=>{const term=norm(e.target.value);for(const row of $('ra-operator-checks').querySelectorAll('[data-ra-check-row]'))row.hidden=!norm(row.textContent).includes(term);updateSelectionUI();};
+  $('ra-operator-checks').onchange=e=>{if(e.target.id==='ra-check-all'){for(const row of $('ra-operator-checks').querySelectorAll('[data-ra-check-row]:not([hidden])'))row.querySelector('input').checked=e.target.checked;}updateSelectionUI();};
+  $('ra-redistribute').onchange=updateSelectionUI;
   updateSelectionUI();
  }
 }
@@ -432,8 +432,32 @@ function updateSelectionUI(){
  const number=state.selected.size;
  if($('ra-selected'))$('ra-selected').textContent=fmt(number)+(number===1?' selecionado':' selecionados');
  if($('ra-open-distribution'))$('ra-open-distribution').disabled=!number;
- if($('ra-assign'))$('ra-assign').disabled=!number||!state.candidates.length||!($('ra-operators')?.selectedOptions?.length);
+ if($('ra-assign'))renderAssignPreview();
  if($('ra-modal-selected'))$('ra-modal-selected').textContent=fmt(number)+(number===1?' protocolo selecionado':' protocolos selecionados')+' para atribuição';
+}
+function selectedOperators(){return [...($('ra-operator-checks')?.querySelectorAll('[data-ra-check]:checked')||[])].map(e=>e.value)}
+function assignmentPreview(){
+ const ids=[...state.selected],ops=selectedOperators(),byId=new Map(state.rows.map(r=>[r.protocol,r])),rows=ids.map(id=>byId.get(id)).filter(Boolean),allow=!!$('ra-redistribute')?.checked;
+ const blocked=ids.length-rows.length+rows.filter(r=>r.treated_at||isClosed(r)||(!allow&&r.assigned_to)).length;
+ const fresh=rows.filter(r=>!r.assigned_to&&!r.treated_at&&!isClosed(r)).length;
+ const reassigned=rows.filter(r=>r.assigned_to&&!r.treated_at&&!isClosed(r)).length;
+ const ordered=rows.slice().sort((a,b)=>String(a.opened_at||'').localeCompare(String(b.opened_at||''))||String(a.protocol).localeCompare(String(b.protocol),'en',{numeric:false}));
+ const load=new Map(),delta=new Map(),incoming=new Map();
+ for(const r of state.rows)if(r.assigned_to&&!r.treated_at&&!isClosed(r))load.set(r.assigned_to,(load.get(r.assigned_to)||0)+1);
+ if(!blocked&&ops.length)ordered.forEach((r,i)=>{const target=ops[i%ops.length];incoming.set(target,(incoming.get(target)||0)+1);if(r.assigned_to)delta.set(r.assigned_to,(delta.get(r.assigned_to)||0)-1);delta.set(target,(delta.get(target)||0)+1)});
+ return {ids,ops,blocked,fresh,reassigned,load,delta,incoming,allow};
+}
+function renderAssignPreview(){
+ const p=assignmentPreview(),container=$('ra-assign-preview'),all=$('ra-check-all');if(all){const visible=[...$('ra-operator-checks').querySelectorAll('[data-ra-check-row]:not([hidden]) input')];all.checked=visible.length>0&&visible.every(e=>e.checked);all.indeterminate=visible.some(e=>e.checked)&&!all.checked;all.disabled=!visible.length;}
+ if($('ra-operator-count'))$('ra-operator-count').textContent=p.ops.length+' de '+state.candidates.length+' operadores selecionados';
+ $('ra-assign').disabled=!p.ids.length||!p.ops.length||!!p.blocked;
+ if(!container)return;
+ const metric=(label,n)=>'<div>'+label+'<strong>'+fmt(n)+'</strong></div>';
+ let html='<div class="sri-assign-metrics">'+metric('Selecionados',p.ids.length)+metric('Novas atribuições',p.fresh)+metric('Já atribuídos',p.reassigned)+metric('Bloqueados',p.blocked)+'</div>';
+ if(p.blocked)html+='<div class="sri-assign-alert">A seleção contém protocolos bloqueados. Remova os protegidos ou habilite a redistribuição somente para pendentes já atribuídos. A seleção inteira não será enviada enquanto houver bloqueio.</div>';
+ if(p.ops.length&&!p.blocked){html+='<div class="sri-assign-table"><table><thead><tr><th>Operador</th><th>Atual</th><th>A receber</th><th>Final estimada</th></tr></thead><tbody>'+p.ops.map(id=>'<tr><td>'+esc(state.candidates.find(o=>o.id===id)?.full_name||id)+'</td><td>'+fmt(p.load.get(id)||0)+'</td><td>'+fmt(p.incoming.get(id)||0)+'</td><td>'+fmt((p.load.get(id)||0)+(p.delta.get(id)||0))+'</td></tr>').join('')+'</tbody></table></div><small>Estimativa de pendências na carteira carregada. A confirmação revalida os protocolos e a elegibilidade no servidor.</small>';}
+ if(p.allow)html+='<div class="sri-assign-alert">Redistribuição habilitada: pendências já atribuídas poderão mudar de responsável.</div>';
+ container.innerHTML=html;
 }
 function sourceDisplay(row,key){
  const value=String(row.source[key]??'');
@@ -515,7 +539,7 @@ function renderTable(){
  $('ra-next').onclick=()=>{state.page++;renderTable()};
  updateSelectionUI();
 }
-async function assign(){const ids=[...state.selected],ops=[...$('ra-operators').selectedOptions].map(o=>o.value);if(!ids.length||!ops.length)throw Error('Selecione protocolos e operadores.');if(!confirm('Distribuir '+ids.length+' protocolos igualmente entre '+ops.length+' operador(es)?'))return;const b=$('ra-assign'),e=state.epoch;b.disabled=true;try{const n=await rpc('sri_ra_assign',{p_protocols:ids,p_users:ops,p_redistribute:$('ra-redistribute').checked});if(e!==state.epoch)return;state.selected.clear();await refresh();$('ra-message').textContent=fmt(n)+' protocolos distribuídos.';}finally{if(b.isConnected)b.disabled=false;}}
+async function assign(){const preview=assignmentPreview(),ids=preview.ids,ops=preview.ops;if(!ids.length||!ops.length)throw Error('Selecione protocolos e operadores.');if(preview.blocked)throw Error('Existem protocolos bloqueados na seleção.');if(!confirm('Distribuir '+ids.length+' protocolos igualmente entre '+ops.length+' operador(es)?'))return;const b=$('ra-assign'),e=state.epoch;b.disabled=true;try{const n=await rpc('sri_ra_assign',{p_protocols:ids,p_users:ops,p_redistribute:$('ra-redistribute').checked});if(e!==state.epoch)return;state.selected.clear();await refresh();$('ra-message').textContent=fmt(n)+' protocolos distribuídos.';}finally{if(b.isConnected)b.disabled=false;}}
 /* Seleção de área: consulta local, ordem pt-BR e código validado separadamente do texto. */
 function raAreaOptions(areas,query=''){
  const q=norm(query).trim();

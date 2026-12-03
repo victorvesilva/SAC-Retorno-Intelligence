@@ -1838,6 +1838,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 @media print{#sri-system-status{display:none!important}}
 </style>
 <link rel="stylesheet" href="/assets/sri-standard-header.css?v=20261203-02"/>
+<link rel="stylesheet" href="/assets/sri-common-controls.css?v=20261203-01"/>
 </head>
 <body>
 <div id="sri-boot-modal" role="dialog" aria-modal="true" aria-labelledby="sri-boot-title" aria-describedby="sri-boot-message" tabindex="-1" data-state="loading" hidden>
@@ -2257,7 +2258,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <div class="v59-actions"><button id="v59-all-supervisors" type="button">Adicionar todos os supervisores</button><button id="v59-add-current" type="button">Adicionar toda a equipe exibida</button><button id="v59-clear-selection" type="button">Limpar operadores</button></div>
 <div class="v511-list-info"><strong id="v511-visible-count">Operadores cadastrados</strong><span>↓ Role esta lista para visualizar todos os operadores.</span></div>
 <div aria-label="Lista de operadores por supervisor" class="v59-group-list" id="v59-operator-groups" role="region" tabindex="0"></div>
-<div class="v59-bottom"><div><strong id="v59-selected-summary">0 operadores escolhidos</strong><span id="v59-distribution-preview">Selecione os protocolos na tabela para conferir a divisão.</span></div><div class="v59-footer-actions"><button id="v59-cancel-selector" type="button">Cancelar</button><button id="v59-confirm-selector" type="button">Confirmar operadores</button></div></div>
+<div id="v59-assign-preview" class="sri-assign-preview" aria-live="polite"></div><div class="v59-bottom"><div><strong id="v59-selected-summary">0 operadores escolhidos</strong><span id="v59-distribution-preview">Selecione os protocolos na tabela para conferir a divisão.</span></div><div class="v59-footer-actions"><button id="v59-cancel-selector" type="button">Cancelar</button><button id="v59-confirm-selector" type="button">Confirmar operadores</button></div></div>
 </div>
 </div>
 <!-- v5.10 — Exclusão protegida do cadastro ativo de operadores -->
@@ -5011,6 +5012,7 @@ function v59DrawOperatorGroups(){
  const actual=[...v59DraftOperators].filter(id=>all.some(o=>o.id===id));
  document.getElementById('v59-selected-summary').textContent=`${actual.length} operadores escolhidos`;
  const n=distState.selected.size,base=actual.length?Math.floor(n/actual.length):0,extra=actual.length?n%actual.length:0;
+ const preview=document.getElementById('v59-assign-preview');if(preview){const chosen=distState.rows.filter(r=>distState.selected.has(r.id));const existing=chosen.filter(r=>distAssignments[r.id]?.opId).length;preview.innerHTML=actual.length?'<strong>Conferência estimada · carteira carregada</strong><div class="sri-assign-metrics"><div>Selecionados<strong>'+fmt.format(n)+'</strong></div><div>Sem atribuição<strong>'+fmt.format(chosen.length-existing)+'</strong></div><div>Já atribuídos<strong>'+fmt.format(existing)+'</strong></div></div><div class="sri-assign-table"><table><thead><tr><th>Operador</th><th>Atual</th><th>Divisão prevista</th></tr></thead><tbody>'+actual.map((id,i)=>'<tr><td>'+safe(distOperator(id)?.name||id)+'</td><td>'+fmt.format(loadByOp.get(id)||0)+'</td><td>'+fmt.format(base+(i<extra?1:0))+'</td></tr>').join('')+'</tbody></table></div><small>A confirmação respeita as permissões e os bloqueios da atribuição vigente.</small>':'';}
  document.getElementById('v59-distribution-preview').textContent=actual.length?`${fmt.format(n)} protocolos marcados · ${actual.length} operadores · ${base} ou ${base+(extra?1:0)} protocolos por pessoa`:'Escolha um ou mais operadores habilitados.';
 }
 function v59OpenOperatorModal(){v59DraftOperators=new Set(v59ValidatedSelection());document.getElementById('v59-operator-search').value='';document.getElementById('v59-supervisor-filter').value='all';v59ModalOpen=true;v59DrawOperatorGroups();const node=document.getElementById('v59-operator-modal');node.classList.add('show');node.setAttribute('aria-hidden','false');document.getElementById('v59-operator-search').focus()}
@@ -5962,7 +5964,7 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 })();
 
 </script>
-<script src="/assets/sri-local-demo.js?v=20261203-ui-hml"></script>
+<script src="/assets/sri-local-demo.js?v=20261203-ui3"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -8539,13 +8541,13 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
-<script defer src="/assets/sri-menu-help.js?v=20261203-01"></script>
+<script defer src="/assets/sri-menu-help.js?v=20261203-ui3"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise.css?v=20261202-05">
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261202-01">
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261202-09"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261203-01"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261203-ui3"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 <script id="sri-import-ticker-script">
 (function(){
@@ -8616,5 +8618,6 @@ const init=()=>{
 })();
 </script>
 <script defer src="/assets/sri-standard-header.js?v=20261203-02"></script>
+<script defer src="/assets/sri-common-controls.js?v=20261203-01"></script>
 </body>
 </html>
