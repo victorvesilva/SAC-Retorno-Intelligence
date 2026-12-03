@@ -71,7 +71,7 @@ const css='\
 function style(){if($('sri-ic-style'))return;const s=node('style');s.id='sri-ic-style';s.textContent=css;document.head.append(s);}
 function move(parent,child){if(parent&&child&&child.parentElement!==parent)parent.append(child);}
 function pane(id){return $('sri-ic-'+id);}
-function show(key,focus=false){if(locked||!pane(key)||$('sri-ic-tab-'+key)?.hidden)return;active=key;for(const [k]of ops){const b=$('sri-ic-tab-'+k),p=pane(k);if(!b||!p)continue;b.setAttribute('aria-selected',String(k===key));b.tabIndex=k===key?0:-1;p.hidden=k!==key;}if(focus)$('sri-ic-tab-'+key)?.focus();if(key==='historico')renderHistory();return true;}
+function show(key,focus=false){const ctx=global.sriGetOperationContext?.();if(locked||!pane(key)||$('sri-ic-tab-'+key)?.hidden||ctx&&['retorno','reanalise'].includes(key)&&key!==ctx)return;active=key;for(const [k]of ops){const b=$('sri-ic-tab-'+k),p=pane(k);if(!b||!p)continue;b.setAttribute('aria-selected',String(k===key));b.tabIndex=k===key?0:-1;p.hidden=k!==key;}if(focus)$('sri-ic-tab-'+key)?.focus();if(key==='historico')renderHistory();return true;}
 function block(title,cls){const el=node('div',cls);el.append(node('h4','',title));return el;}
 function updateBox(p,id){const el=node('div','sri-ic-update');el.id=id;el.append(node('b','','Última atualização'),node('span','','Aguardando extração'));p.append(el);return el;}
 function checks(p,id){const el=node('div','sri-ic-checklist');el.id=id;el.append(node('b','','Checklist de validação'),node('ul'));p.append(el);return el;}
@@ -94,7 +94,7 @@ function readHistory(){
 function renderHistory(){
  if(!pane('historico')||active!=='historico')return;
  const op=$('sri-ic-op'),from=$('sri-ic-from').value,to=$('sri-ic-to').value,hasRA=raHistory()!==null;
- const option=op.querySelector('[value=reanalise]');option.disabled=!hasRA;if(!hasRA&&op.value==='reanalise')op.value='';
+ const ctx=global.sriGetOperationContext?.();const option=op.querySelector('[value=reanalise]');option.disabled=!hasRA;if(ctx){op.value=ctx==='consolidado'?'':ctx;op.parentElement.classList.add('sri-context-filter-hidden');op.parentElement.hidden=true;}else{op.parentElement.hidden=false;if(!hasRA&&op.value==='reanalise')op.value='';}
  const rows=from&&to&&from>to?[]:filterHistory(readHistory(),op.value,from,to),sig=JSON.stringify([op.value,from,to,rows]);if(sig===signature)return;signature=sig;
  const detail=$('sri-ic-history-detail');selectedHistory=null;detail.hidden=true;detail.replaceChildren();const body=$('sri-ic-history-body');body.replaceChildren(...rows.map(r=>{const tr=node('tr');for(const v of [dateFmt.format(new Date(r.at)),label(r.op),r.files||'—',val(r.newCount),val(r.existing),r.issue])tr.append(node('td','',v));const td=node('td'),btn=node('button','light-button','Conferir');btn.type='button';btn.setAttribute('aria-label','Conferir importação de '+label(r.op)+' em '+dateFmt.format(new Date(r.at)));btn.onclick=()=>{selectedHistory=r;detail.replaceChildren(node('h3','','Detalhes da importação'),node('p','',label(r.op)+' · '+dateFmt.format(new Date(r.at))),node('p','',r.files||'Arquivo não identificado'),node('p','','Novos: '+val(r.newCount)+' · Existentes/atualizados: '+val(r.existing)+' · '+r.issue));if(r.op==='retorno')detail.append(node('p','','Carteira única: '+val(r.total)+' · Alterados: '+val(r.changed)+' · Retornos filial: '+val(r.filialReturns)));detail.hidden=false;detail.scrollIntoView({block:'nearest'});};td.append(btn);tr.append(td);return tr;}));
  const empty=$('sri-ic-history-empty');empty.hidden=rows.length>0;empty.textContent=from&&to&&from>to?'A data inicial deve ser anterior à final.':'Nenhuma importação no período selecionado.';
@@ -118,8 +118,9 @@ function mount(){
  for(const el of [wrap.querySelector('.upload-grid'),$('v52-pair-notice'),$('v57-last-import'),wrap.querySelector('.v20-saneamento-hint'),wrap.querySelector('.upload-foot'),$('progress-box'),wrap.querySelector('.source-current-actions'),$('v3-preflight')?.closest('details'),wrap.querySelector('.v195-shortcut'),$('v53-import-notice')])move(ret,el);
  move(ra,$('ra-import-panel'));move(hist,$('v114-history-collapse'));move(hist,$('ra-import-history-details'));move(sec,$('v42-vault'));if($('v42-vault')?.nextElementSibling!==danger)sec.append(danger);move(danger,$('remove-active-extraction'));move(danger,$('v42-forget-current'));move(danger,$('source-history-details'));
  const grid=ret.querySelector('.upload-grid');grid?.classList.remove('ra-three-sources');
- const hasRA=!!$('ra-import-panel');$('sri-ic-tab-reanalise').hidden=!hasRA;
- if(active==='reanalise'&&!hasRA){active='retorno';if(modal)modal.close('cancel');}
+ const hasRA=!!$('ra-import-panel'),ctx=global.sriGetOperationContext?.();const retBtn=$('sri-ic-tab-retorno'),raBtn=$('sri-ic-tab-reanalise');retBtn.hidden=!!ctx&&ctx!=='retorno';raBtn.hidden=!hasRA||!!ctx&&ctx!=='reanalise';retBtn.textContent=ctx?'Importação':'SAC Retorno';raBtn.textContent=ctx?'Importação':'SAC Reanálise';let hint=$('sri-import-operation-hint');if(!hint){hint=node('p','v20-muted','Selecione uma frente no filtro global para importar. Histórico e segurança permanecem disponíveis.');hint.id='sri-import-operation-hint';$('sri-ic-tabs').after(hint);}hint.hidden=ctx!=='consolidado';
+ if(!locked&&['retorno','reanalise'].includes(active)&&$( 'sri-ic-tab-'+active)?.hidden){active=ctx==='retorno'?'retorno':ctx==='reanalise'&&hasRA?'reanalise':ctx?'historico':'retorno';if(modal)modal.close('cancel');}
+ const histOp=$('sri-ic-op');if(histOp&&ctx){histOp.parentElement.classList.add('sri-context-filter-hidden');histOp.parentElement.hidden=true;}const legacyRet=$('v114-history-collapse'),legacyRA=$('ra-import-history-details');if(legacyRet)legacyRet.hidden=ctx==='reanalise';if(legacyRA)legacyRA.hidden=ctx==='retorno';
  for(const [k]of ops){const b=$('sri-ic-tab-'+k),p=pane(k);b.setAttribute('aria-selected',String(k===active));b.tabIndex=k===active?0:-1;p.hidden=k!==active;}
  addFormat('drop-sac','CSV');addFormat('drop-ativo','CSV');addFormat('ra-drop','XLSX');
  const retUpdate=$('active-extraction-info')?.textContent||'Aguardando extração';$('sri-ic-ret-update').lastChild.textContent=retUpdate;
@@ -129,7 +130,7 @@ function mount(){
  setChecks('sri-ic-ra-check',[[!!rf,'Arquivo selecionado'],[!!rf&&/\.xlsx$/i.test(rf.name)&&rf.size<=50*1024*1024,'Formato XLSX de até 50 MB'],[false,'Colunas, elegibilidade e conflitos conferidos antes de publicar']]);
  if(active==='historico')renderHistory();
 }
-function begin(op){if(locked)return false;locked=op;const root=$('import');if(root){root.dataset.sriIcBusy=op;pane(op)?.setAttribute('aria-busy','true');for(const btn of $('sri-ic-tabs')?.querySelectorAll('button')||[])btn.disabled=true;}return true;}
+function begin(op){const ctx=global.sriGetOperationContext?.();if(locked||ctx&&['retorno','reanalise'].includes(op)&&ctx!==op)return false;locked=op;const root=$('import');if(root){root.dataset.sriIcBusy=op;pane(op)?.setAttribute('aria-busy','true');for(const btn of $('sri-ic-tabs')?.querySelectorAll('button')||[])btn.disabled=true;}return true;}
 function end(op){if(locked!==op)return;locked=null;$('import')?.removeAttribute('data-sri-ic-busy');pane(op)?.removeAttribute('aria-busy');for(const btn of $('sri-ic-tabs')?.querySelectorAll('button')||[])btn.disabled=false;mount();}
 function confirmPreview(op,data){
  if(!locked||locked!==op)return Promise.resolve(false);
@@ -149,7 +150,7 @@ function confirmPreview(op,data){
 function guard(e){if(!locked||!e.target.closest?.('#import'))return;if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;if(e.type==='click'&&!e.target.closest('button,label,input,select,summary,a'))return;e.preventDefault();e.stopImmediatePropagation();}
 for(const ev of ['click','change','drop','keydown'])document.addEventListener(ev,guard,true);
 function resetSession(){signature='';selectedHistory=null;if(modal)modal.close('cancel');$('sri-ic-history-body')?.replaceChildren();$('sri-ic-chart')?.replaceChildren();const detail=$('sri-ic-history-detail');if(detail){detail.replaceChildren();detail.hidden=true;}if(active==='reanalise')active='retorno';mount();}
-global.sriImportCenter={begin,end,confirmPreview,compare,isBusy:()=>!!locked,resetSession,selectOperation:key=>{if(!['retorno','reanalise'].includes(key)||locked)return false;mount();return show(key)===true;}};
+global.sriImportCenter={begin,end,confirmPreview,compare,isBusy:()=>!!locked,resetSession,selectOperation:key=>{if(!['consolidado','retorno','reanalise'].includes(key)||locked)return false;mount();return show(key==='consolidado'?'historico':key)===true;}};
 function tick(){try{if(modal&&document.body.classList.contains('v20-not-logged'))modal.close('cancel');if($('import')?.classList.contains('active')||!$('sri-ic-tabs'))mount();}catch(error){console.error('Central de Importações:',error);}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
 setInterval(tick,500);
