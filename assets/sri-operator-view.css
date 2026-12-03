@@ -64,9 +64,9 @@
 #v20-operator-view .vop-head h2{margin:4px 0!important}
 #v20-operator-view .vop-head p{margin:3px 0!important}
 #v20-operator-view .vop-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid var(--ds-border,#dce5ef);border-radius:12px;background:var(--ds-surface,#fff)}
-body #v20-operator-view .vop-tabs button.v20-button.secondary:not(.active):not([aria-current=page]){flex:1 1 130px;min-height:44px!important;background:var(--ds-subtle,#f5f8fd)!important;border:1px solid var(--ds-border,#dce5ef)!important;color:var(--ds-link,#0b45b7)!important}
-body #v20-operator-view .vop-tabs button.v20-button.secondary.active,body #v20-operator-view .vop-tabs button.v20-button.secondary[aria-current=page]{flex:1 1 130px;min-height:44px!important;background:var(--ds-brand,#0b45b7)!important;color:var(--ds-on-brand,#fff)!important;border:1px solid var(--ds-brand,#0b45b7)!important;box-shadow:inset 0 -3px var(--ds-accent,#ff7700)!important;font-weight:700!important}
-body #v20-operator-view .vop-tabs button.v20-button.secondary:hover:not(.active):not([aria-current=page]){background:var(--ds-selected,#eaf2ff)!important;border-color:var(--ds-focus,#0b45b7)!important}
+body #v20-operator-view nav.vop-tabs button.v20-button.secondary:not(.active):not([aria-current=page]){flex:1 1 130px;min-height:44px!important;background:var(--ds-subtle,#f5f8fd)!important;border:1px solid var(--ds-border,#dce5ef)!important;color:var(--ds-link,#0b45b7)!important}
+body #v20-operator-view nav.vop-tabs button.v20-button.secondary.active,body #v20-operator-view nav.vop-tabs button.v20-button.secondary[aria-current=page]{flex:1 1 130px;min-height:44px!important;background:var(--ds-brand,#0b45b7)!important;color:var(--ds-on-brand,#fff)!important;border:1px solid var(--ds-brand,#0b45b7)!important;box-shadow:inset 0 -3px var(--ds-accent,#ff7700)!important;font-weight:700!important}
+body #v20-operator-view nav.vop-tabs button.v20-button.secondary:hover:not(.active):not([aria-current=page]){background:var(--ds-selected,#eaf2ff)!important;border-color:var(--ds-focus,#0b45b7)!important}
 #v20-operator-view .vop-filter-panel>h3{margin-bottom:14px}
 body #v20-operator-view .vop-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px;align-items:end;background:transparent!important;box-shadow:none!important}
 #v20-operator-view .vop-filters .v20-field{min-width:0;margin:0}
@@ -82,7 +82,7 @@ body #v20-operator-view .vop-filters{display:grid;grid-template-columns:repeat(4
 #v20-operator-view .vop-roster-count{flex:1 1 150px;color:var(--ds-muted,#52677f);font-weight:600;align-self:center}
 #v20-operator-view .vop-roster-tools .v20-field{flex:0 1 210px;margin:0;min-width:0}
 #v20-operator-view .vop-roster-tools .v20-field:last-child{flex-basis:100px}
-#v20-operator-view .vop-roster-wrap{max-height:min(620px,65vh);overflow:auto}
+#v20-operator-view .vop-roster-wrap{max-height:min(720px,75vh);overflow:auto}
 #v20-operator-view .vop-summary .vop-roster-table{width:100%;min-width:520px;table-layout:fixed}
 #v20-operator-view .vop-roster-table th:first-child{width:44%;text-align:left}
 #v20-operator-view .vop-roster-table :is(th,td):not(:first-child){width:14%;text-align:center;font-variant-numeric:tabular-nums}
@@ -100,7 +100,7 @@ body #v20-operator-view .vop-roster-table .vop-operator-link.selected{background
 #v20-operator-view #vop-operator-detail .vop-mini{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 #v20-operator-view .vop-graphs{gap:12px}
 @container (max-width:1000px){
- #v20-operator-view .vop-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body #v20-operator-view .vop-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
  #v20-operator-view #vop-operator-detail .vop-mini{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @container (max-width:650px){
@@ -111,6 +111,6 @@ body #v20-operator-view .vop-roster-table .vop-operator-link.selected{background
  #v20-operator-view #vop-operator-detail .vop-mini{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container (max-width:350px){
- #v20-operator-view .vop-filters{grid-template-columns:minmax(0,1fr)}
+ body #v20-operator-view .vop-filters{grid-template-columns:minmax(0,1fr)}
 }
 @media print{#v20-operator-view .vop-roster-wrap{max-height:none;overflow:visible}#v20-operator-view .vop-roster-footer{display:none}}
