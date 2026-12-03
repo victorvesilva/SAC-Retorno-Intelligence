@@ -25,14 +25,21 @@ function totals(rows){const count=state=>rows.filter(r=>r.state===state).length;
 function group(rows){const groups=new Map();for(const row of rows){const k=row.operator_user_id;const g=groups.get(k)||{id:k,name:row.operator_name||'Operador não identificado',rows:[]};g.rows.push(row);groups.set(k,g);}return [...groups.values()].map(g=>({...g,...totals(g.rows)})).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));}
 window.sriDailyPerformanceModel=Object.freeze({portfolio,build,totals,group,endOfDay});
 const $=id=>document.getElementById(id),roles=['admin','manager','supervisor','assistant'];
-let epoch=0,actor='',section=null,checking=false,subscribed=false,aborter;
+let epoch=0,actor='',section=null,opening=null,subscribedClient=null,subscription=null,aborter,openMounted=null;
 function node(tag,text,parent){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;parent?.append(el);return el;}
 function button(root,label,fn){const b=node('button',label,root);b.type='button';b.className='v20-button secondary';b.onclick=fn;return b;}
 function select(root,label,id){const l=node('label',label,root);l.className='v20-field';const s=node('select',undefined,l);s.id=id;return s;}
 function options(select,list,all){const prior=select.value;select.replaceChildren();for(const [value,label] of [['',all],...list]){const o=node('option',label,select);o.value=value;}if([...select.options].some(o=>o.value===prior))select.value=prior;}
 const number=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:1}),percent=n=>n===null?'Sem base de cálculo':number(n)+'%';
 async function identity(){const c=await window.sriGetSupabaseClient?.();if(!c)throw Error('Conexão indisponível.');const a=await c.auth.getUser();if(a.error||!a.data?.user)throw Error('Entre novamente.');const p=await c.from('profiles').select('id,role').eq('id',a.data.user.id).single();if(p.error||!roles.includes(p.data?.role))throw Error('Consulta restrita à gestão e supervisão.');return {c,id:a.data.user.id};}
-window.sriDailyPerformanceReset=()=>{epoch++;aborter?.abort();actor='';window.sriDailyPerformanceOpen=null;section?.replaceChildren();section=null;};
+function clearMounted(){aborter?.abort();aborter=null;actor='';openMounted=null;section?.replaceChildren();if(section)delete section.dataset.dailyMounted;section=null;}
+window.sriDailyPerformanceReset=()=>{epoch++;opening=null;clearMounted();const root=$('v20-daily-performance');if(root){root.replaceChildren();delete root.dataset.dailyMounted;if(isVisible(root)&&allowedShell())placeholder(root,'Aguardando a sessão autorizada…');}};
+function isVisible(root){return !!root?.classList.contains('active');}
+function allowedShell(){return roles.includes(document.body?.dataset.v20Role);}
+function placeholder(root,message,retry=false){root.replaceChildren();node('div','ACOMPANHAMENTO E RESULTADOS',root).className='eyebrow';node('h2','Desempenho diário',root).className='v20-hero-title';const panel=node('div',undefined,root);panel.className='v20-panel';const status=node('p',message,panel);status.setAttribute('role',retry?'alert':'status');if(retry)button(panel,'Tentar novamente',()=>void window.sriDailyPerformanceOpen());}
+function withTimeout(promise,ms){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tempo de conexão excedido. Tente novamente.')),ms);})]).finally(()=>clearTimeout(timer));}
+function subscribe(c){if(subscribedClient===c)return;subscription?.unsubscribe?.();subscribedClient=c;const result=c.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){window.sriDailyPerformanceReset();return;}if(event==='SIGNED_IN'&&actor&&session?.user?.id===actor)return;if(['SIGNED_IN','USER_UPDATED'].includes(event)){window.sriDailyPerformanceReset();setTimeout(()=>{if(isVisible($('v20-daily-performance'))&&allowedShell())void window.sriDailyPerformanceOpen();},0);}});subscription=result?.data?.subscription||null;}
+
 async function pages(query,alive){const all=[];for(let offset=0;;offset+=500){const q=await query().range(offset,offset+499);if(!alive())return null;if(q.error)throw Error('Não foi possível consultar os dados da carteira.');all.push(...(q.data||[]));if((q.data||[]).length<500)return all;}}
 async function read(c,day,alive,signal){
  const fields='id,protocol_number,snapshot_id,team_id,operator_user_id,operational_day,created_at,updated_at,carried_from_task_id,treatment_status,work_status,is_special,base_name,area_name,due_date,due_situation,criticality';
@@ -91,11 +98,37 @@ function mount(root){section=root;root.replaceChildren();const eyebrow=node('div
  const previous=button(paging,'Anterior',()=>{page--;draw();}),next=button(paging,'Próxima',()=>{page++;draw();});button(paging,'Limpar detalhamento',()=>{selected='';search.value='';page=0;draw();});
  async function load(){const priorTeam=team.value,priorOperator=operator.value;aborter?.abort();aborter=new AbortController();const seq=++request,signal=aborter.signal;data=[];goals=[];loaded=false;selected='';page=0;options(team,[],'Todas as equipes');availableOperators();draw();consult.disabled=true;message.textContent='Consultando carteira, tratativas e metas…';
   const alive=()=>seq===request&&sessionEpoch===epoch&&root.isConnected;
-  try{if(!/^\d{4}-\d{2}-\d{2}$/.test(day.value)||day.value>day.max)throw Error('Selecione uma data válida até hoje.');const auth=await identity();if(!alive()||auth.id!==actor)return;const result=await read(auth.c,day.value,alive,signal);if(!result||!alive())return;data=result.rows;goals=result.goals;loaded=true;options(team,[...new Map(data.map(r=>[r.team_id||'__missing',r.team_name])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')),'Todas as equipes');if([...team.options].some(o=>o.value===priorTeam))team.value=priorTeam;availableOperators();if([...operator.options].some(o=>o.value===priorOperator))operator.value=priorOperator;draw();message.textContent=data.length?number(data.length)+' protocolos únicos consultados · atualizado às '+new Date().toLocaleTimeString('pt-BR',{timeZone:zone})+(data.some(r=>r.state==='unknown')?' · Há registros sem contexto histórico suficiente.':''):'Nenhuma atribuição disponível para sua conta nesta data.';}catch(error){if(alive()){loaded=false;data=[];draw();message.textContent=error.message;}}finally{if(alive())consult.disabled=false;}}
+  try{if(!/^\d{4}-\d{2}-\d{2}$/.test(day.value)||day.value>day.max)throw Error('Selecione uma data válida até hoje.');const auth=await withTimeout(identity(),15000);if(!alive())return;if(auth.id!==actor)throw Error('A sessão mudou. Abra novamente o módulo.');const result=await withTimeout(read(auth.c,day.value,alive,signal),60000);if(!result||!alive())return;data=result.rows;goals=result.goals;loaded=true;options(team,[...new Map(data.map(r=>[r.team_id||'__missing',r.team_name])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')),'Todas as equipes');if([...team.options].some(o=>o.value===priorTeam))team.value=priorTeam;availableOperators();if([...operator.options].some(o=>o.value===priorOperator))operator.value=priorOperator;draw();message.textContent=data.length?number(data.length)+' protocolos únicos consultados · atualizado às '+new Date().toLocaleTimeString('pt-BR',{timeZone:zone})+(data.some(r=>r.state==='unknown')?' · Há registros sem contexto histórico suficiente.':''):'Nenhuma atribuição disponível para sua conta nesta data.';}catch(error){if(alive()){aborter?.abort();loaded=false;data=[];goals=[];draw();message.textContent=(error?.message||'Falha na consulta.')+' Use Atualizar resultados para tentar novamente.';}}finally{if(alive())consult.disabled=false;}}
  day.onchange=()=>{request++;aborter?.abort();data=[];loaded=false;selected='';page=0;consult.disabled=false;options(team,[],'Todas as equipes');availableOperators();draw();message.textContent='Data alterada. Atualize os resultados.';};team.onchange=()=>{availableOperators();selected='';page=0;draw();};operator.onchange=()=>{selected='';page=0;draw();};search.oninput=()=>{page=0;draw();};
  options(team,[],'Todas as equipes');availableOperators();draw();root.dataset.dailyMounted='true';
- window.sriDailyPerformanceOpen=()=>{if(!loaded&&!consult.disabled)void load();};
+ openMounted=()=>{if(!loaded&&!consult.disabled)void load();};
 }
-async function refresh(){if(checking)return;checking=true;const e=epoch;try{const a=await identity();if(e!==epoch)return;if(actor!==a.id){window.sriDailyPerformanceReset();actor=a.id;}const root=$('v20-daily-performance');if(root&&section!==root)mount(root);if(root?.classList.contains('active'))window.sriDailyPerformanceOpen?.();if(!subscribed){a.c.auth.onAuthStateChange(event=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){window.sriDailyPerformanceReset();if(event!=='SIGNED_OUT')setTimeout(refresh,0);}});subscribed=true;}}catch(_){if(actor)window.sriDailyPerformanceReset();}finally{checking=false;}}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void refresh());else void refresh();setInterval(refresh,15000);
+function open(){
+ const root=$('v20-daily-performance');if(!root||!isVisible(root))return Promise.resolve(false);
+ if(!allowedShell()){clearMounted();placeholder(root,'Consulta restrita à gestão e supervisão.');return Promise.resolve(false);}
+ if(section===root&&openMounted){openMounted();return Promise.resolve(true);}
+ if(opening)return opening;
+ const e=epoch;placeholder(root,'Carregando Desempenho diário…');
+ const task=(async()=>{
+  try{
+   const a=await withTimeout(identity(),15000);
+   if(e!==epoch||!allowedShell())return false;
+   subscribe(a.c);
+   if(e!==epoch||!allowedShell()||!isVisible(root))return false;
+   actor=a.id;mount(root);openMounted?.();return true;
+  }catch(error){
+   if(e!==epoch)return false;clearMounted();
+   if(isVisible(root)&&allowedShell())placeholder(root,'Não foi possível carregar o Desempenho diário. '+(error?.message||'Tente novamente.'),true);
+   return false;
+  }
+ })();
+ opening=task;void task.finally(()=>{if(opening===task)opening=null;});return task;
+}
+window.sriDailyPerformanceOpen=open;
+function boot(){if(isVisible($('v20-daily-performance'))&&allowedShell())void open();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+// The authenticated navigation can be initialized after DOMContentLoaded.
+// Observe the active route and role so a click cannot be lost during startup.
+const observer=new MutationObserver(()=>{if(isVisible($('v20-daily-performance'))&&allowedShell()&&!section&&!opening&&!$('v20-daily-performance')?.querySelector('[role="alert"]'))void open();});
+const root=$('v20-daily-performance');if(root)observer.observe(root,{attributes:true,attributeFilter:['class']});observer.observe(document.body,{attributes:true,attributeFilter:['data-v20-role']});
 })();
