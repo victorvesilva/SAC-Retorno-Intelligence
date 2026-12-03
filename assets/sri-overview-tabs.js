@@ -6,10 +6,11 @@ let active='consolidado',initialized=false,observer=null;
 const fmt=v=>new Intl.NumberFormat('pt-BR').format(Number(v)||0);
 function activate(name,focus=false){
  if(!labels[name]||!initialized)return;
+ const globalContext=window.sriGetOperationContext?.();const nav=$('sri-overview-tabs');if(nav)nav.hidden=!!globalContext;
  active=name;
  for(const [key]of Object.entries(labels)){
   const panel=$('sri-overview-pane-'+key),button=$('sri-overview-tab-'+key);
-  if(panel)panel.hidden=key!==name;
+  if(panel){panel.hidden=key!==name;if(globalContext){panel.setAttribute('role','region');panel.removeAttribute('aria-labelledby');panel.setAttribute('aria-label',labels[key]);}else{panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','sri-overview-tab-'+key);}}
   if(button){button.classList.toggle('active',key===name);button.setAttribute('aria-selected',String(key===name));button.tabIndex=key===name?0:-1;}
  }
  if(focus)$('sri-overview-tab-'+name)?.focus();
@@ -33,7 +34,7 @@ function init(){
  if(initialized||!$('overview'))return;
  const overview=$('overview');
  const head=document.createElement('header');head.className='sri-overview-top';head.innerHTML='<span class="go-eyebrow">SAC RETORNO INTELLIGENCE · PAINEL INTEGRADO</span><h2>Visão Geral</h2><p>Acompanhe as operações em painéis separados. Os indicadores de SAC Retorno e SAC Reanálise são apurados em bases independentes.</p>';
- const tabs=document.createElement('div');tabs.className='sri-overview-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Operações da visão geral');
+ const tabs=document.createElement('div');tabs.className='sri-overview-tabs';tabs.id='sri-overview-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Operações da visão geral');
  for(const [key,title]of Object.entries(labels)){
   const button=document.createElement('button');button.type='button';button.className='sri-overview-tab';button.id='sri-overview-tab-'+key;
   button.setAttribute('role','tab');button.setAttribute('aria-controls','sri-overview-pane-'+key);
@@ -58,7 +59,7 @@ function init(){
  while(overview.firstChild)retorno.append(overview.firstChild);
  overview.append(head,tabs,consolidated,retorno,ra);
  overview.addEventListener('click',e=>{const button=e.target.closest('[data-sri-ov-open]');if(button&&overview.contains(button)){activate(button.dataset.sriOvOpen);window.sriSetOperationFromModule?.(button.dataset.sriOvOpen,'overview');}});
- initialized=true;activate('consolidado');updateRetorno();
+ initialized=true;activate(window.sriGetOperationContext?.()||'consolidado');updateRetorno();
  const origin=$('kpis-primary');if(origin){observer=new MutationObserver(updateRetorno);observer.observe(origin,{subtree:true,childList:true,attributes:true,attributeFilter:['data-target']})}
  const extra=$('kpis-secondary');if(extra&&observer)observer.observe(extra,{subtree:true,childList:true,attributes:true,attributeFilter:['data-target']});
 }
