@@ -148,7 +148,7 @@ function reportCatalog(){
   root.dataset.reportOperation=key;reportCatalog();
  });
  const pdf=$('sri-layout-pdf')||root.querySelector('.v55-shell');if(pdf)pdf.id='sri-layout-pdf';
- const items=[['period','Resultados por período',$('sri-p03-integrated-reports')],['pdf','Relatórios em PDF',pdf],['productivity','Carga e produtividade',$('sri-p03-productivity')],['movements','Movimentações',$('sri-movement-panel')]];
+ const items=[['period','Resultados por período',$('sri-p03-integrated-reports')],['pdf','Relatórios e exportações',pdf],['productivity','Produtividade',$('sri-p03-productivity')],['movements','Movimentações',$('sri-movement-panel')]];
  // Preserva os elementos e os handlers do Retorno; módulos podem ser montados novamente após login.
  for(const [,,panel]of items)if(panel&&panel.parentElement!==retorno)retorno.append(panel);
  const selected=root.dataset.layoutView||'period';

@@ -1839,6 +1839,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 </style>
 <link rel="stylesheet" href="/assets/sri-standard-header.css?v=20261203-02"/>
 <link rel="stylesheet" href="/assets/sri-common-controls.css?v=20261203-03"/>
+<link rel="stylesheet" href="/assets/sri-report-standard.css?v=20261203-v4"/>
 </head>
 <body>
 <div id="sri-boot-modal" role="dialog" aria-modal="true" aria-labelledby="sri-boot-title" aria-describedby="sri-boot-message" tabindex="-1" data-state="loading" hidden>
@@ -2141,18 +2142,18 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <div aria-label="Tipo de relatório" class="v55-report-grid" id="v55-report-kinds" role="radiogroup"><div class="sri-report-category" role="presentation">Relatório consolidado</div><label class="v55-report-option"><input checked="" name="v55-kind" type="radio" value="completo"/><span><b>Relatório completo</b><small>Todos os relatórios disponíveis em um PDF</small></span></label><div class="sri-report-category" role="presentation">Gestão e operação</div><label class="v55-report-option"><input name="v55-kind" type="radio" value="gestao"/><span><b>Gestão Operacional</b><small>Carteira, SLAs e riscos</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="prioridades"/><span><b>Central de Prioridades</b><small>Vencimentos, D6 e backlog</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="distribuicao"/><span><b>Distribuição</b><small>Carteira distribuída e tratativas</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="carteira"/><span><b>Carteira por Operador</b><small>Supervisores e operadores</small></span></label><div class="sri-report-category" role="presentation">Análise e qualidade</div><label class="v55-report-option"><input name="v55-kind" type="radio" value="inteligencia"/><span><b>Inteligência e Tendências</b><small>BKO, áreas e evolução</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="qualidade"/><span><b>Base e Qualidade</b><small>Auditoria e processamento</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="retornos"/><span><b>Retornos da Filial</b><small>Eventos FILIAL → CD_STATUS 12</small></span></label><div class="sri-report-category" role="presentation">Histórico e fechamento</div><label class="v55-report-option"><input name="v55-kind" type="radio" value="historico"/><span><b>Histórico do Dia</b><small>Rodadas por horário e suas alterações</small></span></label></div>
 </div>
 <div class="v55-right-panel">
-<h3 class="v55-section-title">2 · Escolha os dados de referência</h3>
+<h3 class="v55-section-title">2 · Filtros e referência dos dados</h3><div class="sri-report-reference-grid">
 <div class="v55-inputrow"><label for="v55-source">Origem dos dados</label><select id="v55-source"><option value="current">Última extração processada (carteira atual)</option><option value="history">Extração anterior (histórico local ou Supabase)</option></select></div>
 <div hidden="" id="v55-history-fields">
 <div class="v55-inputrow"><label for="v55-day">Data da importação</label><select id="v55-day"></select></div>
 <div class="v55-inputrow"><label for="v55-snapshot">Horário da importação</label><select id="v55-snapshot"></select></div>
 </div>
 <div class="v55-inputrow"><label for="v55-format">Formato de saída</label><select id="v55-format"><option value="a4">PDF A4 — relatório operacional e gerencial</option><option value="slides">PDF 16:9 — apresentação executiva</option></select></div>
-<div aria-live="polite" class="v55-extraction" id="v55-extraction-meta"></div>
+</div><div aria-live="polite" class="v55-extraction" id="v55-extraction-meta"></div>
 <div aria-live="polite" class="v55-note" id="v55-history-warning">Os dados detalhados dos protocolos são gerados exclusivamente a partir da carteira atual.</div>
 </div>
 </div>
-<div class="sri-p03-report-tools"><button type="button" class="btn btn-ghost" id="sri-p03-report-preview">Prévia dos indicadores</button><button type="button" class="btn btn-ghost" id="sri-p03-report-csv">Exportar indicadores agregados (CSV)</button></div><div id="sri-p03-report-preview-body" class="card-body" hidden></div><details class="card-body" id="sri-p03-compare"><summary><b>Comparativo entre extrações históricas</b></summary><p class="mini-explain">Compare duas fotos agregadas da carteira integral. Variação de estoque não equivale a produtividade ou resolução.</p><div class="sri-p03-report-tools"><label>Extração anterior<select id="sri-p03-compare-a"></select></label><label>Extração posterior<select id="sri-p03-compare-b"></select></label><button type="button" class="btn btn-ghost" id="sri-p03-compare-run">Comparar</button><button type="button" class="btn btn-ghost" id="sri-p03-compare-csv">Exportar CSV</button></div><div id="sri-p03-compare-result" role="status"></div></details><div class="v194-report-block"><div><strong>Fechamento diário da distribuição · Supervisor e Operadores</strong><p>Relatório analítico completo por equipe, status, resolutividade e histórico de movimentações; disponível também em PDF e Excel.</p></div><button class="v194-launch" id="v194-from-reports" type="button">Abrir Fechamento Diário</button></div>
+<div class="sri-p03-report-tools"><button type="button" class="btn btn-ghost" id="sri-p03-report-preview">Prévia dos indicadores</button><button type="button" class="btn btn-ghost" id="sri-p03-report-csv">Exportar indicadores agregados (CSV)</button><button type="button" class="btn btn-ghost" id="sri-report-summary-xlsx">Exportar indicadores agregados (Excel)</button></div><div id="sri-p03-report-preview-body" class="card-body" hidden></div><details class="card-body" id="sri-p03-compare"><summary><b>Comparativo entre extrações históricas</b></summary><p class="mini-explain">Compare duas fotos agregadas da carteira integral. Variação de estoque não equivale a produtividade ou resolução.</p><div class="sri-p03-report-tools"><label>Extração anterior<select id="sri-p03-compare-a"></select></label><label>Extração posterior<select id="sri-p03-compare-b"></select></label><button type="button" class="btn btn-ghost" id="sri-p03-compare-run">Comparar</button><button type="button" class="btn btn-ghost" id="sri-p03-compare-csv">Exportar CSV</button></div><div id="sri-p03-compare-result" role="status"></div></details><div class="v194-report-block"><div><strong>Fechamento diário da distribuição · Supervisor e Operadores</strong><p>Relatório analítico completo por equipe, status, resolutividade e histórico de movimentações; disponível também em PDF e Excel.</p></div><button class="v194-launch" id="v194-from-reports" type="button">Abrir Fechamento Diário</button></div>
 <div class="v55-runbar"><p>Os PDFs mostram a data/hora identificada nos arquivos SAC e ATIVO, o horário do processamento e a geração do documento. Se o horário da extração não estiver no nome dos arquivos, aparecerá “não identificado”.</p><button class="btn btn-primary" id="v55-generate" type="button"><span class="i" data-icon="download"></span> Gerar relatório em PDF</button></div>
 </div>
 </section>
@@ -4790,6 +4791,7 @@ document.getElementById('sri-p03-report-favorites').onclick=e=>{p03FavoritesOnly
 document.getElementById('sri-p03-report-favorite').onclick=()=>{p03ReadReportFavorites();const k=v55ReportChosen();p03ReportFavorites=p03ReportFavorites.includes(k)?p03ReportFavorites.filter(v=>v!==k):[...p03ReportFavorites,k];try{localStorage.setItem('sri.p03.reportFavorites:'+p03ReportFavoriteScope,JSON.stringify(p03ReportFavorites))}catch{}p03ReportCatalog();};
 document.getElementById('v55-report-kinds').addEventListener('change',p03ReportCatalog);
 document.getElementById('sri-p03-report-preview').onclick=p03ReportPreview;
+ document.getElementById('sri-report-summary-xlsx').onclick=()=>{const d=p03ReportMetrics();if(!d){v2Toast('Selecione uma extração disponível.');return;}try{window.sriReportDocument.excel({operation:'SAC Retorno',title:'Indicadores agregados da extração',context:d.meta.mode+' · '+d.meta.reference,generated:new Date().toLocaleString('pt-BR'),scope:'Mesma prévia agregada; não equivale ao relatório detalhado em PDF.',sections:[{title:'Indicadores da fonte',subtitle:'Valores da extração selecionada.',kpis:d.values,tables:[]}]},'SAC_RETORNO_INDICADORES.xlsx')}catch(e){v2Toast(e.message)}};
 document.getElementById('sri-p03-report-csv').onclick=()=>{const d=p03ReportMetrics();if(!d){v2Toast('Selecione uma extração disponível.');return;}csvDownload([['Fonte',p03CsvCell(d.meta.mode)],['Referência',p03CsvCell(d.meta.reference)],['Processado',p03CsvCell(d.meta.processed)],['Indicador','Quantidade'],...d.values.map(([k,v])=>[k,v??'Não disponível'])],'indicadores_relatorio.csv');};
 function p03CompareOptions(){const list=v55AvailableHistory().sort((a,b)=>new Date(a.h.timestamp)-new Date(b.h.timestamp));for(const id of ['sri-p03-compare-a','sri-p03-compare-b']){const el=document.getElementById(id),old=el.value;el.replaceChildren(new Option('Selecione uma extração',''));for(const {h,index} of list)el.add(new Option(new Date(h.timestamp).toLocaleString('pt-BR')+' · '+fmt.format(h.total??0)+' registros',String(index)));if([...el.options].some(o=>o.value===old))el.value=old;}}
 function p03CompareData(){const a=document.getElementById('sri-p03-compare-a').value,b=document.getElementById('sri-p03-compare-b').value;if(!a||!b)return null;const x=v55HistoryAt(a),y=v55HistoryAt(b);if(!x||!y||new Date(x.timestamp)>=new Date(y.timestamp))return null;return {x,y,rows:[['Linhas monitoradas','total'],['Protocolos únicos','unique'],['SAC Retorno','ret'],['WhatsSAC','what'],['Vence hoje','d7'],['D6','d6'],['Backlog SAC Retorno','backlog'],['Fila crítica','crit']].map(([label,k])=>{const v=x[k],w=y[k],valid=typeof v==='number'&&typeof w==='number'&&Number.isFinite(v)&&Number.isFinite(w);return [label,v??null,w??null,valid?w-v:null,valid&&v!==0?100*(w-v)/v:null];})};}
@@ -8530,23 +8532,23 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-integrated-improvements.js?v=20261130-01"></script>
 <script src="/assets/sri-cloud-treatments.js?v=20261202-09"></script>
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261125-03"></script>
-<script defer src="/assets/sri-pacote03.js?v=20261127-01"></script>
+<script defer src="/assets/sri-pacote03.js?v=20261203-v4"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
 <script defer src="/assets/sri-p03-reporting.js?v=20261202-09"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
 <script defer src="/assets/sri-operator-view.js?v=20261203-03"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261202-09">
-<script defer src="/assets/sri-layout-clarity.js?v=20261203-quality-fix"></script>
+<script defer src="/assets/sri-layout-clarity.js?v=20261203-v4"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
-<script defer src="/assets/sri-menu-help.js?v=20261203-ui3b"></script>
+<script defer src="/assets/sri-menu-help.js?v=20261203-v4"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise.css?v=20261202-05">
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261202-01">
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
-<script defer src="/assets/sri-reanalise-reports.js?v=20261202-09"></script>
+<script defer src="/assets/sri-reanalise-reports.js?v=20261203-v4"></script>
 <script defer src="/assets/sri-reanalise.js?v=20261203-ui3"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 <script id="sri-import-ticker-script">
@@ -8618,6 +8620,7 @@ const init=()=>{
 })();
 </script>
 <script defer src="/assets/sri-standard-header.js?v=20261203-02"></script>
-<script defer src="/assets/sri-common-controls.js?v=20261203-02"></script>
+<script defer src="/assets/sri-common-controls.js?v=20261203-v4"></script>
+<script defer src="/assets/sri-report-document.js?v=20261203-v4"></script>
 </body>
 </html>

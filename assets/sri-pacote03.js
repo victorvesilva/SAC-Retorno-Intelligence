@@ -11,6 +11,7 @@ function field(parent,label,type='text'){const wrap=document.createElement('labe
 function button(parent,label,fn){const b=document.createElement('button');b.type='button';b.className='v20-button secondary';b.textContent=label;b.onclick=fn;parent.append(b);return b;}
 function exportP03Report(title,cols,rows,period,format){
  const matrix=[cols.map(([,label])=>label),...rows.map(row=>cols.map(([key])=>row[key]??''))];
+ if(window.sriReportDocument){const model={operation:'SAC Retorno',title,context:period,generated:new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),scope:'Registros autorizados do recorte carregado; conclusão na ferramenta não equivale à baixa no SIGO.',sections:[{title,subtitle:'Registros da mesma consulta exibida na tela.',kpis:[['Registros carregados',rows.length]],tables:[{name:title,headers:matrix[0],rows:matrix.slice(1)}]}]};if(format==='xlsx')window.sriReportDocument.excel(model,'SAC_RETORNO_'+title.replace(/[^a-z0-9]/gi,'_')+'.xlsx');else window.sriReportDocument.print(model,false,true);return;}
  if(format==='xlsx'){
   v195MakeXlsx([['RELATORIO',matrix],['CONTEXTO',[['Relatório',title],['Período',period],['Registros carregados',rows.length]]]],'SAC_'+title.replace(/[^a-z0-9]/gi,'_')+'.xlsx');
   return;
