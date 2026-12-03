@@ -145,7 +145,7 @@ function reportCatalog(){
  }
  const selectedOp=root.dataset.reportOperation||'retorno';
  tabs(root,'sri-report-operation-tabs','Operação do relatório',[['retorno','SAC Retorno',retorno],['reanalise','SAC Reanálise',ra]],selectedOp,key=>{
-  root.dataset.reportOperation=key;reportCatalog();
+  root.dataset.reportOperation=key;reportCatalog();window.sriSetOperationFromModule?.(key,'reports');
  });
  const pdf=$('sri-layout-pdf')||root.querySelector('.v55-shell');if(pdf)pdf.id='sri-layout-pdf';
  const items=[['period','Resultados por período',$('sri-p03-integrated-reports')],['pdf','Relatórios em PDF',pdf],['productivity','Carga e produtividade',$('sri-p03-productivity')],['movements','Movimentações',$('sri-movement-panel')]];
@@ -160,7 +160,8 @@ function reportCatalog(){
  if(link.parentElement!==retorno)nav.after(link);
  if(selectedOp==='reanalise')window.sriRaReportsMount?.(ra);
 }
-window.sriShowReportSection=key=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';root.dataset.layoutView=key;reportCatalog();}};
+window.sriSelectReportOperation=key=>{if(!['retorno','reanalise'].includes(key))return false;const root=$('reports');if(!root)return false;root.dataset.reportOperation=key;reportCatalog();return true;};
+window.sriShowReportSection=key=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';root.dataset.layoutView=key;reportCatalog();window.sriSetOperationFromModule?.('retorno','reports');}};
 
 function headers(){
  for(const section of document.querySelectorAll('.tab-content')){
