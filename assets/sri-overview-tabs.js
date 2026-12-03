@@ -37,7 +37,7 @@ function init(){
  for(const [key,title]of Object.entries(labels)){
   const button=document.createElement('button');button.type='button';button.className='sri-overview-tab';button.id='sri-overview-tab-'+key;
   button.setAttribute('role','tab');button.setAttribute('aria-controls','sri-overview-pane-'+key);
-  button.textContent=title;button.onclick=()=>activate(key);button.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const keys=Object.keys(labels);let next=e.key==='Home'?0:e.key==='End'?keys.length-1:(keys.indexOf(key)+(e.key==='ArrowRight'?1:-1)+keys.length)%keys.length;activate(keys[next],true)};
+  button.textContent=title;button.onclick=()=>{activate(key);window.sriSetOperationFromModule?.(key,'overview');};button.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const keys=Object.keys(labels);let next=e.key==='Home'?0:e.key==='End'?keys.length-1:(keys.indexOf(key)+(e.key==='ArrowRight'?1:-1)+keys.length)%keys.length;activate(keys[next],true);window.sriSetOperationFromModule?.(keys[next],'overview');};
   tabs.append(button);
  }
  const consolidated=document.createElement('section');consolidated.id='sri-overview-pane-consolidado';consolidated.className='sri-overview-pane';
@@ -57,7 +57,7 @@ function init(){
  // Move nodes, instead of cloning, preserving interactive bindings and existing IDs.
  while(overview.firstChild)retorno.append(overview.firstChild);
  overview.append(head,tabs,consolidated,retorno,ra);
- overview.addEventListener('click',e=>{const button=e.target.closest('[data-sri-ov-open]');if(button&&overview.contains(button))activate(button.dataset.sriOvOpen)});
+ overview.addEventListener('click',e=>{const button=e.target.closest('[data-sri-ov-open]');if(button&&overview.contains(button)){activate(button.dataset.sriOvOpen);window.sriSetOperationFromModule?.(button.dataset.sriOvOpen,'overview');}});
  initialized=true;activate('consolidado');updateRetorno();
  const origin=$('kpis-primary');if(origin){observer=new MutationObserver(updateRetorno);observer.observe(origin,{subtree:true,childList:true,attributes:true,attributeFilter:['data-target']})}
  const extra=$('kpis-secondary');if(extra&&observer)observer.observe(extra,{subtree:true,childList:true,attributes:true,attributeFilter:['data-target']});
