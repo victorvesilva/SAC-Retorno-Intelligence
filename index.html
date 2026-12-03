@@ -1810,7 +1810,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <link rel="stylesheet" href="/assets/sri-operator-view.css?v=20261203-03">
 
 <style id="sri-operation-context-style">
-#sri-operation-context[hidden]{display:none!important}
+#sri-operation-context[hidden],#sri-overview-tabs[hidden],.sri-overview-tabs[hidden],#sri-report-operation-tabs[hidden],#sri-ic-tabs button[hidden],#sri-ic-op[hidden],.sri-context-filter-hidden[hidden],#sri-reports-operation-hint[hidden],#sri-import-operation-hint[hidden]{display:none!important}
 #sri-operation-context{display:flex;align-items:center;gap:12px;padding:12px 16px;margin:0 0 16px;border:1px solid var(--ds-border,#dce5ef);border-radius:12px;background:var(--ds-surface,#fff);color:var(--ds-text,#17314e);box-shadow:var(--ds-shadow,none)}
 #sri-operation-context .sri-opctx-copy{flex:1;min-width:0;display:grid;gap:3px}
 #sri-operation-context strong{color:var(--ds-link,#0b45b7);font-size:14px}
@@ -1991,6 +1991,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <div class="v195-panel"><h3>Critérios de reconciliação</h3><p class="v195-help">A ferramenta distingue <b>linhas SAC</b> de <b>protocolos únicos</b>. A comparação usa protocolo + ocorrência, fila, canal e dias no agente. Duplicidades com mesmo agente usam a data ATIVO mais recente. Duplicidades com agentes diferentes ficam em conflito, sem inclusão automática na carteira. As diferenças detectadas na planilha original são informadas, nunca corrigidas silenciosamente.</p></div>
 </div>
 </section>
+<section class="tab-content fade-in" id="sri-distribution-choice"><div class="v20-panel"><h2>Distribuição</h2><p>Selecione SAC Retorno ou SAC Reanálise no filtro global acima para acessar a distribuição. As carteiras não são misturadas.</p></div></section>
 <section class="tab-content fade-in" id="distribution">
 <div class="section-heading"><div><h2>Distribuição de protocolos</h2><p>Organize a carteira, acompanhe os responsáveis e distribua demandas com segurança.</p></div><span class="mini-pill">SUPERVISÃO · DISTRIBUIÇÃO</span></div>
 <div class="dist-intro"><div class="v3-muted" id="dist-import-hint">Importe SAC + ATIVO na aba Importar Bases para liberar os protocolos. O cadastro de operadores pode ser mantido a qualquer momento.</div><div class="dist-row"><button class="dist-btn" id="dist-go-import">Importar bases SAC + ATIVO</button></div></div>
@@ -6019,13 +6020,13 @@ const sriOperationLabels={consolidado:'Consolidado',retorno:'SAC Retorno',reanal
 const sriRetornoOnly=new Set(['distribution','priorities','intelligence','details','quality','v20-alerts','v20-catalog','bko','compare']);
 function sriCanUseOperationContext(){return !!current&&['admin','manager','supervisor','assistant'].includes(current.serverRole)&&role()!=='operator';}
 function sriRouteOperation(tab){return tab==='v20-reanalise'?'reanalise':sriRetornoOnly.has(tab)?'retorno':null;}
-function sriContextGroups(){if(!sriCanUseOperationContext())return NAV_GROUPS;return NAV_GROUPS.map(g=>({...g,items:g.items.filter(([id])=>sriOperationContext==='consolidado'||id!=='distribution'&&id!=='v20-reanalise'||sriRouteOperation(id)===sriOperationContext).map(([id,label,icon])=>[id,sriOperationContext!=='consolidado'&&['distribution','v20-reanalise'].includes(id)?'Distribuição':sriOperationContext!=='retorno'&&['priorities','intelligence','details'].includes(id)?label+' · Retorno':id==='import'?'Central de Importações':label,icon])}));}
+function sriContextGroups(){if(!sriCanUseOperationContext())return NAV_GROUPS;return NAV_GROUPS.map(g=>({...g,items:g.items.filter(([id])=>id!=='v20-reanalise').map(([id,label,icon])=>id==='distribution'?[sriOperationContext==='consolidado'?'sri-distribution-choice':sriOperationContext==='reanalise'?'v20-reanalise':'distribution','Distribuição',icon]:[id,sriOperationContext!=='retorno'&&['priorities','intelligence','details'].includes(id)?label+' · Retorno':id==='import'?'Central de Importações':label,icon])}));}
 function sriSyncOperationControl(note){
  const bar=$('sri-operation-context'),sel=$('sri-operation-select'),status=$('sri-operation-note');if(!bar||!sel||!status)return;
  bar.hidden=!sriCanUseOperationContext();sel.value=sriOperationContext;if(bar.hidden)return;
  const tab=ui.tab,op=sriRouteOperation(tab);
- let text=op?'Tela específica de '+sriOperationLabels[op]+'.':tab==='reports'||tab==='import'?(sriOperationContext==='consolidado'?'Escolha a frente nesta tela; os registros e indicadores não são somados.':'Contexto aplicado à seleção da frente nesta tela.'):tab==='v20-settings'?'Administração compartilhada; metas atuais específicas do SAC Retorno.':tab==='overview'&&sriOperationContext==='consolidado'?'Painéis independentes das duas operações, sem somar métricas incompatíveis.':'Contexto de navegação: '+sriOperationLabels[sriOperationContext]+'.';
- if(!note&&tab==='import'&&sriOperationContext!=='consolidado'){const active=document.querySelector('#sri-ic-tabs [aria-selected="true"]');if(active&&['sri-ic-tab-retorno','sri-ic-tab-reanalise'].includes(active.id)&&active.id!=='sri-ic-tab-'+sriOperationContext)text='A aba exibida pertence à outra frente. Selecione a aba '+sriOperationLabels[sriOperationContext]+' antes de importar.';}
+ let text=tab==='sri-distribution-choice'?'Selecione uma frente específica para distribuir.':op?'Tela específica de '+sriOperationLabels[op]+'.':tab==='reports'||tab==='import'?(sriOperationContext==='consolidado'?'Selecione a frente no filtro global para consultar ou importar; os registros não são somados.':'Contexto aplicado à seleção da frente nesta tela.'):tab==='v20-settings'?'Administração compartilhada; metas atuais específicas do SAC Retorno.':tab==='overview'&&sriOperationContext==='consolidado'?'Painéis independentes das duas operações, sem somar métricas incompatíveis.':'Contexto de navegação: '+sriOperationLabels[sriOperationContext]+'.';
+ if(!note&&tab==='import'&&sriOperationContext==='consolidado')text='Histórico e segurança disponíveis; selecione uma frente específica para importar.';
  status.textContent=note||text;
  sel.onchange=()=>sriChangeOperation(sel.value);
 }
@@ -6033,10 +6034,10 @@ function sriApplyOperationContext(tab){
  if(!sriCanUseOperationContext())return;
  const ctx=sriOperationContext;
  if(tab==='overview'){window.sriOverviewEnsureTabs?.();window.sriOverviewSelectTab?.(ctx);}
- if(tab==='reports'&&ctx!=='consolidado')window.sriSelectReportOperation?.(ctx);
- if(tab==='import'&&ctx!=='consolidado'){
+ if(tab==='reports')window.sriSelectReportOperation?.(ctx);
+ if(tab==='import'){
   const ok=window.sriImportCenter?.selectOperation?.(ctx);
-  if(ok===false){sriSyncOperationControl('A frente selecionada ainda não está disponível nesta tela. Confira o carregamento e selecione a aba correspondente antes de importar.');return;}
+  if(ok===false){sriSyncOperationControl('A frente selecionada ainda não está disponível nesta tela. Confira o carregamento antes de importar.');return;}
  }
  if(tab==='v20-operator-view')window.sriOperatorViewSetOperation?.(ctx);
  sriSyncOperationControl();
@@ -6047,7 +6048,8 @@ function sriChangeOperation(next){
  if(window.sriImportCenter?.isBusy?.()||document.querySelector('dialog[open],.modal-backdrop.show,.tab-content.active [data-sri-p03-dirty="true"]')){sriSyncOperationControl('Finalize a ação ou feche o diálogo atual antes de trocar a frente.');return;}
  sriOperationContext=next;buildNav();
  const tab=ui.tab,op=sriRouteOperation(tab);
- if(op&&op!==next){
+ if(tab==='sri-distribution-choice'||['distribution','v20-reanalise'].includes(tab)&&next==='consolidado'){const target=next==='consolidado'?'sri-distribution-choice':next==='retorno'?'distribution':'v20-reanalise';if($(target))switchTab(target);else{sriSyncOperationControl('A distribuição ainda não está disponível. Confira o carregamento.');switchTab('sri-distribution-choice');}}
+ else if(op&&op!==next){
   if(['distribution','v20-reanalise'].includes(tab)&&next!=='consolidado'){const target=next==='retorno'?'distribution':'v20-reanalise';if($(target))switchTab(target);else{switchTab('overview');sriSyncOperationControl('A distribuição desta frente ainda não está disponível. Confira o carregamento antes de acessá-la.');}}
   else switchTab('overview');
  }else sriApplyOperationContext(tab);
@@ -6088,9 +6090,9 @@ function toggleNavGroup(id){if(!NAV_GROUPS.some(x=>x.id===id))return;expandedNav
 function selectedNavTab(){if(current?.serverRole==='operator_reanalise')return 'v20-reanalise';return role()==='operator'?(mineMode==='history'?'v20-mine-history':mineMode==='pending'?'v20-operator-pending':'v20-mine'):(NAV_PARENT[ui.tab]||ui.tab)}
 function syncNavigation(){const selected=selectedNavTab();const effective=role()==='operator'?selected:(NAV_PARENT[ui.tab]||ui.tab);
  document.querySelectorAll('#nav .v20-nav-entry').forEach(el=>{const on=el.dataset.tab===selected;el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
- const g=NAV_GROUPS.find(x=>x.items.some(i=>i[0]===effective));
+ const g=sriContextGroups().find(x=>x.items.some(i=>i[0]===effective));
  document.querySelectorAll('.v20-rail-entry').forEach(el=>{const on=role()==='operator'?el.dataset.v20RailTab===selected:el.dataset.v20RailGroup===g?.id;el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
- const labels={overview:'Gestão Operacional',distribution:'Distribuição SAC Retorno',priorities:'Central de Prioridades',agents:'Carteira por Operador','v20-operator-view':'Visão do Operador','v20-daily-performance':'Desempenho diário','v20-closure':'Fechamento Operacional',intelligence:'Inteligência e Tendências',reports:'Central de Relatórios',import:'Importar Bases',details:'Base e Qualidade','v20-settings':'Configurações','v20-mine':'Minha Carteira','v20-mine-history':'Meu Histórico','v20-operator-pending':'Pendências de dias anteriores'};
+ const labels={'sri-distribution-choice':'Distribuição · escolha uma frente',overview:'Gestão Operacional',distribution:'Distribuição SAC Retorno',priorities:'Central de Prioridades',agents:'Carteira por Operador','v20-operator-view':'Visão do Operador','v20-daily-performance':'Desempenho diário','v20-closure':'Fechamento Operacional',intelligence:'Inteligência e Tendências',reports:'Central de Relatórios',import:'Importar Bases',details:'Base e Qualidade','v20-settings':'Configurações','v20-mine':'Minha Carteira','v20-mine-history':'Meu Histórico','v20-operator-pending':'Pendências de dias anteriores'};
  let context=selected==='v20-reanalise'?(current?.serverRole==='operator_reanalise'?'Minha Carteira — SAC Reanálise':'Distribuição SAC Reanálise'):labels[selected]||labels[effective]||'Intelligence';if(ui.tab==='v20-pending')context='Gestão Operacional · Pendências e Ações';if(ui.tab==='v20-alerts')context='Base e Qualidade · Conciliação e Alertas';if(ui.tab==='v20-catalog')context='Central de Relatórios · Catálogo';
  const el=$('v5-active-context');if(el)el.textContent=context;
  document.querySelectorAll('.v20-module-tabs [data-v20-go]').forEach(btn=>{const target=btn.dataset.v20Go;const on=(target==='v20-mine'&&selected==='v20-mine')||(target===selected)||(target===ui.tab);btn.classList.toggle('active',on);btn.setAttribute('aria-current',on?'page':'false')});
@@ -6131,7 +6133,7 @@ switchTab=function(tab){
  if(effective==='distribution')void window.sriCloudTreatmentRefresh?.();
  document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.tab===(NAV_PARENT[tab]||tab)));
  document.getElementById('global-controls').hidden=effective.startsWith('v20-')||!['priorities','intelligence','agents','details'].includes(effective);document.getElementById('state-banner').hidden=true;
- if(effective.startsWith('v20-')){document.querySelector('.hero').style.display='none';document.getElementById('state-banner').hidden=true}else document.querySelector('.hero').style.display='';
+ if(effective.startsWith('v20-')||effective==='sri-distribution-choice'){document.querySelector('.hero').style.display='none';document.getElementById('state-banner').hidden=true}else document.querySelector('.hero').style.display='';
  if(effective==='v20-mine'){if(mineMode==='pending')renderOperatorPending();else renderMine(mineMode==='history')}
  /* H-02: desempenho nunca exibido ao Operador. */if(effective==='overview')v20GoalsRenderOverview();if(effective==='intelligence'&&v49Pane==='metas')v20RenderGoalPerformance();
  if(effective==='v20-closure')renderClosing();if(effective==='v20-pending')renderPending();if(effective==='v20-alerts'){renderAlerts();window.sriCloudReconciliationOpen?.();}if(effective==='v20-settings')renderSettings();if(effective==='v20-account'){renderAccount();window.sriPackAppearance?.($('v20-account-body'));}if(effective==='v20-catalog')renderCatalog();
@@ -8563,21 +8565,21 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
 <script defer src="/assets/sri-p03-reporting.js?v=20261202-09"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
-<script defer src="/assets/sri-operator-view.js?v=20261203-04"></script>
+<script defer src="/assets/sri-operator-view.js?v=20261203-05"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261202-09">
-<script defer src="/assets/sri-layout-clarity.js?v=20261203-01"></script>
+<script defer src="/assets/sri-layout-clarity.js?v=20261203-02"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
 <script defer src="/assets/sri-menu-help.js?v=20261203-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise.css?v=20261202-05">
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261202-01">
-<script defer src="/assets/sri-overview-tabs.js?v=20261203-02"></script>
+<script defer src="/assets/sri-overview-tabs.js?v=20261203-03"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261202-09"></script>
 <script defer src="/assets/sri-reanalise.js?v=20261203-01"></script>
-<script defer src="/assets/sri-import-center.js?v=20261203-02"></script>
+<script defer src="/assets/sri-import-center.js?v=20261203-03"></script>
 <script id="sri-import-ticker-script">
 (function(){
 'use strict';
