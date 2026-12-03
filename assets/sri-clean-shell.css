@@ -74,3 +74,6 @@ html body:not(.v20-not-logged) .v5-app #intelligence .v49-tabs>.v49-tab[aria-sel
  html body:not(.v20-not-logged) .v5-app #intelligence .v49-tabs{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:8px!important;gap:6px!important}
 }
 @media print{#sri-clean-crumb,#sri-clean-updates,#sri-clean-brand,#sri-clean-menu{display:none!important}html body:not(.v20-not-logged) .v5-app .main{padding-top:0!important}}
+
+/* Preserve the same width when switching between short and long tabs. */
+html:has(body:not(.v20-not-logged) .v5-app){scrollbar-gutter:stable}
