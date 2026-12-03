@@ -5,7 +5,7 @@
  
 ## Padrões
 - Tipografia: Segoe UI Variable/Segoe UI, Inter, Arial, sans-serif. Escala 12/13/14/16/20/28/32 px, títulos 650 e KPIs 700; adaptação mobile.
-- Azul #0B45B7, azul profundo #08368E, laranja #FF7700 com texto escuro. Sucesso #15803D, atenção #B45309, médio #856100, crítico #B42318, informação #1D4ED8. Use tokens de tema em vez de valores fixos.
+- Azul #0B45B7, azul profundo #08368E, laranja #FF7700 com texto escuro. Sucesso #137A38, atenção #A94D09 (tons de texto ajustados para contraste sobre fundos suaves), médio #856100, crítico #B42318, informação #1D4ED8. Use tokens de tema em vez de valores fixos.
 - Espaçamentos: 4/8/12/16/24/32 px. Raios: 8/12/16 px e pill. Controles: 40 px desktop, 44 px mobile. Foco visível e contraste.
 - Transições: 150 ms ações, 180 ms entrada, 200 ms layout; spinner 850 ms. Preservar temporização funcional, ticker, fechamento e preferência de movimento reduzido.
 - Cards, KPIs, tabelas, filtros, botões, abas, modais, notificações e inicialização compartilham estilos. Exceções de layout (largura, scroll, sticky, conteúdo de gráficos, tabelas densas) permanecem locais.
