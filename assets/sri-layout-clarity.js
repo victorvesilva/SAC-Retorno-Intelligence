@@ -203,22 +203,38 @@ function headers(){
 }
 function qualityNavigation(){
  const root=$('details'),alerts=$('v20-alerts');if(!root||!alerts)return;
- if(!root.classList.contains('sri-organized-quality'))root.classList.add('sri-organized-quality');
- if(!alerts.classList.contains('sri-organized-quality'))alerts.classList.add('sri-organized-quality');
+ for(const section of [root,alerts])if(!section.classList.contains('sri-organized-quality'))section.classList.add('sri-organized-quality');
+ const definitions=[['records','Base apurada'],['quality','Qualidade dos dados'],['reconcile','Conciliação de dados'],['alerts','Conciliação e alertas']];
  const nav=root.querySelector('.v46-subtabs');
  if(nav&&!$('sri-quality-alerts-link')){
   const link=element('button','Conciliação e alertas','v46-subtab');link.id='sri-quality-alerts-link';link.type='button';
-  // Existing data panes keep their handlers. Alerts uses its authorized route.
   link.onclick=()=>window.switchTab?.('v20-alerts');nav.append(link);
  }
- if(!$('sri-quality-return')){
-  const menu=element('nav',null,'sri-layout-tabs');menu.id='sri-quality-return';menu.setAttribute('aria-label','Base e qualidade');
-  for(const [pane,label]of [['records','Base apurada'],['quality','Qualidade dos dados'],['reconcile','Conciliação de dados']]){
-   const button=element('button',label,'v20-button secondary');button.type='button';
-   button.onclick=()=>{window.switchTab?.('details');window.v46SetPane?.(pane);};menu.append(button);
+ let menu=$('sri-quality-return');
+ if(!menu){
+  menu=element('nav',null,'sri-layout-tabs');menu.id='sri-quality-return';menu.setAttribute('aria-label','Base e qualidade');menu.setAttribute('role','tablist');
+  for(const [pane,label]of definitions){
+   const button=element('button',label,'v46-subtab');button.type='button';button.dataset.qualityPane=pane;
+   if(pane!=='alerts')button.onclick=()=>{window.switchTab?.('details');window.v46SetPane?.(pane);};
+   menu.append(button);
   }
-  const current=element('button','Conciliação e alertas','v20-button secondary');current.type='button';current.setAttribute('aria-current','page');menu.append(current);
   alerts.querySelector(':scope > .sri-module-header')?.after(menu);
+ }
+ for(const [bar,isAlerts]of [[nav,false],[menu,true]]){
+  if(!bar)continue;
+  if(!bar.classList.contains('sri-quality-tabs'))bar.classList.add('sri-quality-tabs');
+  const pane=root.querySelector('.v46-pane.active')?.id.replace('v46-pane-','')||'records';
+  const selected=isAlerts?'alerts':pane;
+  [...bar.querySelectorAll(':scope > button')].forEach((button,i)=>{
+   const [key,label]=definitions[i]||[];if(!key)return;
+   if(button.textContent!==label||button.children.length)button.textContent=label;
+   if(button.dataset.qualityPane!==key)button.dataset.qualityPane=key;
+   if(button.getAttribute('role')!=='tab')button.setAttribute('role','tab');
+   const active=key===selected;
+   if(button.getAttribute('aria-selected')!==String(active))button.setAttribute('aria-selected',String(active));
+   if(button.classList.contains('active')!==active)button.classList.toggle('active',active);
+   if(isAlerts&&button.getAttribute('aria-current')!==(active?'page':'false'))button.setAttribute('aria-current',active?'page':'false');
+  });
  }
  const heading=root.querySelector(':scope > .sri-module-header');
  if(nav&&heading&&heading.nextElementSibling!==nav)heading.after(nav);
