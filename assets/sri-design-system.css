@@ -73,7 +73,7 @@ body :is(.v5-app,#v20-login,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-ex
   min-height:var(--ds-control)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)!important;font-weight:600;line-height:1.35;
   transition:background-color var(--ds-fast) ease,color var(--ds-fast) ease,border-color var(--ds-fast) ease,box-shadow var(--ds-fast) ease!important;
 }
-body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.v20-button:not(.secondary):not(.danger),button.dist-btn.primary,button.btn.primary),
+body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.v20-button:not(.secondary):not(.danger):not(.orange):not(#sri-users-done),button.dist-btn.primary,button.btn.primary),
 body #v20-login .sri-login-submit{background:var(--ds-brand)!important;color:var(--ds-on-brand)!important;border-color:var(--ds-brand)!important}
 body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal,#dist-export-modal) :is(button.v20-button.secondary,button.dist-btn:not(.primary):not(.orange):not(.danger),button.light-button){background:var(--ds-surface)!important;color:var(--ds-link)!important;border-color:var(--ds-border)!important}
 body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(button.dist-btn.orange,button.v20-button.orange,#sri-users-done){background:var(--ds-accent)!important;color:var(--ds-on-accent)!important;border-color:var(--ds-accent)!important}
@@ -129,6 +129,41 @@ body :is(.sri-users-header button,#ra-modal .ra-modal-close){color:var(--ds-on-b
 html[data-sri-theme="dark"] :is(#v20-reanalise,#ra-modal,#ra-distribution-modal,#reports,#v20-settings,#v20-mine,#v20-mine-history) :is(.ra-table-wrap,.ra-quick-filters,.ra-filter-grid,.ra-rpt-filters,.ra-selected-box,.ra-detail-grid>div,.ra-result-data>div,.sri-users-footer,.sri-users-editor){background-color:var(--ds-surface)!important;color:var(--ds-text)!important;border-color:var(--ds-border)!important}
 html[data-sri-theme="dark"] #v20-login .sri-login-main{background-color:var(--ds-surface);color:var(--ds-text)}
 html[data-sri-theme="dark"] #v20-login :is(.sri-login-intro h1,.sri-login-intro p,.sri-login-field,.sri-login-disclaimer){color:var(--ds-text)}
+/* Shared feedback, startup and semantic levels. */
+body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(.v20-notice,.v20-accessbar){
+ background:var(--ds-info-bg)!important;color:var(--ds-text)!important;border-color:var(--ds-info)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)
+}
+body :is(.v5-app,#v20-modal,#ra-modal,#ra-distribution-modal) :is(.v20-notice.warning,.v20-hint){
+ background:var(--ds-warning-bg)!important;color:var(--ds-warning)!important;border-color:var(--ds-warning)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)
+}
+body :is(.toast,.sri-auto-toast,.sri-pack-toast article){border-radius:var(--ds-radius)!important;font-size:var(--ds-text-sm);transition:opacity var(--ds-enter) ease,transform var(--ds-enter) var(--ds-ease)}
+body .toast{background:var(--ds-brand);color:var(--ds-on-brand)}
+body :is(.sri-auto-toast,.sri-pack-toast article){background:var(--ds-surface)!important;color:var(--ds-text)!important;border-color:var(--ds-border);border-left-color:var(--ds-info)!important;box-shadow:var(--ds-shadow)}
+body :is(.sri-auto-toast,.sri-pack-toast article)[data-kind=success]{border-left-color:var(--ds-success)!important}
+body :is(.sri-auto-toast,.sri-pack-toast article)[data-kind=warning]{border-left-color:var(--ds-warning)!important}
+body :is(.sri-auto-toast,.sri-pack-toast article)[data-kind=error]{border-left-color:var(--ds-danger)!important}
+body #v20-reanalise .status-badge.s-danger{background:var(--ds-warning-bg)!important;color:var(--ds-warning)!important}
+body #v20-reanalise .status-badge.ra-dark-red{background:var(--ds-danger-bg)!important;color:var(--ds-danger)!important}
+body .dist-table .dist-critical-select.alto{background-color:var(--ds-warning-bg)!important;color:var(--ds-warning)!important}
+body .dist-table .dist-critical-select.baixo{background-color:var(--ds-success-bg)!important;color:var(--ds-success)!important}
+body #sri-boot-modal .sri-boot-card{font-family:var(--ds-font);background:var(--ds-surface);color:var(--ds-text);border-color:var(--ds-border);border-radius:var(--ds-radius-lg);box-shadow:var(--ds-dialog-shadow)}
+body #sri-boot-modal :is(h2,p,.sri-boot-help){color:var(--ds-text)}
+body #sri-boot-modal h2{font-size:var(--ds-title-md);font-weight:650}
+body #sri-boot-modal .sri-boot-symbol{background:var(--ds-info-bg);color:var(--ds-link)}
+body #sri-boot-modal .sri-boot-spinner{border-color:var(--ds-border);border-top-color:var(--ds-link);animation-duration:var(--ds-spin)}
+body #sri-boot-modal button{min-height:var(--ds-control);border-radius:var(--ds-radius-sm)}
+body #sri-boot-modal .sri-boot-secondary{background:var(--ds-surface);color:var(--ds-link);border-color:var(--ds-border)}
+body #sri-boot-modal button:focus-visible{outline:3px solid var(--ds-focus);outline-offset:2px}
+body .v5-app :is(.v20-nav-entry,.v5-rail-link){transition:background-color var(--ds-fast) ease,color var(--ds-fast) ease}
+body .v5-app .v20-nav-entry .v20-nav-icon svg{width:18px;height:18px}
+#v20-operator-view .vop-chart-legend span[style*="rgb(33, 100, 186)"]{border-color:var(--ds-chart-1)!important}
+#v20-operator-view .vop-chart-legend span[style*="rgb(21, 157, 145)"]{border-color:var(--ds-chart-2)!important}
+#v20-operator-view .vop-chart-legend span[style*="rgb(244, 119, 33)"]{border-color:var(--ds-chart-3)!important}
+#v20-operator-view .vop-chart-legend span[style*="rgb(181, 72, 99)"]{border-color:var(--ds-chart-4)!important}
+#v20-operator-view .vop-chart-legend span[style*="rgb(132, 103, 189)"]{border-color:var(--ds-chart-5)!important}
+html[data-sri-theme="dark"] #ra-modal .ra-modal-body{background:var(--ds-bg);color:var(--ds-text)}
+html[data-sri-theme="dark"] #ra-modal .ra-modern-head h2{color:var(--ds-on-brand)!important}
+
 /* Motion: preserve continuous progress/ticker behavior and close-event timing. */
 .v5-app .fade-in{animation-duration:var(--ds-enter)!important;animation-timing-function:var(--ds-ease)!important}
 .v5-app :is(.kpi-card,.v20-stat,.vop-kpi){animation-duration:var(--ds-layout);animation-timing-function:var(--ds-ease)}
