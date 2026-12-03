@@ -53,3 +53,64 @@
 @media(max-width:760px){#v20-operator-view .vop-kpis,#v20-operator-view .vop-quality,#v20-operator-view .vop-mini{grid-template-columns:repeat(2,minmax(0,1fr))}#v20-operator-view .vop-graphs{grid-template-columns:1fr}#v20-operator-view .vop-panel{padding:12px}#v20-operator-view .vop-tabs button{min-height:44px;flex:1 1 120px}#v20-operator-view .vop-filters .v20-field{flex:1 1 125px}#v20-operator-view .vop-kpi strong{font-size:21px}#v20-operator-view .vop-head h2{font-size:23px}}
 
 #v20-operator-view .vop-graphs svg{display:block;width:100%;max-height:190px;height:auto;margin:8px auto}#v20-operator-view .vop-chart-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0;font-size:10px;color:#344c66}#v20-operator-view .vop-chart-legend span{border-left:4px solid;padding-left:5px}#v20-operator-view .vop-graphs details summary{font-size:11px;color:#124179;cursor:pointer}#v20-operator-view .vop-graphs details table{min-width:250px}
+
+/* Pacote 7.3 — Visão do Operador V2: layout responsivo, sem alterar cálculos. */
+#v20-operator-view{container-type:inline-size}
+#v20-operator-view .vop-head{justify-content:flex-start;align-items:center;gap:14px;margin:12px 0 16px;padding:16px 18px;background:var(--ds-surface,#fff);border:1px solid var(--ds-border,#dce5ef);border-radius:14px;box-shadow:var(--ds-shadow,none)}
+#v20-operator-view .vop-head-icon{display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:13px;background:var(--ds-selected,#eaf2ff);color:var(--ds-link,#0b45b7)}
+#v20-operator-view .vop-head-icon svg{width:26px;height:26px}
+#v20-operator-view .vop-head-intro{min-width:0}
+#v20-operator-view .vop-head .eyebrow{color:var(--ds-link,#0b45b7);font-weight:750;letter-spacing:.09em}
+#v20-operator-view .vop-head h2{margin:4px 0!important}
+#v20-operator-view .vop-head p{margin:3px 0!important}
+#v20-operator-view .vop-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid var(--ds-border,#dce5ef);border-radius:12px;background:var(--ds-surface,#fff)}
+body #v20-operator-view .vop-tabs button.v20-button.secondary:not(.active):not([aria-current=page]){flex:1 1 130px;min-height:44px!important;background:var(--ds-subtle,#f5f8fd)!important;border:1px solid var(--ds-border,#dce5ef)!important;color:var(--ds-link,#0b45b7)!important}
+body #v20-operator-view .vop-tabs button.v20-button.secondary.active,body #v20-operator-view .vop-tabs button.v20-button.secondary[aria-current=page]{flex:1 1 130px;min-height:44px!important;background:var(--ds-brand,#0b45b7)!important;color:var(--ds-on-brand,#fff)!important;border:1px solid var(--ds-brand,#0b45b7)!important;box-shadow:inset 0 -3px var(--ds-accent,#ff7700)!important;font-weight:700!important}
+body #v20-operator-view .vop-tabs button.v20-button.secondary:hover:not(.active):not([aria-current=page]){background:var(--ds-selected,#eaf2ff)!important;border-color:var(--ds-focus,#0b45b7)!important}
+#v20-operator-view .vop-filter-panel>h3{margin-bottom:14px}
+body #v20-operator-view .vop-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px;align-items:end;background:transparent!important;box-shadow:none!important}
+#v20-operator-view .vop-filters .v20-field{min-width:0;margin:0}
+#v20-operator-view .vop-filter-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--ds-border,#dce5ef)}
+#v20-operator-view .vop-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#v20-operator-view .vop-kpis>.vop-kpi{min-height:112px;justify-content:flex-start;gap:6px}
+#v20-operator-view .vop-kpis>.vop-kpi>span{min-height:2.8em}
+#v20-operator-view .vop-kpis>.vop-kpi>strong{color:var(--ds-link,#0b45b7)}
+#v20-operator-view .vop-kpis>.vop-kpi>small{margin-top:auto}
+#v20-operator-view .vop-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#v20-operator-view .vop-summary>.vop-panel{margin:12px 0 0}
+#v20-operator-view .vop-roster-tools{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-top:14px}
+#v20-operator-view .vop-roster-count{flex:1 1 150px;color:var(--ds-muted,#52677f);font-weight:600;align-self:center}
+#v20-operator-view .vop-roster-tools .v20-field{flex:0 1 210px;margin:0;min-width:0}
+#v20-operator-view .vop-roster-tools .v20-field:last-child{flex-basis:100px}
+#v20-operator-view .vop-roster-wrap{max-height:min(620px,65vh);overflow:auto}
+#v20-operator-view .vop-summary .vop-roster-table{width:100%;min-width:520px;table-layout:fixed}
+#v20-operator-view .vop-roster-table th:first-child{width:44%;text-align:left}
+#v20-operator-view .vop-roster-table :is(th,td):not(:first-child){width:14%;text-align:center;font-variant-numeric:tabular-nums}
+#v20-operator-view .vop-roster-table th{position:sticky;top:0;z-index:2}
+#v20-operator-view .vop-roster-table td{vertical-align:middle}
+#v20-operator-view .vop-roster-table td:first-child small{max-width:none;overflow-wrap:anywhere;line-height:1.45}
+#v20-operator-view .vop-roster-table .vop-operator-link{padding:3px 0;max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:left}
+#v20-operator-view .vop-roster-table tr.vop-selected-row>td{background:var(--ds-selected,#eaf2ff)!important}
+#v20-operator-view .vop-roster-table tr.vop-selected-row>td:first-child{box-shadow:inset 3px 0 var(--ds-accent,#ff7700)}
+body #v20-operator-view .vop-roster-table .vop-operator-link.selected{background:transparent;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+#v20-operator-view .vop-roster-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-top:12px}
+#v20-operator-view .vop-roster-paging{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#v20-operator-view #vop-operator-detail{scroll-margin-top:16px}
+#v20-operator-view #vop-operator-detail:focus-visible{outline:2px solid var(--ds-focus,#0b45b7);outline-offset:3px}
+#v20-operator-view #vop-operator-detail .vop-mini{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#v20-operator-view .vop-graphs{gap:12px}
+@container (max-width:1000px){
+ #v20-operator-view .vop-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #v20-operator-view #vop-operator-detail .vop-mini{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:650px){
+ #v20-operator-view .vop-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #v20-operator-view .vop-graphs{grid-template-columns:minmax(0,1fr)}
+ #v20-operator-view .vop-roster-tools .v20-field{flex:1 1 140px}
+ #v20-operator-view .vop-roster-count{flex-basis:100%}
+ #v20-operator-view #vop-operator-detail .vop-mini{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:350px){
+ #v20-operator-view .vop-filters{grid-template-columns:minmax(0,1fr)}
+}
+@media print{#v20-operator-view .vop-roster-wrap{max-height:none;overflow:visible}#v20-operator-view .vop-roster-footer{display:none}}
