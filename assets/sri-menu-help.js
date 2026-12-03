@@ -1,6 +1,8 @@
 /* Operational guidance. No data reads or changes to access rules. */
 (()=>{'use strict';
 const guidance={
+ 'v20-reanalise':['Distribuição SAC Reanálise','Operação diária','Organiza os protocolos da frente de Reanálise e acompanha suas tratativas.','Selecione protocolos, confira operadores elegíveis e revise a prévia de distribuição antes de confirmar.','A distribuição é independente do SAC Retorno. Protocolos tratados ou concluídos na origem não podem ser redistribuídos.'],
+ priorities:['Central de Prioridades','Operação diária','Identifica demandas que exigem atenção conforme critérios de prazo e criticidade.','Use filtros e ordenação para localizar protocolos prioritários.','A fila é auxiliar e não altera a classificação original automaticamente.'],
  overview:['Gestão Operacional','Operação diária',
   'Apresenta a situação da carteira apurada, os prazos e as áreas que exigem atenção.',
   'Confira os dados de referência e aplique os filtros disponíveis antes de interpretar os cartões e gráficos. Use os detalhes para localizar os registros que compõem um indicador.',
@@ -75,6 +77,23 @@ const guidance={
   'O perfil e os vínculos operacionais controlam o que sua conta pode consultar ou alterar. Procure a gestão caso identifique uma informação cadastral incorreta.']
 };
 const contextual={
+ 'reports:ra-period':['Resultados por período · Reanálise','Consulte carteira por abertura, tratativas por data de conclusão, procedência e criticidade. As referências não são intercambiáveis.'],
+ 'reports:ra-productivity':['Produtividade · Reanálise','Consulte produção por operador ou horário; o tempo médio é contado da abertura até a tratativa.'],
+ 'reports:ra-movements':['Movimentações · Reanálise','Consulte eventos de distribuição e redistribuição e lotes importados; eventos e protocolos distintos são medidas diferentes.'],
+ 'reports:ra-pdf':['Relatórios e exportações · Reanálise','Escolha um relatório e confira o recorte. PDF e Excel usam a mesma prévia, incluindo as linhas além da página atual.'],
+ 'reports:reanalise':['SAC Reanálise','Consulte os resultados da operação de Reanálise, incluindo procedência e indicadores disponíveis. Confira o período e o recorte.'],
+ 'overview:consolidado':['Visão Consolidada','Compare os painéis das duas frentes sem somar automaticamente protocolos de bases diferentes.'],
+ 'overview:retorno':['SAC Retorno','Consulte prazos, volumes e indicadores da base apurada do Retorno.'],
+ 'overview:reanalise':['SAC Reanálise','Consulte indicadores da operação independente de Reanálise.'],
+ 'vop:Resumo':['Resumo','Confira a carteira atual e os indicadores do período selecionado.'],
+ 'vop:Produtividade':['Produtividade','Compare protocolos trabalhados e concluídos no período.'],
+ 'vop:Qualidade':['Qualidade','Consulte sinais operacionais e auditorias disponíveis; não equivalem automaticamente a uma nota de qualidade.'],
+ 'vop:Carteira detalhada':['Carteira detalhada','Consulte os protocolos atribuídos e as pendências do recorte.'],
+ 'vop:Histórico':['Histórico','Consulte movimentações e tratativas registradas no período.'],
+ 'import:retorno':['SAC Retorno','Importe e confira as bases SAC e ATIVO.'],
+ 'import:reanalise':['SAC Reanálise','Importe a base independente de Reanálise e confira as ocorrências.'],
+ 'import:historico':['Histórico','Consulte as rodadas e os resultados de importação.'],
+ 'import:seguranca':['Segurança e backup','Use os controles de contingência autorizados.'],
  'distribution:protocols':['Distribuir protocolos','Filtre, selecione e revise os responsáveis. As tratativas são sincronizadas automaticamente e também pelo botão Atualizar protocolos.'],
  'distribution:manager':['Visão gerencial','Use os indicadores para conferir cobertura, responsáveis e composição da distribuição no recorte selecionado. Observe os totais e as unidades informadas.'],
  'distribution:followup':['Acompanhamento','Confira a situação das carteiras publicadas e as tratativas disponíveis. Utilize a referência de data e equipe para interpretar os resultados.'],
@@ -103,13 +122,13 @@ const contextual={
 };
 const mounted=new Map();
 function node(tag,text,parent){const el=document.createElement(tag);if(text)el.textContent=text;parent?.append(el);return el;}
-function contextFor(id,root){if(id==='distribution')return 'distribution:'+(root.querySelector('.dist-pane.active')?.id.replace('dist-pane-','')||'protocols');if(id==='details')return 'details:'+(root.querySelector('.v46-pane.active')?.id.replace('v46-pane-','')||'records');if(id==='intelligence')return 'intelligence:'+(root.querySelector('.v49-pane.active')?.id.replace('v49-pane-','')||'bko');if(id==='reports')return 'reports:'+(root.dataset.layoutView||'pdf');if(id==='v20-settings')return 'settings:'+(root.dataset.layoutSettings==='monitor'?'monitor':document.body.dataset.sriSettingsPage||'users');return '';}
+function contextFor(id,root){if(id==='overview')return 'overview:'+ (root.querySelector('.sri-overview-tab.active')?.id.replace('sri-overview-tab-','')||'consolidado');if(id==='v20-operator-view')return 'vop:'+ (root.querySelector('[data-vop-tab].active')?.dataset.vopTab||root.querySelector('[data-vop-tab][aria-selected=true]')?.dataset.vopTab||'Resumo');if(id==='import')return 'import:'+ (root.querySelector('#sri-ic-tabs [aria-selected=true]')?.id.replace('sri-ic-tab-','')||'retorno');if(id==='distribution')return 'distribution:'+(root.querySelector('.dist-pane.active')?.id.replace('dist-pane-','')||'protocols');if(id==='details')return 'details:'+(root.querySelector('.v46-pane.active')?.id.replace('v46-pane-','')||'records');if(id==='intelligence')return 'intelligence:'+(root.querySelector('.v49-pane.active')?.id.replace('v49-pane-','')||'bko');if(id==='reports')return root.dataset.reportOperation==='reanalise'?'reports:ra-'+(root.querySelector('#sri-reports-reanalise')?.dataset.reportView||'period'):'reports:'+(root.dataset.layoutView||'pdf');if(id==='v20-settings')return 'settings:'+(root.dataset.layoutSettings==='monitor'?'monitor':document.body.dataset.sriSettingsPage||'users');return '';}
 window.sriInstallMenuHelp=()=>{
  if(!window.sriBindInfoPopover)return;
  for(const [id,base] of Object.entries(guidance)){
   if(id==='v20-mine-history'||id==='v20-operator-pending')continue;
   const root=document.getElementById(id);if(!root){const old=mounted.get(id);if(old){old.api.destroy();old.box.remove();mounted.delete(id);}continue;}
-  const heading=id==='v20-mine'?(document.querySelector('#sri-wallet-header h3')||root.querySelector('h2')):root.querySelector(':scope > .sri-module-header h2,:scope > .sri-module-header h3,:scope > .section-heading h2,:scope > .go-head h2,:scope > h2');
+  const heading=id==='v20-mine'?(document.querySelector('#sri-wallet-header h3')||root.querySelector('h2')):root.querySelector(':scope > .sri-standard-header h2,:scope > .sri-standard-header h3,:scope > .sri-module-header h2,:scope > .sri-module-header h3,:scope > .section-heading h2,:scope > .go-head h2,:scope > h2');
   let state=mounted.get(id);
   if(!heading){if(state){state.api.destroy();state.box.remove();state.button.remove();mounted.delete(id);}continue;}
   if(state&&(!state.button.isConnected||state.heading!==heading)){state.api.destroy();state.box.remove();state.button.remove();mounted.delete(id);state=null;}

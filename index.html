@@ -9,7 +9,7 @@
 <meta name="description" content="SAC Retorno Intelligence 2.0 — gestão de apurações, distribuição de carteiras, tratativas, indicadores e relatórios."/>
 <meta name="robots" content="noindex,nofollow"/>
 <meta name="application-name" content="SAC Retorno Intelligence 2.0"/>
-<meta name="sri-release-package" content="pacote-03-20261125"/>
+<meta name="sri-release-package" content="clean-experience-v5.1-20261203"/>
 <style>
 :root{--navy:#0B45B7;--navy2:#08368E;--teal:#145DDF;--cyan:#2D74E8;--blue:#0B45B7;--purple:#FF6A00;--orange:#FF8B00;--red:#FF2B45;--yellow:#FFC928;--ink:#17314E;--muted:#748399;--line:#E3EAF3;--bg:#F5F8FD;--card:#FFFFFF;--shadow:0 12px 34px rgba(11,69,183,.08);--radius:18px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:"OpenAI Sans",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}a{color:inherit;text-decoration:none}svg{display:block}::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#c9d4df;border-radius:20px}
@@ -1806,6 +1806,40 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 @media print{#sri-import-ticker{display:none!important}}
 </style>
 <link rel="stylesheet" href="/assets/sri-operator-view.css?v=20261203-03">
+<style id="sri-ui-refinement-hml">
+.v5-app .topbar{margin-bottom:16px!important;gap:10px}
+.v5-app .topbar>#sri-import-ticker{min-width:0;flex:1 1 280px;max-width:none}
+.v5-app .topbar>.top-right{flex:0 0 auto;gap:7px}
+.v5-app .topbar>.v5-top-identity{flex:0 1 auto;min-width:0}
+.v5-app .v5-top-name,.v5-app .v5-top-subtitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v5-app .main>.tab-content.active{margin-top:0!important}
+.v5-app #v20-operator-view .vop-head{margin-top:0!important}
+.v5-app .main>.footer{padding-top:24px}
+#sri-system-status{position:relative;flex:none;color:#17653c;font-size:11px;font-weight:700;z-index:25}
+#sri-system-status summary{display:flex;align-items:center;gap:7px;list-style:none;cursor:pointer;min-height:36px;padding:0 10px;border:1px solid #dce6e1;border-radius:9px;background:#f3faf6;white-space:nowrap}
+#sri-system-status summary::-webkit-details-marker{display:none}
+#sri-system-status summary:focus-visible{outline:2px solid #0b45b7;outline-offset:2px}
+#sri-system-status .sri-status-dot{width:8px;height:8px;flex:none;border-radius:50%;background:currentColor}
+#sri-system-status .sri-status-chevron{font-size:12px}
+#sri-system-status[data-kind=syncing],#sri-system-status[data-kind=checking]{color:#164584}
+#sri-system-status[data-kind=pending],#sri-system-status[data-kind=error]{color:#854b13}
+#sri-system-status[data-kind=offline]{color:#a32935}
+#sri-system-status[data-kind=session]{color:#516376}
+#sri-system-status:not([data-kind=online]) summary{background:#f7f9fc;border-color:#dce5ef}
+#sri-system-status .sri-system-status-panel{position:absolute;top:calc(100% + 8px);right:0;width:min(300px,calc(100vw - 24px));padding:12px;display:grid;gap:8px;border:1px solid #dce5ef;border-radius:12px;background:#fff;color:#17314e;box-shadow:0 12px 28px #17314e24}
+#sri-system-status:not([open]) .sri-system-status-panel{display:none}
+#sri-system-status .sri-system-status-panel small{font-size:11px;color:#61748b;line-height:1.5;font-weight:500;white-space:normal}
+#sri-system-status .sri-system-status-panel .top-chip{display:flex!important;white-space:normal}
+#sri-system-status #sri-startup-status:not([hidden]){max-width:none!important}
+
+@media(max-width:1250px) and (min-width:761px){.v5-app .topbar>#sri-import-ticker{flex:1 0 100%;max-width:100%}}
+@media(max-width:760px){.v5-app .topbar{gap:6px!important}.v5-app .topbar>.top-right{max-width:150px;gap:4px}.v5-app .topbar>.v5-top-identity{min-width:0}#sri-system-status summary{min-height:32px;padding:0 6px;gap:4px;font-size:10px}#sri-system-status .sri-status-chevron{display:none}#sri-system-status .sri-system-status-panel{right:0}}
+@media print{#sri-system-status{display:none!important}}
+</style>
+<link rel="stylesheet" href="/assets/sri-standard-header.css?v=20261203-02"/>
+<link rel="stylesheet" href="/assets/sri-common-controls.css?v=20261203-03"/>
+<link rel="stylesheet" href="/assets/sri-report-standard.css?v=20261203-v5-search"/>
+<link rel="stylesheet" href="/assets/sri-clean-shell.css?v=20261203-v5b"/>
 </head>
 <body>
 <div id="sri-boot-modal" role="dialog" aria-modal="true" aria-labelledby="sri-boot-title" aria-describedby="sri-boot-message" tabindex="-1" data-state="loading" hidden>
@@ -1847,7 +1881,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
  <span class="sri-ticker-item" id="sri-ticker-ra" hidden><span>ÚLTIMA IMPORTAÇÃO SAC REANÁLISE</span><strong id="sri-ticker-ra-time">—</strong></span></div>
  <div class="sri-ticker-group" id="sri-ticker-copy" aria-hidden="true" inert></div></div></div>
  <button type="button" id="sri-ticker-pause" aria-label="Pausar letreiro" aria-pressed="false" title="Pausar letreiro">Ⅱ</button>
- </div><div class="top-right"><div id="sri-startup-status" class="sri-startup-status" hidden><span id="sri-startup-message" role="status" aria-live="polite"></span><button id="sri-startup-retry" type="button" hidden>Tentar novamente</button></div><div class="top-chip" id="sri-connection-chip" data-connection="checking" title="Verificando a conexão com o sistema"><span class="privacy-dot" style="margin-right:0"></span><span id="connection-text" role="status" aria-live="polite">Verificando...</span></div></div></header>
+ </div><div class="top-right"><details id="sri-system-status"><summary id="sri-system-status-summary"><span class="sri-status-dot" aria-hidden="true"></span><span id="sri-system-status-label" role="status" aria-live="polite">Verificando…</span><span class="sri-status-chevron" aria-hidden="true">⌄</span></summary><div class="sri-system-status-panel"><strong>Status do sistema</strong><small id="sri-status-mode">Conexão e sincronização</small><div id="sri-startup-status" class="sri-startup-status" hidden><span id="sri-startup-message" role="status" aria-live="polite"></span><button id="sri-startup-retry" type="button" hidden>Tentar novamente</button></div><div class="top-chip" id="sri-connection-chip" data-connection="checking" title="Verificando a conexão com o sistema"><span class="privacy-dot" style="margin-right:0"></span><span id="connection-text" role="status" aria-live="polite">Verificando...</span></div><small id="sri-system-status-info"></small></div></details></div></header>
 <section class="hero"><div class="hero-copy"><div class="eyebrow">CENTRAL DE MONITORAMENTO • HAPVIDA</div><h1>SAC Retorno Intelligence</h1><p>SAC + ATIVO: indicadores, prioridades e distribuição em uma única ferramenta.</p></div><div class="hero-actions" id="hero-actions"><button class="btn btn-white" id="hero-upload"><span class="i" data-icon="upload"></span> Importar novas bases</button></div></section>
 <div aria-label="Filtros e ações dos painéis analíticos" id="global-controls">
 <div class="toolbar v114-toolbar"><div class="toolbar-left"><span class="mini-pill demo" id="source-pill">SEM DADOS</span><div class="summary-status" id="status-text">Nenhuma extração processada</div></div><details class="v114-filter-details" id="v114-filter-details"><summary><span class="v114-filter-summary">Filtros gerais <span aria-hidden="true" class="v114-filter-chevron">⌄</span></span><span class="v114-filter-description">Operadora · Área · Canal · Fila</span></summary><div class="toolbar-right"><div class="field multi-field"><label>Operadora</label><div class="multi-select" data-placeholder="Todas as operadoras" id="f-bko"></div></div><div class="field multi-field"><label>Área</label><div class="multi-select" data-placeholder="Todas as áreas" id="f-area"></div></div><div class="field multi-field"><label>Canal</label><div class="multi-select" data-placeholder="Todos os canais" id="f-canal"></div></div><div class="field multi-field"><label>Fila</label><div class="multi-select" data-placeholder="Todas as filas" id="f-fila"></div></div><div class="field-date"><label for="ref-date">Data-base</label><input disabled="" id="ref-date" type="date"/></div><button class="btn btn-ghost" id="clear-filters" title="Limpar todos os filtros do sistema"><span class="i" data-icon="refresh"></span> Limpar filtros gerais</button></div></details></div>
@@ -2108,22 +2142,22 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <div aria-label="Tipo de relatório" class="v55-report-grid" id="v55-report-kinds" role="radiogroup"><div class="sri-report-category" role="presentation">Relatório consolidado</div><label class="v55-report-option"><input checked="" name="v55-kind" type="radio" value="completo"/><span><b>Relatório completo</b><small>Todos os relatórios disponíveis em um PDF</small></span></label><div class="sri-report-category" role="presentation">Gestão e operação</div><label class="v55-report-option"><input name="v55-kind" type="radio" value="gestao"/><span><b>Gestão Operacional</b><small>Carteira, SLAs e riscos</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="prioridades"/><span><b>Central de Prioridades</b><small>Vencimentos, D6 e backlog</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="distribuicao"/><span><b>Distribuição</b><small>Carteira distribuída e tratativas</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="carteira"/><span><b>Carteira por Operador</b><small>Supervisores e operadores</small></span></label><div class="sri-report-category" role="presentation">Análise e qualidade</div><label class="v55-report-option"><input name="v55-kind" type="radio" value="inteligencia"/><span><b>Inteligência e Tendências</b><small>BKO, áreas e evolução</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="qualidade"/><span><b>Base e Qualidade</b><small>Auditoria e processamento</small></span></label><label class="v55-report-option"><input name="v55-kind" type="radio" value="retornos"/><span><b>Retornos da Filial</b><small>Eventos FILIAL → CD_STATUS 12</small></span></label><div class="sri-report-category" role="presentation">Histórico e fechamento</div><label class="v55-report-option"><input name="v55-kind" type="radio" value="historico"/><span><b>Histórico do Dia</b><small>Rodadas por horário e suas alterações</small></span></label></div>
 </div>
 <div class="v55-right-panel">
-<h3 class="v55-section-title">2 · Escolha os dados de referência</h3>
+<h3 class="v55-section-title">2 · Filtros e referência dos dados</h3><div class="sri-report-reference-grid">
 <div class="v55-inputrow"><label for="v55-source">Origem dos dados</label><select id="v55-source"><option value="current">Última extração processada (carteira atual)</option><option value="history">Extração anterior (histórico local ou Supabase)</option></select></div>
 <div hidden="" id="v55-history-fields">
 <div class="v55-inputrow"><label for="v55-day">Data da importação</label><select id="v55-day"></select></div>
 <div class="v55-inputrow"><label for="v55-snapshot">Horário da importação</label><select id="v55-snapshot"></select></div>
 </div>
 <div class="v55-inputrow"><label for="v55-format">Formato de saída</label><select id="v55-format"><option value="a4">PDF A4 — relatório operacional e gerencial</option><option value="slides">PDF 16:9 — apresentação executiva</option></select></div>
-<div aria-live="polite" class="v55-extraction" id="v55-extraction-meta"></div>
+</div><div aria-live="polite" class="v55-extraction" id="v55-extraction-meta"></div>
 <div aria-live="polite" class="v55-note" id="v55-history-warning">Os dados detalhados dos protocolos são gerados exclusivamente a partir da carteira atual.</div>
 </div>
 </div>
-<div class="sri-p03-report-tools"><button type="button" class="btn btn-ghost" id="sri-p03-report-preview">Prévia dos indicadores</button><button type="button" class="btn btn-ghost" id="sri-p03-report-csv">Exportar indicadores agregados (CSV)</button></div><div id="sri-p03-report-preview-body" class="card-body" hidden></div><details class="card-body" id="sri-p03-compare"><summary><b>Comparativo entre extrações históricas</b></summary><p class="mini-explain">Compare duas fotos agregadas da carteira integral. Variação de estoque não equivale a produtividade ou resolução.</p><div class="sri-p03-report-tools"><label>Extração anterior<select id="sri-p03-compare-a"></select></label><label>Extração posterior<select id="sri-p03-compare-b"></select></label><button type="button" class="btn btn-ghost" id="sri-p03-compare-run">Comparar</button><button type="button" class="btn btn-ghost" id="sri-p03-compare-csv">Exportar CSV</button></div><div id="sri-p03-compare-result" role="status"></div></details><div class="v194-report-block"><div><strong>Fechamento diário da distribuição · Supervisor e Operadores</strong><p>Relatório analítico completo por equipe, status, resolutividade e histórico de movimentações; disponível também em PDF e Excel.</p></div><button class="v194-launch" id="v194-from-reports" type="button">Abrir Fechamento Diário</button></div>
+<div class="sri-p03-report-tools"><button type="button" class="btn btn-ghost" id="sri-p03-report-preview">Prévia dos indicadores</button><button type="button" class="btn btn-ghost" id="sri-p03-report-csv">Exportar indicadores agregados (CSV)</button><button type="button" class="btn btn-ghost" id="sri-report-summary-xlsx">Exportar indicadores agregados (Excel)</button></div><div id="sri-p03-report-preview-body" class="card-body" hidden></div><details class="card-body" id="sri-p03-compare"><summary><b>Comparativo entre extrações históricas</b></summary><p class="mini-explain">Compare duas fotos agregadas da carteira integral. Variação de estoque não equivale a produtividade ou resolução.</p><div class="sri-p03-report-tools"><label>Extração anterior<select id="sri-p03-compare-a"></select></label><label>Extração posterior<select id="sri-p03-compare-b"></select></label><button type="button" class="btn btn-ghost" id="sri-p03-compare-run">Comparar</button><button type="button" class="btn btn-ghost" id="sri-p03-compare-csv">Exportar CSV</button></div><div id="sri-p03-compare-result" role="status"></div></details><div class="v194-report-block"><div><strong>Fechamento diário da distribuição · Supervisor e Operadores</strong><p>Relatório analítico completo por equipe, status, resolutividade e histórico de movimentações; disponível também em PDF e Excel.</p></div><button class="v194-launch" id="v194-from-reports" type="button">Abrir Fechamento Diário</button></div>
 <div class="v55-runbar"><p>Os PDFs mostram a data/hora identificada nos arquivos SAC e ATIVO, o horário do processamento e a geração do documento. Se o horário da extração não estiver no nome dos arquivos, aparecerá “não identificado”.</p><button class="btn btn-primary" id="v55-generate" type="button"><span class="i" data-icon="download"></span> Gerar relatório em PDF</button></div>
 </div>
 </section>
-<footer class="footer"><span>SAC Retorno Intelligence</span></footer>
+
 <section class="tab-content fade-in v20-tab" id="v20-mine"><div class="v20-between"><div><div class="eyebrow">ÁREA DO OPERADOR</div><h2 class="v20-hero-title">Minha Carteira</h2><p class="v20-muted">Consulte seus protocolos, registre as tratativas e acompanhe as pendências da sua carteira.</p></div><button class="v20-button secondary" data-v20="mineRefresh">Atualizar visão</button></div><div id="v20-mine-body"></div></section>
 <section class="tab-content fade-in v20-tab" id="v20-operator-view" aria-label="Visão do Operador"></section>
 <section class="tab-content fade-in v20-tab" id="v20-daily-performance" aria-label="Desempenho diário"><div class="eyebrow">ACOMPANHAMENTO E RESULTADOS</div><h2 class="v20-hero-title">Desempenho diário</h2><div class="v20-panel"><p role="status">Aguardando a inicialização do módulo.</p><button type="button" class="v20-button secondary" onclick="if(window.sriDailyPerformanceOpen)window.sriDailyPerformanceOpen();else location.reload()">Tentar novamente</button></div></section>
@@ -2158,6 +2192,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
  </div>
 </div>
 
+<footer class="footer"><span>SAC Retorno Intelligence</span></footer>
 </main></div>
 <div aria-hidden="true" aria-label="Detalhes do protocolo" aria-modal="true" class="modal-backdrop" id="record-modal" role="dialog">
 <div class="modal-body"><div class="modal-head"><div><div class="eyebrow" style="color:#FF8B00">Registro operacional</div><h2 id="modal-title" style="margin:8px 0 0;font-size:20px;color:#1a3b57">Protocolo</h2></div><button aria-label="Fechar" class="modal-close" id="modal-close">×</button></div><div id="modal-record-content"></div><p class="mini-explain">A visualização apresenta apenas dados operacionais e não exibe telefone, e-mail ou nome do beneficiário.</p></div>
@@ -2224,7 +2259,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <div class="v59-actions"><button id="v59-all-supervisors" type="button">Adicionar todos os supervisores</button><button id="v59-add-current" type="button">Adicionar toda a equipe exibida</button><button id="v59-clear-selection" type="button">Limpar operadores</button></div>
 <div class="v511-list-info"><strong id="v511-visible-count">Operadores cadastrados</strong><span>↓ Role esta lista para visualizar todos os operadores.</span></div>
 <div aria-label="Lista de operadores por supervisor" class="v59-group-list" id="v59-operator-groups" role="region" tabindex="0"></div>
-<div class="v59-bottom"><div><strong id="v59-selected-summary">0 operadores escolhidos</strong><span id="v59-distribution-preview">Selecione os protocolos na tabela para conferir a divisão.</span></div><div class="v59-footer-actions"><button id="v59-cancel-selector" type="button">Cancelar</button><button id="v59-confirm-selector" type="button">Confirmar operadores</button></div></div>
+<div id="v59-assign-preview" class="sri-assign-preview" aria-live="polite"></div><div class="v59-bottom"><div><strong id="v59-selected-summary">0 operadores escolhidos</strong><span id="v59-distribution-preview">Selecione os protocolos na tabela para conferir a divisão.</span></div><div class="v59-footer-actions"><button id="v59-cancel-selector" type="button">Cancelar</button><button id="v59-confirm-selector" type="button">Confirmar operadores</button></div></div>
 </div>
 </div>
 <!-- v5.10 — Exclusão protegida do cadastro ativo de operadores -->
@@ -4756,6 +4791,7 @@ document.getElementById('sri-p03-report-favorites').onclick=e=>{p03FavoritesOnly
 document.getElementById('sri-p03-report-favorite').onclick=()=>{p03ReadReportFavorites();const k=v55ReportChosen();p03ReportFavorites=p03ReportFavorites.includes(k)?p03ReportFavorites.filter(v=>v!==k):[...p03ReportFavorites,k];try{localStorage.setItem('sri.p03.reportFavorites:'+p03ReportFavoriteScope,JSON.stringify(p03ReportFavorites))}catch{}p03ReportCatalog();};
 document.getElementById('v55-report-kinds').addEventListener('change',p03ReportCatalog);
 document.getElementById('sri-p03-report-preview').onclick=p03ReportPreview;
+ document.getElementById('sri-report-summary-xlsx').onclick=()=>{const d=p03ReportMetrics();if(!d){v2Toast('Selecione uma extração disponível.');return;}try{window.sriReportDocument.excel({operation:'SAC Retorno',title:'Indicadores agregados da extração',context:d.meta.mode+' · '+d.meta.reference,generated:new Date().toLocaleString('pt-BR'),scope:'Mesma prévia agregada; não equivale ao relatório detalhado em PDF.',sections:[{title:'Indicadores da fonte',subtitle:'Valores da extração selecionada.',kpis:d.values,tables:[]}]},'SAC_RETORNO_INDICADORES.xlsx')}catch(e){v2Toast(e.message)}};
 document.getElementById('sri-p03-report-csv').onclick=()=>{const d=p03ReportMetrics();if(!d){v2Toast('Selecione uma extração disponível.');return;}csvDownload([['Fonte',p03CsvCell(d.meta.mode)],['Referência',p03CsvCell(d.meta.reference)],['Processado',p03CsvCell(d.meta.processed)],['Indicador','Quantidade'],...d.values.map(([k,v])=>[k,v??'Não disponível'])],'indicadores_relatorio.csv');};
 function p03CompareOptions(){const list=v55AvailableHistory().sort((a,b)=>new Date(a.h.timestamp)-new Date(b.h.timestamp));for(const id of ['sri-p03-compare-a','sri-p03-compare-b']){const el=document.getElementById(id),old=el.value;el.replaceChildren(new Option('Selecione uma extração',''));for(const {h,index} of list)el.add(new Option(new Date(h.timestamp).toLocaleString('pt-BR')+' · '+fmt.format(h.total??0)+' registros',String(index)));if([...el.options].some(o=>o.value===old))el.value=old;}}
 function p03CompareData(){const a=document.getElementById('sri-p03-compare-a').value,b=document.getElementById('sri-p03-compare-b').value;if(!a||!b)return null;const x=v55HistoryAt(a),y=v55HistoryAt(b);if(!x||!y||new Date(x.timestamp)>=new Date(y.timestamp))return null;return {x,y,rows:[['Linhas monitoradas','total'],['Protocolos únicos','unique'],['SAC Retorno','ret'],['WhatsSAC','what'],['Vence hoje','d7'],['D6','d6'],['Backlog SAC Retorno','backlog'],['Fila crítica','crit']].map(([label,k])=>{const v=x[k],w=y[k],valid=typeof v==='number'&&typeof w==='number'&&Number.isFinite(v)&&Number.isFinite(w);return [label,v??null,w??null,valid?w-v:null,valid&&v!==0?100*(w-v)/v:null];})};}
@@ -4978,6 +5014,7 @@ function v59DrawOperatorGroups(){
  const actual=[...v59DraftOperators].filter(id=>all.some(o=>o.id===id));
  document.getElementById('v59-selected-summary').textContent=`${actual.length} operadores escolhidos`;
  const n=distState.selected.size,base=actual.length?Math.floor(n/actual.length):0,extra=actual.length?n%actual.length:0;
+ const preview=document.getElementById('v59-assign-preview');if(preview){const chosen=distState.rows.filter(r=>distState.selected.has(r.id));const existing=chosen.filter(r=>distAssignments[r.id]?.opId).length;preview.innerHTML=actual.length?'<strong>Conferência estimada · carteira carregada</strong><div class="sri-assign-metrics"><div>Selecionados<strong>'+fmt.format(n)+'</strong></div><div>Sem atribuição<strong>'+fmt.format(chosen.length-existing)+'</strong></div><div>Já atribuídos<strong>'+fmt.format(existing)+'</strong></div></div><div class="sri-assign-table"><table><thead><tr><th>Operador</th><th>Atual</th><th>Divisão prevista</th></tr></thead><tbody>'+actual.map((id,i)=>'<tr><td>'+safe(distOperator(id)?.name||id)+'</td><td>'+fmt.format(loadByOp.get(id)||0)+'</td><td>'+fmt.format(base+(i<extra?1:0))+'</td></tr>').join('')+'</tbody></table></div><small>A confirmação respeita as permissões e os bloqueios da atribuição vigente.</small>':'';}
  document.getElementById('v59-distribution-preview').textContent=actual.length?`${fmt.format(n)} protocolos marcados · ${actual.length} operadores · ${base} ou ${base+(extra?1:0)} protocolos por pessoa`:'Escolha um ou mais operadores habilitados.';
 }
 function v59OpenOperatorModal(){v59DraftOperators=new Set(v59ValidatedSelection());document.getElementById('v59-operator-search').value='';document.getElementById('v59-supervisor-filter').value='all';v59ModalOpen=true;v59DrawOperatorGroups();const node=document.getElementById('v59-operator-modal');node.classList.add('show');node.setAttribute('aria-hidden','false');document.getElementById('v59-operator-search').focus()}
@@ -6080,6 +6117,7 @@ function visibleNavigation(){buildNav();
 let sriAuthClientPromise=null;
 let sriRegisterMode=false;
 async function sriClient(){
+
  if(sriAuthClientPromise)return sriAuthClientPromise;
  sriAuthClientPromise=(async()=>{
   if(!window.supabase?.createClient)throw Error('Biblioteca Supabase indisponível. Verifique a conexão de internet.');
@@ -8492,24 +8530,24 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-integrated-improvements.js?v=20261130-01"></script>
 <script src="/assets/sri-cloud-treatments.js?v=20261202-09"></script>
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261125-03"></script>
-<script defer src="/assets/sri-pacote03.js?v=20261127-01"></script>
+<script defer src="/assets/sri-pacote03.js?v=20261203-v4b"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
 <script defer src="/assets/sri-p03-reporting.js?v=20261202-09"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
 <script defer src="/assets/sri-operator-view.js?v=20261203-03"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261202-09">
-<script defer src="/assets/sri-layout-clarity.js?v=20261202-09"></script>
+<script defer src="/assets/sri-layout-clarity.js?v=20261203-v4"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
-<script defer src="/assets/sri-menu-help.js?v=20261203-01"></script>
+<script defer src="/assets/sri-menu-help.js?v=20261203-v4"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise.css?v=20261202-05">
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261202-01">
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
-<script defer src="/assets/sri-reanalise-reports.js?v=20261202-09"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261203-01"></script>
+<script defer src="/assets/sri-reanalise-reports.js?v=20261203-v4b"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261203-ui3"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 <script id="sri-import-ticker-script">
 (function(){
@@ -8552,5 +8590,35 @@ refresh();
 })();
 </script>
 <link rel="stylesheet" href="/assets/sri-design-system.css?v=20261203-03">
+<script id="sri-ui-refinement-script">
+(()=>{'use strict';
+const init=()=>{
+ const main=document.querySelector('.main'),footer=main?.querySelector(':scope>.footer');
+ if(main&&footer){const move=()=>{if(main.lastElementChild!==footer)main.append(footer)};move();new MutationObserver(move).observe(main,{childList:true});}
+ const group=document.getElementById('sri-system-status'),chip=document.getElementById('sri-connection-chip'),startup=document.getElementById('sri-startup-status'),label=document.getElementById('sri-system-status-label'),info=document.getElementById('sri-system-status-info');
+ if(!group||!chip||!startup||!label)return;
+ const render=()=>{
+  const connection=chip.dataset.connection||'checking',state=startup.hidden?'':startup.dataset.state;
+  let kind=connection,text={online:'Online',checking:'Verificando…',syncing:'Sincronizando',pending:'Sincronização pendente',offline:'Sem conexão',session:'Sessão necessária'}[connection]||'Verificando…';
+  if(connection!=='offline'&&connection!=='session'){
+   if(state==='error'){kind='error';text='Sincronização pendente';}
+   else if(state==='loading'||state==='slow'){kind='syncing';text='Sincronizando';}
+   else if(connection==='online'&&state==='ready'){text='Online · Sincronizado';}
+  }
+  group.dataset.kind=kind;if(label.textContent!==text)label.textContent=text;
+  if(info)info.textContent=chip.title;
+ };
+ new MutationObserver(render).observe(chip,{attributes:true,attributeFilter:['data-connection','title'],childList:true,subtree:true});
+ new MutationObserver(render).observe(startup,{attributes:true,attributeFilter:['hidden','data-state'],childList:true,subtree:true});
+ document.addEventListener('click',e=>{if(group.open&&!group.contains(e.target))group.open=false;});
+ group.addEventListener('keydown',e=>{if(e.key==='Escape'){group.open=false;group.querySelector('summary')?.focus();}});
+ render();
+};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
+<script defer src="/assets/sri-standard-header.js?v=20261203-02"></script>
+<script defer src="/assets/sri-common-controls.js?v=20261203-v4"></script>
+<script defer src="/assets/sri-report-document.js?v=20261203-v4"></script>
+<script defer src="/assets/sri-clean-shell.js?v=20261203-v5"></script>
 </body>
 </html>

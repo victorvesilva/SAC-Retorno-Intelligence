@@ -14,7 +14,9 @@ const titles={gerencial:'Gerencial SAC Reanálise',produtividade:'Produtividade 
 const descriptions={gerencial:'Carteira, pendências, tratativas e percentual',produtividade:'Produção, carteira e tempo médio por operador',procedencias:'Áreas responsáveis e participação',improcedencias:'Logins SIGO e justificativas',criticidade:'Pendências por faixa e vencimento',horario:'Aberturas e tratativas por hora',distribuicao:'Atribuições e movimentações',importacoes:'Extrações, novos, atualizados e conflitos',fechamento:'Consolidado de atividade por dia',completo:'Todos os relatórios no mesmo documento'};
 const kinds=Object.keys(titles).filter(k=>k!=='completo');
 const allowed=new Set(['admin','manager','supervisor','assistant']);
-let model=null,data=null,epoch=0,request=0,host=null;
+let model=null,data=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map();
+const reportViews=[['period','Resultados por período',['gerencial','procedencias','improcedencias','criticidade']],['pdf','Relatórios e exportações',['completo',...kinds.filter(k=>k!=='fechamento')]],['productivity','Produtividade',['produtividade','horario']],['movements','Movimentações',['distribuicao','importacoes']]];
+const viewSelections={period:'gerencial',pdf:'completo',productivity:'produtividade',movements:'distribuicao'};
 const inPeriod=(v,f)=>{const d=day(v);return !!d&&(!f.from||d>=f.from)&&(!f.to||d<=f.to)};
 const closed=r=>norm(r.source?.['Status Fechamento']).startsWith('CONCLUIDO')||!!r.source?.['Data Conclusão'];
 const pending=r=>!r.treated_at&&!closed(r);
@@ -71,7 +73,7 @@ function status(msg){const el=$('ra-report-message');if(el)el.textContent=msg}
 function setActions(ok){for(const id of ['ra-report-print','ra-report-xlsx'])if($(id))$(id).disabled=!ok}
 function reset(){
  epoch++;request++;model=null;data=null;
- if(host){host.replaceChildren();host=null}
+ if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',pdf:'completo',productivity:'produtividade',movements:'distribuicao'});pagesByTable.clear();
 }
 function fieldOptions(id,items,label){
  const el=$(id);if(!el)return;const prior=el.value;
@@ -84,19 +86,27 @@ function filterLabel(f){
  const val=id=>$(id)?.selectedOptions?.[0]?.textContent||'Todos';
  return 'Período: '+(f.from||'sem início')+' até '+(f.to||'sem fim')+' · Operadora: '+val('ra-report-operadora')+' · Supervisor: '+val('ra-report-supervisor')+' · Operador: '+val('ra-report-operator')+' · Criticidade: '+val('ra-report-critical')+' · Resultado: '+val('ra-report-outcome');
 }
-function htmlTable(t,preview=false){
- const rows=preview?t.rows.slice(0,20):t.rows;
- return '<div class="ra-rpt-table"><h4>'+esc(t.name)+'</h4>'+(rows.length?'<table><thead><tr>'+t.headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="ra-rpt-empty">Nenhum registro para este recorte.</p>')+(preview&&t.rows.length>rows.length?'<small>Prévia: '+rows.length+' de '+fmt(t.rows.length)+' linhas. A exportação inclui todas.</small>':'')+'</div>';
+function htmlTable(t,preview=false,key=''){
+ const size=20,max=Math.max(1,Math.ceil(t.rows.length/size)),page=Math.min(pagesByTable.get(key)||0,max-1);
+ const rows=preview?t.rows.slice(page*size,(page+1)*size):t.rows;
+ return '<div class="ra-rpt-table"><h4>'+esc(t.name)+'</h4>'+(rows.length?'<table><thead><tr>'+t.headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="ra-rpt-empty">Nenhum registro para este recorte.</p>')+(preview&&max>1?'<div class="sri-rpt-pagination"><button type="button" data-rpt-page="'+esc(key)+'" data-page="'+(page-1)+'" '+(page===0?'disabled':'')+'>Anterior</button><small>Página '+(page+1)+'/'+max+' · '+fmt(t.rows.length)+' linhas · exportação integral</small><button type="button" data-rpt-page="'+esc(key)+'" data-page="'+(page+1)+'" '+(page===max-1?'disabled':'')+'>Próxima</button></div>':'')+'</div>';
+}
+function chart(s){
+ const supported={gerencial:0,procedencias:0,improcedencias:0,criticidade:0,horario:0,distribuicao:0};
+ if(!(s.id in supported))return '';const t=s.tables[supported[s.id]],rows=t?.rows.filter(r=>typeof r[1]==='number').slice(0,s.id==='horario'?24:12)||[];if(!rows.length)return '';
+ const max=Math.max(1,...rows.map(r=>r[1]));return '<div class="sri-rpt-chart"><strong>'+esc(t.name)+' · '+esc(t.headers[1])+(t.rows.length>rows.length?' · primeiras '+rows.length+' linhas':'')+'</strong>'+rows.map(r=>'<div class="sri-rpt-chart-row"><span>'+esc(r[0])+'</span><div class="sri-rpt-chart-track"><span style="width:'+Math.max(0,Math.min(100,100*r[1]/max))+'%"></span></div><b>'+esc(fmt(r[1]))+'</b></div>').join('')+'</div>';
 }
 function sectionHTML(s,preview=false){
- return '<section class="ra-rpt-section"><h3>'+esc(s.title)+'</h3><p>'+esc(s.subtitle)+'</p><div class="ra-rpt-kpis">'+s.kpis.map(([l,v])=>'<div><small>'+esc(l)+'</small><strong>'+esc(typeof v==='number'?fmt(v):v)+'</strong></div>').join('')+'</div>'+s.tables.map(t=>htmlTable(t,preview)).join('')+'</section>';
+ return '<section class="ra-rpt-section"><h3>'+esc(s.title)+'</h3><details class="sri-rpt-method"><summary>Metodologia e interpretação</summary><p>'+esc(s.subtitle)+'</p></details><div class="ra-rpt-kpis">'+s.kpis.map(([l,v])=>'<div><small>'+esc(l)+'</small><strong>'+esc(typeof v==='number'?fmt(v):v)+'</strong></div>').join('')+'</div>'+chart(s)+s.tables.map((t,i)=>htmlTable(t,preview,s.id+':'+i)).join('')+'</section>';
 }
+function exportModel(m,k){return {operation:'SAC Reanálise',title:titles[k],context:m.label||'',generated:local(m.generated),scope:m.scopeNote,sections:visibleSections(m,k)}}
 function paint(){
  if(!data)return;
  const f=readFilters();if(f.from&&f.to&&f.from>f.to){model=null;setActions(false);status('A data inicial deve ser anterior ou igual à final.');$('ra-report-preview').replaceChildren();return}
- model=buildReports(data,f);model.label=filterLabel(f);
+ model=buildReports(data,f,Date.parse(data.loadedAt));model.label=filterLabel(f);
  const k=$('ra-report-kind').value;
  $('ra-report-preview').innerHTML='<div class="ra-rpt-summary"><strong>'+esc(titles[k])+'</strong><small>'+esc(model.label)+'</small><small>'+esc(model.scopeNote)+'</small></div>'+visibleSections(model,k).map(s=>sectionHTML(s,true)).join('');
+ $('ra-report-preview').querySelectorAll('[data-rpt-page]').forEach(b=>b.onclick=()=>{pagesByTable.set(b.dataset.rptPage,Number(b.dataset.page));paint()});
  status('Prévia atualizada. Dados consultados em '+local(data.loadedAt)+'.');setActions(true);
 }
 async function load(){
@@ -127,46 +137,38 @@ async function load(){
  finally{if(seq===request&&session===epoch&&button?.isConnected)button.disabled=false}
 }
 function excel(){
- if(!model)return;
- const sections=visibleSections(model,$('ra-report-kind').value),tabs=[['REFERENCIA',[['SAC Reanálise',titles[$('ra-report-kind').value]],['Gerado em',local(model.generated)],['Filtros',model.label],['Escopo',model.scopeNote]]]];
- for(const [i,s]of sections.entries()){
-  const prefix=String(i+1).padStart(2,'0');
-  tabs.push([prefix+'_RESUMO',[['Indicador','Valor'],...s.kpis,['Metodologia',s.subtitle]]]);
-  for(const [j,t]of s.tables.entries())tabs.push([prefix+'_'+(j+1)+'_DADOS',[[t.name],t.headers,...t.rows]]);
- }
- if(typeof v195MakeXlsx!=='function'){status('Exportador Excel indisponível.');return}
- try{v195MakeXlsx(tabs,'SAC_REANALISE_'+$('ra-report-kind').value+'_'+today()+'.xlsx')}catch(e){status('Erro na exportação: '+e.message)}
+ if(!model)return;try{window.sriReportDocument.excel(exportModel(model,$('ra-report-kind').value),'SAC_REANALISE_'+$('ra-report-kind').value+'_'+today()+'.xlsx')}catch(e){status('Erro na exportação: '+e.message)}
 }
 function printPDF(){
- if(!model)return;
- const k=$('ra-report-kind').value,slides=$('ra-report-format').value==='slides',sections=visibleSections(model,k);
- const w=window.open('','_blank');if(!w){status('Permita a abertura de janelas para gerar o PDF.');return}
- w.opener=null;
- const pages=slides?sections.flatMap(s=>{
-  const first={...s,tables:[]};const all=[sectionHTML(first)];
-  for(const t of s.tables){if(!t.rows.length){all.push(sectionHTML({...s,kpis:[],tables:[t]}));continue}for(let i=0;i<t.rows.length;i+=7)all.push(sectionHTML({...s,title:s.title+' · '+t.name,kpis:[],tables:[{...t,rows:t.rows.slice(i,i+7)}]}))}
-  return all;
- }):sections.map(s=>sectionHTML(s));
- const css='*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#17365d;background:white;margin:16px;font-size:11px}header{border-bottom:3px solid #0b45b7;padding:10px 0;margin-bottom:14px}h1{font-size:22px;margin:4px 0;color:#0b45b7}h3{font-size:17px;color:#0b45b7;margin:10px 0}h4{font-size:12px;margin:10px 0}p,small{line-height:1.4;overflow-wrap:anywhere}.ra-rpt-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.ra-rpt-kpis div{border:1px solid #cbdcf0;border-radius:7px;padding:8px}.ra-rpt-kpis small{display:block}.ra-rpt-kpis strong{display:block;font-size:18px;color:#0b45b7;margin-top:5px}table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:9px;margin-bottom:8px}th,td{text-align:left;vertical-align:top;border:1px solid #dce6f3;padding:5px;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#eaf1fc;color:#1a447e}thead{display:table-header-group}tr{break-inside:avoid}.page{break-before:page}.page:first-of-type{break-before:auto}.no-print{position:sticky;top:0;background:#fff;padding:8px}button{padding:10px 15px;color:#fff;background:#0b45b7;border:0;border-radius:6px;cursor:pointer}@media print{.no-print{display:none}body{margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}@page{size:'+(slides?'338.67mm 190.5mm':'A4 landscape')+';margin:10mm}';
- w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+esc(titles[k])+'</title><style>'+css+'</style></head><body><div class="no-print"><button id="print">Salvar como PDF / Imprimir</button></div>'+pages.map((p,i)=>'<article class="page"><header><small>HAPVIDA · SAC RETORNO INTELLIGENCE | SAC REANÁLISE</small><h1>'+esc(titles[k])+'</h1><p>'+esc(model.label)+'</p><small>Gerado em '+esc(local(model.generated))+' · '+esc(model.scopeNote)+' · Seção '+(i+1)+'/'+pages.length+'</small></header>'+p+'</article>').join('')+'</body></html>');
- w.document.close();w.document.getElementById('print').onclick=()=>w.print();w.focus();
+ if(!model)return;try{window.sriReportDocument.print(exportModel(model,$('ra-report-kind').value),$('ra-report-format').value==='slides')}catch(e){status(e.message)}
 }
+function setView(next){
+ const current=reportViews.find(x=>x[0]===next);if(!current||!host)return;
+ view=next;host.dataset.reportView=next;const allowedKinds=current[2];
+ const chosen=allowedKinds.includes(viewSelections[next])?viewSelections[next]:allowedKinds[0];
+ $('ra-report-kind').value=chosen;host.querySelectorAll('[name="ra-report-choice"]').forEach(b=>{b.checked=b.value===chosen;});
+ host.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>{const active=b.dataset.reportView===next;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
+ $('ra-report-search').value='';filterCatalog();pagesByTable.clear();paint();
+}
+function filterCatalog(){const allowed=reportViews.find(x=>x[0]===view)[2],query=norm($('ra-report-search')?.value);let count=0;for(const b of host.querySelectorAll('[name="ra-report-choice"]')){const label=b.closest('label');label.hidden=!allowed.includes(b.value)||!!query&&!norm(label.textContent).includes(query);if(!label.hidden)count++;}if($('ra-report-count'))$('ra-report-count').textContent=count+' opções';}
 function mount(root){
  if(!root||host===root&&root.querySelector('#ra-report-kind'))return;
- host=root;host.innerHTML='<div class="ra-rpt-intro"><div><span class="go-eyebrow">SAC REANÁLISE · ACOMPANHAMENTO E RESULTADOS</span><h3>Relatórios da Reanálise</h3><p>Escolha o relatório, consulte a prévia e exporte os resultados. A fonte operacional é o Intelligence.</p></div><button id="ra-report-refresh" type="button" class="btn btn-ghost">Consultar dados atualizados</button></div>'+
- '<div class="ra-rpt-config"><section><h4>1 · Escolha o relatório</h4><div class="ra-rpt-kinds">'+['completo',...kinds.filter(k=>k!=='fechamento')].map(k=>'<label class="ra-rpt-kind"><input type="radio" name="ra-report-choice" value="'+k+'" '+(k==='gerencial'?'checked':'')+'><span><b>'+esc(titles[k])+'</b><small>'+esc(descriptions[k])+'</small></span></label>').join('')+'</div><input type="hidden" id="ra-report-kind" value="gerencial"></section>'+
- '<section><h4>2 · Parâmetros de geração</h4><div class="ra-rpt-filters"><label>Data inicial<input type="date" id="ra-report-from" value="'+today()+'"></label><label>Data final<input type="date" id="ra-report-to" value="'+today()+'"></label>'+
+ host=root;host.innerHTML='<nav id="sri-ra-report-tabs" class="sri-common-tabs" role="tablist" aria-label="Relatórios SAC Reanálise">'+reportViews.map(([k,l])=>'<button type="button" role="tab" data-report-view="'+k+'" aria-selected="false">'+esc(l)+'</button>').join('')+'</nav><div class="ra-rpt-intro"><div><span class="go-eyebrow">SAC REANÁLISE · ACOMPANHAMENTO E RESULTADOS</span><h3>Relatórios da Reanálise</h3><p>Escolha o relatório, consulte a prévia e exporte os resultados. A fonte operacional é o Intelligence.</p></div><button id="ra-report-refresh" type="button" class="btn btn-ghost">Consultar dados atualizados</button></div>'+
+ '<div class="ra-rpt-config"><section><h4>1 · Escolha o relatório</h4><div class="sri-rpt-catalog-tools"><label>Pesquisar relatório<input id="ra-report-search" type="search" placeholder="Nome ou assunto"></label><span id="ra-report-count" role="status"></span></div><div class="ra-rpt-kinds" role="radiogroup" aria-label="Tipo de relatório">'+['completo',...kinds.filter(k=>k!=='fechamento')].map(k=>'<label class="ra-rpt-kind"><input type="radio" name="ra-report-choice" value="'+k+'" '+(k==='gerencial'?'checked':'')+'><span><b>'+esc(titles[k])+'</b><small>'+esc(descriptions[k])+'</small></span></label>').join('')+'</div><input type="hidden" id="ra-report-kind" value="gerencial"></section>'+
+ '<section><h4>2 · Filtros e referência dos dados</h4><div class="ra-rpt-filters"><label>Data inicial<input type="date" id="ra-report-from" value="'+today()+'"></label><label>Data final<input type="date" id="ra-report-to" value="'+today()+'"></label>'+
  '<label>Operadora<select id="ra-report-operadora"><option value="">Todas</option></select></label><label>Supervisor atual<select id="ra-report-supervisor"><option value="">Todos</option></select></label><label>Operador<select id="ra-report-operator"><option value="">Todos</option></select></label>'+
  '<label>Criticidade<select id="ra-report-critical"><option value="">Todas</option><option>Baixo</option><option>Médio</option><option>Alto</option><option>Crítico</option></select></label><label>Resultado<select id="ra-report-outcome"><option value="">Todos</option><option>Procedente</option><option>Improcedente</option><option>Sem tratativa</option></select></label>'+
  '<label>Formato PDF<select id="ra-report-format"><option value="a4">A4 paisagem</option><option value="slides">Executivo 16:9</option></select></label></div>'+
  '<p class="ra-rpt-note">Aberturas usam a data de abertura; tratativas e distribuições usam a data do evento. Importações usam somente o período. Carteira e supervisão representam o estado atual.</p>'+
  '<div class="ra-rpt-actions"><button type="button" id="ra-report-all" class="btn btn-ghost">Limpar período</button><button type="button" id="ra-report-print" class="btn btn-primary" disabled>Gerar PDF</button><button type="button" id="ra-report-xlsx" class="btn btn-ghost" disabled>Exportar Excel</button></div></section></div>'+
  '<p id="ra-report-message" class="ra-rpt-note" role="status">Clique em Consultar dados atualizados.</p><div id="ra-report-preview"></div>';
- root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;paint()});
- root.querySelectorAll('.ra-rpt-filters input,.ra-rpt-filters select').forEach(el=>el.onchange=()=>paint());
+ root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();paint()});
+ root.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.reportView));
+ $('sri-ra-report-tabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const bs=[...$('sri-ra-report-tabs').querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?bs.length-1:(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length;bs[n].click();bs[n].focus()};$('ra-report-search').oninput=filterCatalog;
+ root.querySelectorAll('.ra-rpt-filters input,.ra-rpt-filters select').forEach(el=>el.onchange=()=>{pagesByTable.clear();paint()});
  $('ra-report-all').onclick=()=>{$('ra-report-from').value=$('ra-report-to').value='';paint()};
- $('ra-report-refresh').onclick=()=>load();$('ra-report-print').onclick=printPDF;$('ra-report-xlsx').onclick=excel;
+ $('ra-report-refresh').onclick=()=>{pagesByTable.clear();load()};$('ra-report-print').onclick=printPDF;$('ra-report-xlsx').onclick=excel;setView(view);
 }
 window.sriRaReportsMount=mount;window.sriRaReportsReset=reset;
-window.sriRaReportsCore={buildReports,selectSections};
+window.sriRaReportsCore={buildReports,selectSections,exportModel,visibleSections};
 })();

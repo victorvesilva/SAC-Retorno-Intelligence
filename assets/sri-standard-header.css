@@ -1,0 +1,30 @@
+/* Cabeçalho comum — referência Visão do Operador V2. */
+body .v5-app .tab-content > .sri-standard-header{
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:14px!important;flex-wrap:wrap!important;
+ margin:0 0 16px!important;padding:16px 18px!important;min-height:112px!important;
+ background:var(--ds-surface,#fff)!important;border:1px solid var(--ds-border,#dce5ef)!important;
+ border-radius:14px!important;box-shadow:var(--ds-shadow,0 4px 16px rgba(11,69,183,.05))!important;box-sizing:border-box;
+}
+body .v5-app .sri-standard-header > .sri-standard-icon{display:grid!important;place-items:center;flex:0 0 48px;height:48px;border-radius:13px;background:var(--ds-selected,#eaf2ff);color:var(--ds-link,#0b45b7);}
+body .v5-app .sri-standard-header > .sri-standard-icon svg{width:26px;height:26px}
+body .v5-app .sri-standard-header > .sri-standard-intro{flex:1 1 230px;min-width:0;display:block!important}
+body .v5-app .sri-standard-header .sri-standard-category{display:block!important;font-size:12px!important;font-weight:750!important;line-height:1.4!important;letter-spacing:.09em!important;text-transform:uppercase;color:var(--ds-link,#0b45b7)!important;margin:0!important}
+body .v5-app .sri-standard-header :is(h2,h3){font-size:var(--ds-title-lg,28px)!important;line-height:1.25!important;letter-spacing:-.4px!important;font-weight:650!important;color:var(--ds-text,#17314e)!important;margin:4px 0!important}
+body .v5-app .sri-standard-header p{font-size:var(--ds-text-sm,13px)!important;line-height:1.5!important;color:var(--ds-muted,#64748b)!important;margin:3px 0!important;max-width:none!important}
+body .v5-app .sri-standard-header .sri-standard-old{display:none!important}
+body .v5-app .sri-standard-header .sri-menu-help-heading{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+body .v5-app .sri-standard-header .sri-layout-header-actions{margin-left:auto}
+body .v5-app .sri-standard-header .v501-feature-intro{display:block!important}
+body .v5-app .sri-standard-header > .sri-standard-intro .v501-feature-icon{display:none!important}
+@media(max-width:760px){body .v5-app .tab-content > .sri-standard-header{gap:10px!important;padding:14px!important;min-height:100px!important}body .v5-app .sri-standard-header > .sri-standard-icon{flex-basis:42px;height:42px;border-radius:11px}body .v5-app .sri-standard-header > .sri-standard-intro{flex:1 1 160px}body .v5-app .sri-standard-header :is(h2,h3){font-size:22px!important}body .v5-app .sri-standard-header .sri-standard-category{font-size:10px!important}body .v5-app .sri-standard-header .sri-layout-header-actions{width:100%;justify-content:flex-start;margin-left:0}}
+
+/* Isola o componente dos seletores legados de cabeçalhos e seus filhos. */
+body .v5-app .tab-content > .sri-standard-header{display:grid!important;grid-template-columns:48px minmax(0,1fr) auto;align-items:center!important}
+body .v5-app .sri-standard-header > .sri-standard-icon{grid-column:1;grid-row:1;width:48px!important;min-width:48px!important;max-width:48px!important;margin:0!important}
+body .v5-app .sri-standard-header > .sri-standard-intro{grid-column:2;grid-row:1;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important}
+body .v5-app .sri-standard-header > :not(.sri-standard-icon):not(.sri-standard-intro):not(.sri-standard-old){grid-column:3;justify-self:end}
+body .v5-app .sri-standard-header > .sri-standard-intro .sri-menu-help-heading{display:flex!important;align-items:center!important;gap:7px!important;flex-wrap:nowrap!important;width:auto!important;min-height:0!important;height:auto!important;margin:0!important}
+body .v5-app .sri-standard-header > .sri-standard-intro :is(h2,h3){width:auto!important;min-width:0!important;max-width:none!important;min-height:0!important;height:auto!important;flex:0 1 auto!important;white-space:normal!important;overflow-wrap:break-word}
+body .v5-app .sri-standard-header > .sri-standard-intro p{width:auto!important;min-height:0!important;height:auto!important}
+body .v5-app .sri-standard-header .sri-menu-help-button{flex:none}
+@media(max-width:900px){body .v5-app .tab-content > .sri-standard-header{grid-template-columns:42px minmax(0,1fr)}body .v5-app .sri-standard-header > .sri-standard-icon{width:42px!important;min-width:42px!important;max-width:42px!important;height:42px}body .v5-app .sri-standard-header > :not(.sri-standard-icon):not(.sri-standard-intro):not(.sri-standard-old){grid-column:1/-1;justify-self:start;width:auto!important;max-width:100%!important}body .v5-app .sri-standard-header > .sri-standard-intro :is(h2,h3){font-size:22px!important}}

@@ -1,0 +1,63 @@
+
+/* Shared reports shell; specific engines and references remain independent. */
+html body .v5-app #reports :is(#sri-report-operation-tabs,#sri-report-tabs,#sri-ra-report-tabs){
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;width:100%!important;max-width:none!important;min-width:0!important;padding:10px!important;gap:8px!important;margin:0 0 14px!important;border:1px solid var(--ds-border,#dce5ef)!important;border-radius:12px!important;background:var(--ds-surface,#fff)!important;box-sizing:border-box
+}
+html body .v5-app #reports #sri-report-operation-tabs{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body .v5-app #reports :is(#sri-report-operation-tabs,#sri-report-tabs,#sri-ra-report-tabs)>button{
+ display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;width:100%!important;min-height:44px!important;height:auto!important;margin:0!important;padding:8px!important;white-space:normal!important;text-align:center!important;border-radius:8px!important;border:1px solid var(--ds-border,#dce5ef)!important;background:var(--ds-subtle,#f5f8fd)!important;color:var(--ds-link,#0b45b7)!important;font-size:13px!important;box-shadow:none!important;font-weight:600!important
+}
+html body .v5-app #reports :is(#sri-report-operation-tabs,#sri-report-tabs,#sri-ra-report-tabs)>button[aria-selected=true]{background:#0b45b7!important;color:#fff!important;border-color:#0b45b7!important;box-shadow:inset 0 -3px #ff7700!important;font-weight:750!important}
+#reports :is(#sri-reports-retorno,#sri-reports-reanalise){min-width:0}
+html body .v5-app #reports :is(.v55-main-grid,.ra-rpt-config){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+html body .v5-app #reports :is(.v55-main-grid>div,.ra-rpt-config>section,.ra-rpt-intro,.sri-report-ref-note){background:var(--ds-surface,#fff)!important;border:1px solid var(--ds-border,#dce5ef)!important;border-radius:12px!important;padding:16px!important;min-width:0!important;box-sizing:border-box}
+html body .v5-app #reports :is(.v55-report-grid,.ra-rpt-kinds){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))!important;gap:8px!important}
+html body .v5-app #reports :is(.v55-report-option,.ra-rpt-kind){display:flex!important;align-items:flex-start!important;gap:9px!important;padding:12px!important;background:var(--ds-subtle,#f5f8fd)!important;border:1px solid var(--ds-border,#dce5ef)!important;border-radius:9px!important;min-width:0!important;cursor:pointer}
+html body .v5-app #reports :is(.v55-report-option,.ra-rpt-kind):has(input:checked){border-color:#0b45b7!important;box-shadow:inset 0 0 0 1px #0b45b7!important}
+html body .v5-app #reports :is(.v55-report-option,.ra-rpt-kind)[hidden],#reports .sri-report-category[hidden]{display:none!important}
+#reports .sri-report-category{grid-column:1/-1;font-size:12px;font-weight:750;color:var(--ds-link,#0b45b7);margin-top:6px}
+html body .v5-app #reports :is(.v55-report-option,.ra-rpt-kind) b{color:var(--ds-text,#17314e)!important;font-size:13px!important}
+html body .v5-app #reports :is(.v55-report-option,.ra-rpt-kind) small{color:var(--ds-muted,#64748b)!important;font-size:12px!important;line-height:1.4}
+#reports .sri-rpt-catalog-tools{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:10px}
+#reports .sri-rpt-catalog-tools label{flex:1 1 220px}
+#reports .sri-rpt-catalog-tools input{width:100%;min-height:40px}
+html body .v5-app #reports :is(.ra-rpt-filters,.sri-p03-integrated-report>.sri-pack-controls,.sri-report-reference-grid){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))!important;gap:12px!important;align-items:end}
+#reports .sri-report-reference-grid>.v55-inputrow{min-width:0}
+#reports .sri-report-reference-grid #v55-history-fields:not([hidden]){display:contents!important}
+#reports .sri-report-ref-note{font-size:12px;line-height:1.5;margin-bottom:12px;color:var(--ds-muted,#64748b)}
+#reports :is(.ra-rpt-filters,.sri-report-reference-grid) :is(input,select){width:100%;min-height:40px!important;border-radius:8px!important}
+html body .v5-app #reports :is(.ra-rpt-kpis,.sri-p03-integrated-report>.v20-grid,.sri-p03-preview-grid){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;gap:10px!important}
+html body .v5-app #reports :is(.ra-rpt-kpis>div,.v20-stat){background:var(--ds-surface,#fff)!important;border:1px solid var(--ds-border,#dce5ef)!important;border-radius:10px!important;padding:12px!important;min-width:0!important}
+#reports :is(.ra-rpt-kpis small,.v20-stat span){font-size:12px!important;color:var(--ds-muted,#64748b)!important}
+#reports :is(.ra-rpt-kpis strong,.v20-stat b){font-size:23px!important;color:var(--ds-link,#0b45b7)!important}
+#reports :is(.ra-rpt-table,.sri-p03-report-table){max-width:100%;overflow:auto}
+html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) table{width:100%;border-collapse:collapse}
+html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) th{background:var(--ds-subtle,#f3f6fc)!important;color:var(--ds-text,#17314e)!important;font-weight:700!important;text-align:left}
+html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) :is(td,th){padding:9px!important;border-bottom:1px solid var(--ds-border,#dce5ef)!important;font-size:12px!important}
+#reports .sri-rpt-chart{display:grid;gap:6px;border:1px solid var(--ds-border,#dce5ef);border-radius:10px;padding:12px;margin:10px 0}
+#reports .sri-rpt-chart-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(60px,2fr) auto;gap:8px;align-items:center;font-size:12px}
+#reports .sri-rpt-chart-track{height:8px;border-radius:5px;background:var(--ds-subtle,#eaf1fc);overflow:hidden}
+#reports .sri-rpt-chart-track span{display:block;background:#0b45b7;height:100%;border-radius:5px}
+#reports .sri-rpt-method{margin:10px 0;padding:10px;border:1px solid var(--ds-border,#dce5ef);border-radius:8px;color:var(--ds-muted,#64748b)}
+#reports .sri-rpt-pagination{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:8px;flex-wrap:wrap}
+#reports .sri-rpt-pagination button{padding:7px 10px;border:1px solid var(--ds-border,#dce5ef);background:var(--ds-surface,#fff);color:var(--ds-link,#0b45b7);border-radius:7px}
+#reports .sri-rpt-pagination button:disabled{opacity:.5}
+@media(max-width:760px){html body .v5-app #reports :is(#sri-report-tabs,#sri-ra-report-tabs){grid-template-columns:repeat(2,minmax(0,1fr))!important}html body .v5-app #reports :is(.v55-main-grid>div,.ra-rpt-config>section,.ra-rpt-intro){padding:12px!important}}
+
+html body .v5-app #reports :is(#sri-p03-productivity,#sri-movement-panel) table th{background:var(--ds-subtle,#f3f6fc)!important;color:var(--ds-text,#17314e)!important;font-weight:700!important;text-align:left}
+html body .v5-app #reports :is(#sri-p03-productivity,#sri-movement-panel) :is(td,th){padding:9px!important;border-bottom:1px solid var(--ds-border,#dce5ef)!important;font-size:12px!important}
+html[data-sri-theme=dark] #reports :is(.ra-rpt-summary,.ra-rpt-section,.ra-rpt-table,.ra-rpt-table th,.ra-rpt-table td){background:var(--ds-surface)!important;color:var(--ds-text)!important;border-color:var(--ds-border)!important}
+html[data-sri-theme=dark] #reports :is(.ra-rpt-section h3,.ra-rpt-section p,.ra-rpt-summary small,.ra-rpt-summary strong,.ra-rpt-config h4,.ra-rpt-intro h3,.ra-rpt-intro p,.ra-rpt-note){color:var(--ds-text)!important}
+
+/* Report catalogue search uses the same field tokens as the report filters. */
+html body .v5-app #reports .sri-rpt-catalog-tools{gap:12px;align-items:end;margin-bottom:12px}
+html body .v5-app #reports .sri-rpt-catalog-tools label{display:grid;gap:5px;min-width:0;color:var(--ds-muted,#52677f);font-size:11px;font-weight:750}
+html body .v5-app #reports .sri-rpt-catalog-tools input[type=search],
+html body .v5-app #reports .ra-rpt-filters :is(input,select){
+ box-sizing:border-box;min-width:0;width:100%;min-height:var(--ds-control,40px)!important;height:var(--ds-control,40px)!important;
+ padding:8px 12px!important;border:1px solid var(--ds-border,#dce5ef)!important;border-radius:var(--ds-radius-sm,8px)!important;
+ background:var(--ds-surface,#fff)!important;color:var(--ds-text,#17314e)!important;font-size:var(--ds-text-sm,13px)!important;font-weight:400!important;line-height:1.5!important
+}
+html body .v5-app #reports .sri-rpt-catalog-tools input[type=search]::placeholder{color:var(--ds-muted,#52677f);font-weight:400;opacity:1}
+html body .v5-app #reports #ra-report-count{display:flex;align-items:center;min-height:var(--ds-control,40px);font-size:12px;color:var(--ds-muted,#52677f);white-space:nowrap}
+@media(max-width:530px){html body .v5-app #reports .sri-rpt-catalog-tools label{flex:1 1 100%}html body .v5-app #reports #ra-report-count{min-height:0}}
