@@ -24,7 +24,7 @@ function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
 async function rpc(name,args={}){const {data,error}=await state.client.rpc(name,args);if(error)throw Error(error.message);return data}
 async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){const {data,error}=await state.client.from(table).select('*').order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
-function clear(){window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
+function clear(){incrementalReader?.reset();incrementalReader=null;window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
 function style(){if($('ra-style'))return;const s=document.createElement('style');s.id='ra-style';s.textContent='.ra-yellow{background:#fff3bf;color:#805900}.ra-dark-red{background:#791b25;color:white}.ra-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}.ra-filter-grid .v20-field select,.ra-filter-grid .v20-field input{width:100%;min-width:0}.ra-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0}.ra-kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;color:var(--ink);cursor:pointer}.ra-kpi b{display:block;font-size:23px;color:var(--navy);margin-top:6px}.ra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ra-fields dt{font-size:11px;color:var(--muted);margin-bottom:4px}.ra-fields dd{margin:0;overflow-wrap:anywhere}.ra-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:white}.ra-modal::backdrop{background:#10274999}.ra-modal textarea{min-height:110px;width:100%;box-sizing:border-box}.ra-modal select,.ra-modal input{width:100%;box-sizing:border-box}.ra-section .table-scroll{max-height:560px}.ra-section details{margin-top:12px}.ra-section select[multiple]{min-height:100px}.ra-empty{padding:16px;color:var(--muted)}.ra-section h3{margin-top:20px}';document.head.append(s)}
 window.sriRaImportHistory=()=>canManage()?state.imports.map(({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})=>({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})):null;
 function renderImportFileState(){
@@ -150,7 +150,7 @@ function updateRefreshButton(){
 async function manualRefresh(){try{await refresh();raNotice('Carteira atualizada.','success')}catch(e){raNotice('Não foi possível atualizar a carteira. '+String(e?.message||e),'error')}}
 async function refresh(){
  const e=state.epoch;if(!state.profile||state.refreshing)return;
- manualRefreshRevision++;
+ manualRefreshRevision++;incrementalReader?.invalidate();
  state.refreshing=true;updateRefreshButton();
  try{
   const result=await Promise.all([pageRows('sri_ra_protocols','protocol'),canManage()?rpc('sri_ra_candidates'):[],pageRows('sri_ra_areas','code'),canManage()?pageRows('sri_ra_imports','id'):[]]);
@@ -685,38 +685,36 @@ window.sriReanaliseAfterAuth=async(verified=null)=>{clear();const epoch=state.ep
  state.client=c;state.profile=profile;install();try{await refresh()}catch(err){reportError(err);return false}if(epoch!==state.epoch)return false;if(own())window.switchTab('v20-reanalise');return true;};
 // Atualização automática da carteira do operador; não interfere na gestão ou na edição.
 const RA_WALLET_REFRESH_MS=15000;
-let manualRefreshRevision=0,autoWalletRequest=null;
+let manualRefreshRevision=0,autoWalletRequest=null,incrementalReader=null;
 function canAutoRefreshWallet(){
  const root=$('v20-reanalise'),focused=document.activeElement;
- return own()&&!!state.client&&!!root?.classList.contains('active')&&!document.hidden&&!state.busy&&!state.refreshing
+ return (own()||canManage())&&!!state.client&&!!root?.classList.contains('active')&&!document.hidden&&navigator.onLine!==false&&!state.busy&&!state.refreshing
   &&!document.querySelector('#ra-modal[open],#ra-distribution-modal[open]')
   &&!(focused&&root.contains(focused)&&focused.matches('input,select,textarea,[contenteditable=true]'));
 }
 async function autoRefreshWallet(){
  if(!canAutoRefreshWallet()||autoWalletRequest?.epoch===state.epoch)return false;
  const request={epoch:state.epoch,revision:manualRefreshRevision,client:state.client,user:state.profile.id};autoWalletRequest=request;
- const stillCurrent=()=>request.epoch===state.epoch&&request.revision===manualRefreshRevision&&request.client===state.client&&request.user===state.profile?.id&&canAutoRefreshWallet();
+ const current=()=>{const r=autoWalletRequest;return !!r&&r.epoch===state.epoch&&r.revision===manualRefreshRevision&&r.client===state.client&&r.user===state.profile?.id&&canAutoRefreshWallet();};
+ if(!incrementalReader){
+  incrementalReader=window.sriSyncCore.createIncrementalReader({
+   current,
+   manifest:async()=>{if(!window.sriLocalDemoClient)return null;return rpc('sri_demo_sync_manifest',{p_module:'reanalise'});},
+   read:async()=>{
+    if(own()){const rows=[];let cursor=null;for(;;){let q=state.client.from('sri_ra_protocols').select('*').eq('assigned_to',state.profile.id).order('protocol',{ascending:true}).limit(500);if(cursor!==null)q=q.gt('protocol',cursor);const {data,error}=await q;if(error)throw Error(error.message);if(!current())return null;rows.push(...(data||[]));if((data||[]).length<500)break;const next=data.at(-1)?.protocol;if(!next||next===cursor)throw Error('Paginação da carteira não avançou');cursor=next;}return [rows,state.candidates,state.areas,state.imports];}
+    return Promise.all([pageRows('sri_ra_protocols','protocol'),rpc('sri_ra_candidates'),pageRows('sri_ra_areas','code'),pageRows('sri_ra_imports','id')]);
+   },
+   apply:result=>{if(!result||!current())return;const changed=JSON.stringify(result)!==JSON.stringify([state.rows,state.candidates,state.areas,state.imports]);if(!changed)return;[state.rows,state.candidates,state.areas,state.imports]=result;state.selected=new Set([...state.selected].filter(id=>state.rows.some(r=>r.protocol===id&&!r.treated_at&&!isClosed(r))));render();window.sriRefreshImportTicker?.();}
+  });
+ }
  try{
-  const rows=[];
-  for(let start=0;;start+=500){
-   const {data,error}=await request.client.from('sri_ra_protocols').select('*').eq('assigned_to',request.user).order('protocol',{ascending:true}).range(start,start+499);
-   if(!stillCurrent())return false;
-   if(error)throw Error(error.message);
-   rows.push(...(data||[]));if((data||[]).length<500)break;
-  }
-  if(!stillCurrent())return false;
-  const changed=JSON.stringify(rows)!==JSON.stringify(state.rows);
-  state.lastUpdated=Date.now();
-  if(changed){
-   state.rows=rows;
-   state.selected=new Set([...state.selected].filter(id=>rows.some(r=>r.protocol===id&&!r.treated_at&&!isClosed(r))));
-   render();
-  }
-  updateRefreshButton();
-  return true;
- }catch(err){if(stillCurrent())console.warn('[SRI Reanálise] Atualização automática indisponível.',err?.message||String(err));return false;}
+  const result=await incrementalReader.run();if(!current())return false;
+  if(!['applied','unchanged'].includes(result.status)){window.sriSync?.note('reanalise',false);return false;}
+  state.lastUpdated=Date.now();updateRefreshButton();window.sriSync?.note('reanalise',true,{empty:!state.rows.length&&!state.imports.length});return true;
+ }catch(err){if(current()){window.sriSync?.note('reanalise',false);console.warn('[SRI Reanálise] Atualização automática indisponível.',err?.message||String(err));}return false;}
  finally{if(autoWalletRequest===request)autoWalletRequest=null;}
 }
+window.sriRaSyncStats=()=>incrementalReader?.stats()||null;
 setInterval(()=>{void autoRefreshWallet()},RA_WALLET_REFRESH_MS);
 window.addEventListener?.('focus',()=>{void autoRefreshWallet()});
 if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)void autoRefreshWallet()});
