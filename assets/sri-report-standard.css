@@ -83,3 +83,17 @@ html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) tr:nth-child
  body .v194-print-page h1{background:#0b45b7!important;color:white!important;border-bottom:4px solid #ff7700;padding:4mm;border-radius:3mm}
  body :is(.v51-pdf-page,.v194-print-page){print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+
+/* Central unificada: uma operação e uma categoria por nível. */
+#reports.sri-reports-unified>.v20-module-tabs,#reports.sri-reports-unified .sri-layout-catalog-link{display:none!important}
+#reports.sri-reports-unified #sri-report-unified-choice{padding:12px 16px;margin:12px 0;background:var(--ds-surface,#fff);border:1px solid var(--ds-border,#dce5ef);border-radius:10px}
+#sri-report-unified-choice label{display:grid;gap:7px;font-weight:650;color:var(--ds-text,#173456)}
+#sri-report-choice{min-height:44px;border:1px solid var(--ds-border,#dce5ef);border-radius:8px;background:var(--ds-surface,#fff);color:var(--ds-text,#173456);padding:8px 12px;width:100%}
+#reports.sri-reports-unified #sri-p03-report-kind,#reports.sri-reports-unified #v20-report-type{min-width:0}
+#sri-report-pdf-preview{width:min(96vw,1280px);height:min(94vh,1000px);max-width:none;max-height:none;padding:18px;border:1px solid #dce5ef;border-radius:15px;background:var(--ds-surface,#fff);color:var(--ds-text,#173456);box-shadow:0 18px 70px #142d5340}
+#sri-report-pdf-preview[open]{display:flex;flex-direction:column;gap:10px}
+#sri-report-pdf-preview::backdrop{background:#122842a6}
+#sri-report-pdf-preview header h2{font-size:19px;margin:0}#sri-report-pdf-preview p{font-size:12px;margin:0}
+#sri-report-pdf-preview iframe{width:100%;flex:1;min-height:0;border:1px solid #dce5ef;border-radius:8px;background:#fff}
+#sri-report-pdf-preview footer{display:flex;justify-content:flex-end;gap:8px}
+@media(max-width:600px){#sri-report-pdf-preview{padding:10px;width:98vw;height:94vh}#sri-report-pdf-preview footer button{flex:1}}

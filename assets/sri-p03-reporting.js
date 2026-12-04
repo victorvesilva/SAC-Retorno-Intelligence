@@ -125,8 +125,8 @@ function makeReports(root){
  const invalidate=()=>{linkedAudit=null;++request;rows=[];other=[];loaded=false;selectedDay=selectedStatus='';page=0;render();};
  for(const input of [from,to,compareFrom,compareTo])input.onchange=invalidate;
  for(const input of [team,operator,base,area,protocol])input.oninput=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();};kind.onchange=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();readFavorite();};
- for(const format of ['csv','xlsx','pdf'])button(paging,'Exportar '+(format==='xlsx'?'Excel':format.toUpperCase()),async()=>{
-  const session=epoch;let popup=null,success=false;try{if(!loaded||!exportRows.length)throw Error('Consulte um recorte com registros antes de exportar.');if(format==='pdf'){popup=window.open('','_blank');if(!popup)throw Error('Permita abrir a janela de impressão para gerar o PDF.');popup.opener=null;}const a=await auth();if(session!==epoch||a.p.id!==actor||!panel.isConnected)return;
+ for(const format of ['csv','xlsx','pdf'])button(paging,format==='pdf'?'Visualizar PDF':'Exportar '+(format==='xlsx'?'Excel':format.toUpperCase()),async()=>{
+  const session=epoch;let popup=null,success=false;try{if(!loaded||!exportRows.length)throw Error('Consulte um recorte com registros antes de exportar.');if(format==='pdf'&&!window.sriReportDocument)throw Error('Prévia PDF indisponível.');const a=await auth();if(session!==epoch||a.p.id!==actor||!panel.isConnected)return;
    const context=from.value+' a '+to.value+' · filtros '+JSON.stringify(criteria())+(selectedDay?' · dia '+selectedDay:'')+(selectedStatus?' · status '+selectedStatus:'')+(linkedAudit?' · auditoria '+linkedAudit:'');
    if(format==='csv'){const esc=value=>'"'+String(value??'').replace(/^[\s]*[=+@-]/,x=>"'"+x).replace(/"/g,'""')+'"';
     const csv=[columns.map(([,label])=>esc(label)).join(';'),...exportRows.map(row=>columns.map(([field])=>esc(row[field])).join(';'))].join('\r\n');

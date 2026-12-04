@@ -15,8 +15,8 @@ const descriptions={gerencial:'Carteira, pendências, tratativas e percentual',p
 const kinds=Object.keys(titles).filter(k=>k!=='completo');
 const allowed=new Set(['admin','manager','supervisor','assistant']);
 let model=null,data=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map();
-const reportViews=[['period','Resultados por período',['gerencial','procedencias','improcedencias','criticidade']],['pdf','Relatórios e exportações',['completo',...kinds.filter(k=>k!=='fechamento')]],['productivity','Produtividade',['produtividade','horario']],['movements','Movimentações',['distribuicao','importacoes']]];
-const viewSelections={period:'gerencial',pdf:'completo',productivity:'produtividade',movements:'distribuicao'};
+const reportViews=[['period','Gerencial',['gerencial','completo']],['productivity','Produtividade',['produtividade','horario']],['critical','SLA e criticidade',['criticidade']],['movements','Movimentações',['distribuicao','importacoes']],['quality','Qualidade',['procedencias','improcedencias']]];
+const viewSelections={period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias'};
 const inPeriod=(v,f)=>{const d=day(v);return !!d&&(!f.from||d>=f.from)&&(!f.to||d<=f.to)};
 const closed=r=>norm(r.source?.['Status Fechamento']).startsWith('CONCLUIDO')||!!r.source?.['Data Conclusão'];
 const pending=r=>!r.treated_at&&!closed(r);
@@ -65,7 +65,7 @@ function buildReports(input,f,now=Date.now()){
 }
 function selectSections(m,k){return k==='completo'?m.sections:m.sections.filter(s=>s.id===k)}
 // Oculta somente a seção de fechamento nas escolhas e nos documentos gerados pela interface.
-function visibleSections(m,k){return selectSections(m,k).filter(s=>s.id!=='fechamento')}
+function visibleSections(m,k){const sections=selectSections(m,k).filter(s=>s.id!=='fechamento');if(k!=='completo')return sections;return sections.map(s=>s.id!=='gerencial'?s:{...s,tables:s.tables.map(t=>t.name!=='Planilha complementar · classificações confirmadas'?t:{...t,name:'Planilha complementar · registros sem classificação (procedências e improcedências nas seções próprias)',rows:t.rows.filter(r=>r[3]!=='Procedente'&&r[3]!=='Improcedente')})});}
 async function paged(c,table,cols,key){
  const result=[];for(let from=0;;from+=500){const r=await c.from(table).select(cols).order(key,{ascending:true}).range(from,from+499);if(r.error)throw Error('Não foi possível consultar '+table+': '+r.error.message);result.push(...(r.data||[]));if((r.data||[]).length<500)return result;}
 }
@@ -73,7 +73,7 @@ function status(msg){const el=$('ra-report-message');if(el)el.textContent=msg}
 function setActions(ok){for(const id of ['ra-report-print','ra-report-xlsx'])if($(id))$(id).disabled=!ok}
 function reset(){
  epoch++;request++;model=null;data=null;
- if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',pdf:'completo',productivity:'produtividade',movements:'distribuicao'});pagesByTable.clear();
+ if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias'});pagesByTable.clear();
 }
 function fieldOptions(id,items,label){
  const el=$(id);if(!el)return;const prior=el.value;
@@ -196,7 +196,7 @@ function mount(root){
  '<label>Criticidade<select id="ra-report-critical"><option value="">Todas</option><option>Baixo</option><option>Médio</option><option>Alto</option><option>Crítico</option></select></label><label>Resultado<select id="ra-report-outcome"><option value="">Todos</option><option>Procedente</option><option>Improcedente</option><option>Sem tratativa</option></select></label>'+
  '<label>Formato PDF<select id="ra-report-format"><option value="a4">A4 paisagem</option><option value="slides">Executivo 16:9</option></select></label></div>'+
  '<p class="ra-rpt-note">Aberturas usam a data de abertura; tratativas e distribuições usam a data do evento. Importações usam somente o período. Carteira e supervisão representam o estado atual.</p>'+
- '<div class="ra-rpt-actions"><button type="button" id="ra-report-all" class="btn btn-ghost">Limpar período</button><button type="button" id="ra-report-print" class="btn btn-primary" disabled>Gerar PDF</button><button type="button" id="ra-report-xlsx" class="btn btn-ghost" disabled>Exportar Excel</button></div></section></div>'+
+ '<div class="ra-rpt-actions"><button type="button" id="ra-report-all" class="btn btn-ghost">Limpar período</button><button type="button" id="ra-report-print" class="btn btn-primary" disabled>Visualizar PDF</button><button type="button" id="ra-report-xlsx" class="btn btn-ghost" disabled>Exportar Excel</button></div></section></div>'+
  '<p id="ra-report-message" class="ra-rpt-note" role="status">Carregando dados automaticamente…</p><div id="ra-report-preview"></div>';
  root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();paint()});
  root.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.reportView));
