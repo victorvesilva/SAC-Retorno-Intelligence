@@ -159,7 +159,8 @@ async function refresh(){
   state.selected=new Set([...state.selected].filter(id=>state.rows.some(r=>r.protocol===id&&!r.treated_at&&!isClosed(r))));
   state.lastUpdated=Date.now();render();window.sriRefreshImportTicker?.();
   if(!own())raNotice('Atualizado em '+dateFmt(state.lastUpdated));
- }finally{if(e===state.epoch){state.refreshing=false;updateRefreshButton()}}
+  window.sriSync?.note('reanalise',true,{empty:!state.rows.length&&!state.imports.length});return true;
+ }catch(err){if(e===state.epoch)window.sriSync?.note('reanalise',false);throw err;}finally{if(e===state.epoch){state.refreshing=false;updateRefreshButton()}}
 }
 function status(row){return row.treated_at?'Tratado':isClosed(row)?'Concluído no SIGO':row.assigned_to?'Distribuído':'Não distribuído'}
 function metrics(rows){const pend=rows.filter(r=>!r.treated_at&&!isClosed(r));const tr=rows.filter(r=>r.treated_at);const proc=tr.filter(r=>r.outcome==='Procedente').length;return {total:rows.length,distributed:rows.filter(r=>r.assigned_to).length,unassigned:pend.filter(r=>!r.assigned_to).length,treated:tr.length,pending:pend.length,proc,improc:tr.length-proc,closed:rows.filter(isClosed).length,percent:rows.length?Math.round(tr.length*1000/rows.length)/10:0,avg:tr.length?Math.round(tr.reduce((a,r)=>a+elapsed(r)*60,0)/tr.length):0,late:pend.filter(r=>r.deadline_at&&Date.parse(r.deadline_at)<Date.now()).length}}
@@ -675,6 +676,7 @@ function importHistory(){
 }
 function render(){if($('ra-title'))$('ra-title').textContent=own()?'Minha carteira — SAC Reanálise':'Distribuição SAC Reanálise';dashboard();renderControls();renderTable();importHistory();}
 window.sriReanaliseReset=clear;
+window.sriReanaliseSyncRead=async(verified)=>{if(state.busy||state.refreshing)return false;if(state.profile?.id===verified?.id){const result=await refresh();return result===true?(state.rows.length||state.imports.length?true:'empty'):false;}const ok=await window.sriReanaliseAfterAuth(verified);return ok===true?(state.rows.length||state.imports.length?true:'empty'):false;};
 window.sriReanaliseAfterAuth=async(verified=null)=>{clear();const epoch=state.epoch;const c=await window.sriGetSupabaseClient();let profile=null;
  const identity=window.sriLocalIdentity;
  if(verified?.id&&verified.id===identity?.id&&verified.role===identity.role)profile={id:verified.id,role:verified.role};
