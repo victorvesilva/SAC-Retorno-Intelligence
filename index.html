@@ -2,6 +2,8 @@
 
 <html lang="pt-BR">
 <head>
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
+<style>#sri-local-hom-banner{padding:10px 14px;margin:0 0 12px;background:#fff5e6;color:#774400;border:1px solid #e8c28a;border-radius:9px;font:600 12px/1.5 Arial,sans-serif}#sri-auth-switch{display:none!important}</style>
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="#0B45B7" name="theme-color"/>
@@ -2183,7 +2185,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
     <label class="v20-field sri-login-field">Senha<input autocomplete="current-password" id="v20-pass" placeholder="Digite sua senha" required type="password" /></label>
     <label class="sri-login-show"><input id="v20-show-pass" type="checkbox" /> Mostrar senha</label>
     <div id="sri-signup-fields" hidden><label class="v20-field sri-login-field">Nome completo<input id="sri-register-name" type="text" autocomplete="name" maxlength="120" placeholder="Seu nome" /></label><label class="v20-field sri-login-field">Confirmar senha<input id="sri-register-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Digite a senha novamente" /></label><p class="sri-login-signup-note">Novas contas recebem inicialmente o perfil Operador. A carteira depende de autorização e vínculo com a equipe.</p></div>
-    <div class="v20-login-error" id="v20-login-error" role="alert"></div><div id="sri-auth-info" class="sri-login-info" role="status"></div>
+    <p id="sri-local-hom-banner">HOMOLOGAÇÃO LOCAL · Somente dados fictícios · Perfis de teste: adm@adm.com, assistente@teste.local, gestor@teste.local, supervisor@teste.local, operador@teste.local, reanalise@teste.local e consulta@teste.local. Senha fictícia: 123. Nenhuma conexão com produção.</p><div class="v20-login-error" id="v20-login-error" role="alert"></div><div id="sri-auth-info" class="sri-login-info" role="status"></div>
     <button class="v20-button sri-login-submit" type="submit" id="sri-auth-submit">Entrar no sistema</button>
     <button class="v20-button secondary sri-login-register" type="button" id="sri-auth-switch">Criar minha conta</button>
    </form>
@@ -2491,7 +2493,7 @@ function parseSac(text,lookup){const lines=text.split(/\r?\n|\r/),rows=[],seen=n
 function setProgress(t,n){document.getElementById('progress-box').style.display='block';document.getElementById('progress-label').textContent=t;document.getElementById('progress-run').style.setProperty('--progress',n+'%')}
 const sleep=()=>new Promise(r=>setTimeout(r,25));
 async function process(){if(window.sriIsPublishing?.()){alert('Aguarde a publicação da apuração anterior antes de importar outra base.');return;}if(ui.busy||!ui.files.sac||!ui.files.ativo)return;if(window.sriCanAutoPublish&&!window.sriCanAutoPublish())return;if(!v52ValidatePairBeforeProcess())return;const center=window.sriImportCenter;if(center&&!center.begin('retorno'))return;ui.busy=true;const btn=document.getElementById('process-btn');btn.disabled=true;try{await v113Ready;v52CaptureBefore();v53CaptureBefore();setProgress('Lendo os arquivos CSV no navegador...',12);await sleep();const [atxt,stxt]=await Promise.all([decoded(ui.files.ativo),decoded(ui.files.sac)]);setProgress('Indexando protocolos da base ATIVO...',34);await sleep();const a=parseAtivo(atxt);setProgress('Mesclando SAC + ATIVO e classificando filiais...',57);await sleep();const s=parseSac(stxt,a.map);for(const r of s.rows){const match=a.map.get(r.id);if(match){r.ativoConflito=!!match.conflict;r.ativoDuplicado=!!match.duplicate;r.ativoOcorrencias=match.occurrences||1;r.ativoCriterio=match.conflict?'CONFLITO':match.duplicate?'MAIS_RECENTE':'UNICO';}}
- if(!a.valid||!s.rows.length)throw Error('Uma das bases não contém protocolos válidos. A carteira anterior será preservada.');v113Pending=v113Stage(stxt,a.map);if(!v113ConfirmCompleteness(v113Pending)){v113Pending=null;return}if(center){const preview=center.compare(s.rows,ui.live?ui.source:null,'id');const confirmed=await center.confirmPreview('retorno',{...preview,files:ui.files.sac.name+' / '+ui.files.ativo.name,description:'Protocolos únicos da base SAC mesclada ao ATIVO, antes dos filtros de carteira.',warning:'Linhas inválidas: '+(s.bad+a.bad)+' · Duplicidades SAC: '+s.repeated+' · Duplicidades ATIVO: '+a.repeated+' · Sem correspondência ATIVO: '+s.noJoin+'.'});if(!confirmed||(window.sriCanAutoPublish&&!window.sriCanAutoPublish())){v113Pending=null;setProgress('Importação cancelada. Carteira anterior preservada.',0);setTimeout(()=>{if(!ui.busy)document.getElementById('progress-box').style.display='none'},1200);return;}}ui.sriPresenceEvidence=null;window.sriMarkLocalImportPending?.();ui.source=s.rows;ui.quality={sacName:ui.files.sac.name,ativoName:ui.files.ativo.name,sacValid:s.valid,ativoValid:a.valid,merged:s.rows.length,missingFilial:s.missingFilial,noJoin:s.noJoin,duplicateSac:s.repeated,duplicateAtivo:a.repeated,ativoDuplicateProtocols:a.duplicateProtocols,ativoConflictingAgents:a.conflictingAgents,ativoLatestSelected:a.latestSelected,ativoDuplicateCases:a.duplicates,ativoTailWarnings:a.extraTailWarnings,ativoContinuationLines:a.continuations,sacSemicolonRepairs:s.semicolonRepairs,fix:s.fix,bad:s.bad+a.bad,unknownBko:s.unknownBko};let dates=ui.source.map(r=>r.atribuicao).filter(x=>x!==null);ui.reference=(dates.length?Math.max(...dates):epoch(new Date().toISOString().slice(0,10)));document.getElementById('ref-date').value='';document.getElementById('ref-date').disabled=true;setProgress('Aplicando regras de APURAÇÃO e montando indicadores...',78);await sleep();recalc();ui.selected={bko:[],area:[],canal:[],fila:[]};ui.quality.importedAt=new Date().toISOString();setProgress('Dashboard atualizado com sucesso.',100);await sleep();postLoad();setTimeout(()=>window.sriShareProcessedResult?.(),0);setTimeout(()=>{document.getElementById('progress-box').style.display='none'},1200)}catch(err){console.error(err);setProgress('Falha na leitura: '+(err&&err.message?err.message:err),0);alert('Não foi possível processar os arquivos. Verifique se os dois arquivos são as extrações CSV esperadas.\n\n'+(err.message||err))}finally{ui.busy=false;btn.disabled=!(ui.files.sac&&ui.files.ativo);try{renderExtractionManager();v52RefreshPair()}finally{center?.end('retorno')}}}
+ if(!a.valid||!s.rows.length)throw Error('Uma das bases não contém protocolos válidos. A carteira anterior será preservada.');v113Pending=v113Stage(stxt,a.map);if(!v113ConfirmCompleteness(v113Pending)){v113Pending=null;return}if(center){const preview=center.compare(s.rows,ui.live?ui.source:null,'id');const confirmed=await center.confirmPreview('retorno',{...preview,files:ui.files.sac.name+' / '+ui.files.ativo.name,description:'Protocolos únicos da base SAC mesclada ao ATIVO, antes dos filtros de carteira.',warning:'Linhas inválidas: '+(s.bad+a.bad)+' · Duplicidades SAC: '+s.repeated+' · Duplicidades ATIVO: '+a.repeated+' · Sem correspondência ATIVO: '+s.noJoin+'.'});if(!confirmed||(window.sriCanAutoPublish&&!window.sriCanAutoPublish())){v113Pending=null;setProgress('Importação cancelada. Carteira anterior preservada.',0);setTimeout(()=>{if(!ui.busy)document.getElementById('progress-box').style.display='none'},1200);return;}}ui.sriPresenceEvidence=null;window.sriMarkLocalImportPending?.();ui.source=s.rows;ui.quality={sacName:ui.files.sac.name,ativoName:ui.files.ativo.name,sacValid:s.valid,ativoValid:a.valid,merged:s.rows.length,missingFilial:s.missingFilial,noJoin:s.noJoin,duplicateSac:s.repeated,duplicateAtivo:a.repeated,ativoDuplicateProtocols:a.duplicateProtocols,ativoConflictingAgents:a.conflictingAgents,ativoLatestSelected:a.latestSelected,ativoDuplicateCases:a.duplicates,ativoTailWarnings:a.extraTailWarnings,ativoContinuationLines:a.continuations,sacSemicolonRepairs:s.semicolonRepairs,fix:s.fix,bad:s.bad+a.bad,unknownBko:s.unknownBko};let dates=ui.source.map(r=>r.atribuicao).filter(x=>x!==null);ui.reference=(dates.length?Math.max(...dates):epoch(new Date().toISOString().slice(0,10)));document.getElementById('ref-date').value='';document.getElementById('ref-date').disabled=true;setProgress('Aplicando regras de APURAÇÃO e montando indicadores...',78);await sleep();recalc();ui.selected={bko:[],area:[],canal:[],fila:[]};ui.quality.importedAt=new Date().toISOString();setProgress('Dashboard atualizado com sucesso.',100);await sleep();postLoad();window.sriHourDemo.complete('retorno');setTimeout(()=>window.sriShareProcessedResult?.(),0);setTimeout(()=>{document.getElementById('progress-box').style.display='none'},1200)}catch(err){console.error(err);setProgress('Falha na leitura: '+(err&&err.message?err.message:err),0);alert('Não foi possível processar os arquivos. Verifique se os dois arquivos são as extrações CSV esperadas.\n\n'+(err.message||err))}finally{ui.busy=false;btn.disabled=!(ui.files.sac&&ui.files.ativo);try{renderExtractionManager();v52RefreshPair()}finally{center?.end('retorno')}}}
 function setupDrop(which){let node=document.getElementById('drop-'+which),input=document.getElementById('file-'+which);input.addEventListener('change',e=>loadFile(which,e.target.files?.[0]));node.addEventListener('dragover',e=>{e.preventDefault();node.classList.add('drag')});node.addEventListener('dragleave',()=>node.classList.remove('drag'));node.addEventListener('drop',e=>{e.preventDefault();node.classList.remove('drag');loadFile(which,e.dataTransfer.files?.[0])})}
 function loadFile(type,f){if(!f)return;if(!/\.csv$/i.test(f.name)){alert('Selecione um arquivo CSV.');return}window.sriMarkLocalUploadStaged?.();ui.files[type]=f;const node=document.getElementById('drop-'+type);node.classList.add('file-ok');node.querySelector('strong').textContent=(type==='sac'?'01 · Base SAC':'02 · Base ATIVO')+' ✓';document.getElementById('filename-'+type).textContent=f.name+' · '+(f.size/1024/1024).toFixed(1)+' MB';document.getElementById('process-btn').disabled=!(ui.files.sac&&ui.files.ativo)}
 function v46SetPane(pane){const requested=['quality','reconcile'].includes(pane)?pane:'records';document.querySelectorAll('.v46-subtab').forEach(btn=>{const active=btn.dataset.v46Pane===requested;btn.classList.toggle('active',active);btn.setAttribute('aria-selected',String(active))});document.querySelectorAll('.v46-pane').forEach(el=>el.classList.toggle('active',el.id==='v46-pane-'+requested));if(ui.tab==='details')document.getElementById('global-controls').hidden=(requested==='quality'||requested==='reconcile');}
@@ -5966,7 +5968,7 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 })();
 
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
+<script src="/assets/sri-local-demo.js?v=20261204-01"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -6116,19 +6118,7 @@ function visibleNavigation(){buildNav();
 }
 let sriAuthClientPromise=null;
 let sriRegisterMode=false;
-async function sriClient(){
-
- if(sriAuthClientPromise)return sriAuthClientPromise;
- sriAuthClientPromise=(async()=>{
-  if(!window.supabase?.createClient)throw Error('Biblioteca Supabase indisponível. Verifique a conexão de internet.');
-  const r=await fetch('/api/supabase-config',{cache:'no-store'});
-  if(!r.ok)throw Error('Configuração Supabase indisponível na Vercel (API /api/supabase-config).');
-  const cfg=await r.json();
-  if(!/^https:\/\//.test(cfg.url||'')||!cfg.publishableKey)throw Error('URL ou chave pública do Supabase não configurada.');
-  return window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- })().catch(e=>{sriAuthClientPromise=null;throw e});
- return sriAuthClientPromise;
-}
+async function sriClient(){if(!window.sriLocalDemoClient)throw Error('Adaptador local indisponível.');return window.sriLocalDemoClient;}
 window.sriGetSupabaseClient = sriClient;
 function sriAuthMessage(err){const message=String(err?.message||err||'Falha de autenticação');
  if(/invalid login credentials/i.test(message))return 'E-mail ou senha incorretos.';
@@ -6171,11 +6161,11 @@ async function sriAuthorizeUser(authUser){
  $('v20-login').hidden=true;document.body.classList.remove('v20-not-logged');document.body.classList.add('v20-active');
  visibleNavigation();
  if(result.role==='operator_reanalise'){await window.sriReanaliseAfterAuth?.();if(authorizationEpoch===sriAuthEpoch)switchTab('v20-reanalise');return;}
- const progressive=['admin','manager','supervisor','assistant'].includes(result.role);
+ const progressive=false; // homologação local sem sincronização remota
  if(progressive)sriBootRecovery.beginProgressive(authorizationEpoch);
  switchTab(uiRole==='operator'?'v20-mine':'overview');
  const warn=document.getElementById('sri-stage2-warning');if(warn)warn.hidden=false;
- if(!progressive)sriBootRecovery.beginCloud();
+ // Sem dependência de sincronização em homologação local.
  // Let the browser paint the authorized shell before starting the heavy synchronization.
  requestAnimationFrame(()=>setTimeout(async()=>{
    let ok=false;
@@ -6183,7 +6173,7 @@ async function sriAuthorizeUser(authUser){
      await sriBootRecovery.waitForLocal();
      if(authorizationEpoch!==sriAuthEpoch||current?.id!==authUser.id)return;
      const tasks=await Promise.allSettled([
-       Promise.resolve().then(()=>window.sriSnapshotAfterAuth?.()),
+       Promise.resolve(true),
        Promise.resolve().then(()=>window.sriReanaliseAfterAuth?.(result)),
        Promise.resolve().then(()=>window.sriPackIdentity?.())
      ]);
@@ -6203,6 +6193,7 @@ async function doLogin(email,password){
  try{await sriAuthorizeUser(result.user);}catch(err){await client.auth.signOut();throw err;}
 }
 async function sriSignUp(){
+ throw Error('Cadastro remoto desativado em homologação local.');
  const fullName=$('sri-register-name').value.trim();
  const email=$('v20-email').value.trim();const password=$('v20-pass').value;
  if(fullName.length<3)throw Error('Digite seu nome completo.');
@@ -6459,7 +6450,7 @@ async function v20StartImport(context){
  if(context.reimport){
   const latest=v20LatestImport();if(!latest||latest!==context.previous)throw Error('A rodada original foi alterada. Reinicie a confirmação.');
   const window=v20ImportDeadline(latest);
-  if(!window.allowed&&role()!=='admin')throw Error('Prazo de 10 minutos encerrado. Acione o Gestor/ADM para avaliar a exceção.');
+  // A janela de horário é controlada exclusivamente pela autorização local.
   if(!v20ImportPreviousSnapshotOK(latest))throw Error('Já há uma rodada posterior registrada. Reprocessamento bloqueado para proteger os comparativos.');
   if(!context.reason||context.reason.trim().length<10)throw Error('Informe uma justificativa com pelo menos 10 caracteres.');
  }
@@ -6473,15 +6464,15 @@ async function v20StartImport(context){
 }
 function v20AskReimport(context){
  const window=v20ImportDeadline(context.previous),after=!window.allowed;
- if(after&&role()!=='admin'){msg('Reimportação bloqueada: passaram mais de 10 minutos desde a primeira importação. Acione o Gestor/ADM.');return;}
+ // A janela por hora e autorização serão conferidas antes do processamento.
  if(!v20ImportPreviousSnapshotOK(context.previous)){msg('Não é possível reimportar uma rodada anterior à última extração registrada.');return;}
  v20ReimportDraft=context;
- const status=after?'Exceção administrativa — prazo superior a 10 minutos':`Dentro da janela de 10 minutos · ${Math.ceil(window.remaining/60000)} minuto(s) restante(s)`;
+ const status='Reimportação sujeita ao controle por hora cheia e à autorização de exceção.';
  const date=pretty(context.previous.firstImportedAt||context.previous.at);
  modal('Reimportar rodada SAC + ATIVO',`<div class="v20-panel" style="margin-bottom:14px"><b>${esc(status)}</b><p class="v20-muted" style="margin-top:6px">Importação original: ${esc(date)}<br>SAC: ${esc(context.sac.name)}<br>ATIVO: ${esc(context.ativo.name)}</p></div>
   <div class="v20-field"><label>Por que esta rodada está sendo reimportada? *</label><textarea id="v20-reimport-reason" rows="4" maxlength="1200" placeholder="Ex.: A primeira extração estava incompleta. Os arquivos foram corrigidos e precisam substituir a rodada anterior."></textarea></div>
   ${note('A justificativa será registrada com usuário e data/hora. A rodada será substituída sem criar uma segunda importação. Distribuições e tratativas não serão excluídas.')}
-  ${after?note('Exceção após 10 minutos: somente Gestor/ADM.'):''}`,
+  ${note('Uma importação concluída nesta faixa exige autorização de Gestor/Administrador para repetir.')}`,
   action('Cancelar','closeModal',true)+action('Confirmar reimportação','confirmReimport'));
 }
 async function v20ConfirmReimport(){const draft=v20ReimportDraft,reason=$('v20-reimport-reason')?.value.trim()||'';
@@ -7251,8 +7242,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     renderImportContext();
   }
   function publishingContextValid({showError=false}={}){
-    const valid=Boolean(ctx.profile&&managerRoles.has(ctx.profile.role)&&inferredShift());
-    if(!valid&&showError)status('Entre no sistema com perfil de gestão ou supervisão para importar SAC + ATIVO.','error');
+    const valid=Boolean(managerRoles.has(window.sriLocalDemoIdentity?.()?.role));
+    if(!valid&&showError)status('Perfil sem autorização de importação.','error');
     return valid;
   }
   window.sriCanAutoPublish=()=>publishingContextValid({showError:true});
@@ -7514,13 +7505,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.sriMarkLocalImportPending=()=>{
     clearTimeout(ctx.saveTimer);ctx.saveTimer=null;
     ctx.localDataUnsaved=true;ctx.snapshotId=null;ctx.revision=0;ctx.pendingSnapshot=null;
-    syncShift();status('Apuração processada. Salvando e compartilhando automaticamente...','pending');
+    status('Apuração em processamento no cache de homologação.','pending');
   };
-  window.sriShareProcessedResult=()=>{
-    if(!ctx.profile||!managerRoles.has(ctx.profile.role)){status('Apuração local preservada. Publicação geral exige perfil de gestão ou supervisão.','error');return;}
-    if(!publishingContextValid({showError:true}))return;
-    void safe(saveResult);
-  };
+  window.sriShareProcessedResult=()=>{status('Apuração concluída no cache local de homologação. Nenhuma gravação remota.','success');};
   async function checkSharedUpdates(){
     if(ctx.cloudChecking||ctx.busy||ctx.restoring||!ctx.client||!managerRoles.has(ctx.profile?.role)||document.hidden)return;
     ctx.cloudChecking=true;
@@ -8549,6 +8536,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-reanalise-reports.js?v=20261203-v4b"></script>
 <script defer src="/assets/sri-reanalise.js?v=20261203-wallet15"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
+<script defer src="/assets/sri-hourly-demo.js?v=20261204-01"></script>
 <script id="sri-import-ticker-script">
 (function(){
 'use strict';
@@ -8620,5 +8608,6 @@ const init=()=>{
 <script defer src="/assets/sri-common-controls.js?v=20261203-v4"></script>
 <script defer src="/assets/sri-report-document.js?v=20261203-v4"></script>
 <script defer src="/assets/sri-clean-shell.js?v=20261203-v5"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("div");b.textContent="HOMOLOGAÇÃO LOCAL — Controle de importações por hora cheia. Dados fictícios; sem gravações em produção.";b.style.cssText="padding:10px;background:#fff5e6;color:#774400;border:1px solid #e8c28a;border-radius:9px;margin-bottom:12px;font-size:12px";document.querySelector(".main")?.prepend(b);});</script>
 </body>
 </html>
