@@ -126,13 +126,13 @@ function makeReports(root){
  for(const input of [from,to,compareFrom,compareTo])input.onchange=invalidate;
  for(const input of [team,operator,base,area,protocol])input.oninput=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();};kind.onchange=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();readFavorite();};
  for(const format of ['csv','xlsx','pdf'])button(paging,'Exportar '+(format==='xlsx'?'Excel':format.toUpperCase()),async()=>{
-  const session=epoch;try{const a=await auth();if(session!==epoch||a.p.id!==actor||!panel.isConnected)return;if(!loaded||!exportRows.length)throw Error('Consulte um recorte com registros antes de exportar.');
+  const session=epoch;let popup=null,success=false;try{if(!loaded||!exportRows.length)throw Error('Consulte um recorte com registros antes de exportar.');if(format==='pdf'){popup=window.open('','_blank');if(!popup)throw Error('Permita abrir a janela de impressão para gerar o PDF.');popup.opener=null;}const a=await auth();if(session!==epoch||a.p.id!==actor||!panel.isConnected)return;
    const context=from.value+' a '+to.value+' · filtros '+JSON.stringify(criteria())+(selectedDay?' · dia '+selectedDay:'')+(selectedStatus?' · status '+selectedStatus:'')+(linkedAudit?' · auditoria '+linkedAudit:'');
    if(format==='csv'){const esc=value=>'"'+String(value??'').replace(/^[\s]*[=+@-]/,x=>"'"+x).replace(/"/g,'""')+'"';
     const csv=[columns.map(([,label])=>esc(label)).join(';'),...exportRows.map(row=>columns.map(([field])=>esc(row[field])).join(';'))].join('\r\n');
     const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='SAC_'+kind.value+'_'+from.value+'_'+to.value+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-   }else window.sriP03ExportReport(labels[kind.value],columns,exportRows,context,format);
-  }catch(error){status.textContent=error.message;}
+   }else window.sriP03ExportReport(labels[kind.value],columns,exportRows,context,format,popup);success=true;
+  }catch(error){status.textContent=error.message;}finally{if(popup&&!success)popup.close();}
  });
  const exitPresentation=button(panel,'Sair da apresentação',()=>{panel.classList.remove('sri-p03-presenting');exitPresentation.hidden=true;});exitPresentation.hidden=true;exitPresentation.classList.add('sri-p03-presentation-exit');
  button(paging,'Modo apresentação',()=>{panel.classList.toggle('sri-p03-presenting');exitPresentation.hidden=!panel.classList.contains('sri-p03-presenting');});
