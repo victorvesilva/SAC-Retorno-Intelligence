@@ -3,7 +3,12 @@ import fs from 'node:fs';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 // Operadores criados no Supabase passam pelo vínculo técnico automático em sri_set_user_team.
 // O frontend identifica-os pelo UUID, sem aproximar nomes ou exigir vínculo manual.
-assert.match(html,/rpc\('sri_set_user_team'/,'Vínculo técnico por equipe deve continuar usando RPC autorizada');
+const plan = html.slice(html.indexOf('function buildUserSavePlan('), html.indexOf('async function saveAll('));
+const save = html.slice(html.indexOf('async function saveAll('), html.indexOf('function render(root)', html.indexOf('async function saveAll(')));
+assert.match(plan,/rpc:'sri_set_user_team',args:\{p_user:id,p_team:team,p_status:status,p_supervisor:supervisor\}/,'Plano deve preservar RPC autorizada e os quatro parâmetros');
+assert.match(save,/steps=buildUserSavePlan\(id,values,baseline\)/,'Salvamento deve usar o plano de alterações');
+assert.match(save,/for\(const step of steps\)\s*\{[\s\S]*?await client\.rpc\(step\.rpc,step\.args\)/,'Salvamento deve executar as RPCs previstas no plano');
+assert.match(save,/const client=await session\(\)/,'Salvamento deve obter sessão autenticada');
 assert.match(html,/const id='acct:'\+profile\.id/,'Roster precisa manter identificador UUID da conta');
 assert.match(html,/window\.sriSyncCloudRoster\s*=\s*function/,'Roster deve ser sincronizado pelo diretório unificado');
 assert.match(html,/rpc\('publish_general_operator_tasks'/,'Distribuição geral deve permanecer disponível');
