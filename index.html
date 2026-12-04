@@ -5968,8 +5968,8 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 })();
 
 </script>
-<script src="/assets/sri-local-demo.js?v=20261204-02"></script>
-<script src="/assets/sri-sync-intelligence.js?v=20261204-03"></script>
+<script src="/assets/sri-local-demo.js?v=20261204-sync2"></script>
+<script src="/assets/sri-sync-intelligence.js?v=20261204-04"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -7502,7 +7502,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.sriIsPublishing=()=>ctx.busy;
   // Indicador global: consulta somente estado de publicação, nunca conteúdo das bases.
   window.sriGetCloudSyncState=()=>({
-    busy:Boolean(ctx.busy||ui.busy),
+    busy:Boolean(ctx.busy||ui.busy||v42SavePending),
+    basePending:Boolean(ctx.localDataUnsaved),
     pending:Boolean(ctx.localDataUnsaved||syncSaveQueue.state().pending),
     staged:Boolean(ctx.fileStaged&&!ctx.localDataUnsaved),
     failed:syncSaveQueue.state().failed,
@@ -7514,7 +7515,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     ctx.localDataUnsaved=true;ctx.snapshotId=null;ctx.revision=0;ctx.pendingSnapshot=null;
     status('Apuração em processamento no cache de homologação.','pending');
   };
-  window.sriShareProcessedResult=async()=>{const identity=window.sriLocalIdentity;const saved=await v42SaveCurrent();if(identity!==window.sriLocalIdentity)return false;if(saved!==true||!v42StorageAvailable||!v42SafeGet(V42_CURRENT_KEY)){status('Cópia local não confirmada. Preserve os dados e exporte um backup.','error');return false;}ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.syncedDistributionState=JSON.stringify(distributionState());ctx.lastCloudSaveAt=new Date().toISOString();window.sriSync?.note('retorno',true);status('Apuração salva no cache local de homologação. Nenhuma gravação remota.','success');window.sriSync?.render();return true;};
+  window.sriShareProcessedResult=async()=>{const identity=window.sriLocalIdentity;if(!identity?.id||!['admin','manager','supervisor','assistant'].includes(identity.role)||!ui.live)return false;const saved=await v42SaveCurrent();if(identity!==window.sriLocalIdentity)return false;if(saved!==true||!v42StorageAvailable||!v42SafeGet(V42_CURRENT_KEY)){status('Cópia local não confirmada. Preserve os dados e exporte um backup.','error');return false;}ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.syncedDistributionState=JSON.stringify(distributionState());ctx.lastCloudSaveAt=new Date().toISOString();window.sriSync?.note('retorno',true);status('Apuração salva no cache local de homologação. Nenhuma gravação remota.','success');window.sriSync?.render();return true;};
   async function checkSharedUpdates(){
     if(ctx.cloudChecking||ctx.busy||ctx.restoring||!ctx.client||!managerRoles.has(ctx.profile?.role)||document.hidden)return;
     ctx.cloudChecking=true;
@@ -8541,7 +8542,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261203-v4b"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261204-sync"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261204-sync2"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 <script defer src="/assets/sri-hourly-demo.js?v=20261204-01"></script>
 <script id="sri-import-ticker-script">
