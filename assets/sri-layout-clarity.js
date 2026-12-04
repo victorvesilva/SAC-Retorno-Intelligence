@@ -134,33 +134,59 @@ function tabs(root,id,label,items,selected,choose){
  }
  return nav;
 }
+const reportGroups=[
+ ['ger','Gerencial',[['period:executive','Resumo executivo · eventos'],['pdf:gestao','Gestão operacional · extração'],['pdf:inteligencia','Inteligência e tendências · extração'],['pdf:completo','Relatório completo · extração']]],
+ ['prod','Produtividade',[['period:operator','Produtividade por operador · eventos'],['period:team','Desempenho por equipe · eventos'],['period:goals','Metas e resultados'],['period:evolution','Evolução operacional · eventos'],['productivity:','Produtividade detalhada · acompanhamento'],['catalog:productivity','Tratativas e observações · registros legados'],['catalog:hourly','Evolução por horário · extrações']]],
+ ['crit','SLA e criticidade',[['period:sla','SLA e criticidade · atribuições'],['pdf:prioridades','Central de prioridades · carteira']]],
+ ['mov','Movimentações',[['catalog:distribution','Carteira atual por responsável'],['catalog:distribution_events','Distribuições e redistribuições · histórico legado'],['movements:','Movimentações · auditoria'],['period:imports','Histórico de importações · eventos'],['pdf:distribuicao','Distribuição · extração'],['pdf:carteira','Carteira por operador · extração'],['pdf:retornos','Retornos da filial'],['pdf:historico','Histórico do dia · extrações']]],
+ ['qual','Qualidade',[['period:reconciliation','Conciliação e revisões · eventos'],['period:journey','Jornada do protocolo'],['period:audit','Auditoria operacional'],['pdf:qualidade','Base e qualidade · extração'],['catalog:quality','Conciliação e decisões · registros legados'],['catalog:access','Acessos por equipe']]]
+];
+const reportChoices=reportGroups.flatMap(([g,,items])=>items.map(([key,label])=>({g,key,label})));
+let catalogActor=null;
+function reportSelection(root,key,apply=true){
+ const item=reportChoices.find(x=>x.key===key);if(!item)return;
+ root.dataset.reportGroup=item.g;root.dataset.reportChoice=key;root.dataset.layoutView=key.split(':')[0];if(apply)root.dataset.reportApply='true';
+}
 function reportCatalog(){
  const root=$('reports');if(!root)return;
- root.classList.add('sri-organized-reports','sri-reports-by-operation');
+ root.classList.add('sri-organized-reports','sri-reports-by-operation','sri-reports-unified');
  let retorno=$('sri-reports-retorno'),ra=$('sri-reports-reanalise');
- if(!retorno){
-  retorno=element('section',null,'sri-reports-operation');retorno.id='sri-reports-retorno';
-  ra=element('section',null,'sri-reports-operation');ra.id='sri-reports-reanalise';
-  root.append(retorno,ra);
- }
+ if(!retorno){retorno=element('section',null,'sri-reports-operation');retorno.id='sri-reports-retorno';ra=element('section',null,'sri-reports-operation');ra.id='sri-reports-reanalise';root.append(retorno,ra);}
  const selectedOp=root.dataset.reportOperation||'retorno';
- tabs(root,'sri-report-operation-tabs','Operação do relatório',[['retorno','SAC Retorno',retorno],['reanalise','SAC Reanálise',ra]],selectedOp,key=>{
-  root.dataset.reportOperation=key;reportCatalog();
- });
+ tabs(root,'sri-report-operation-tabs','Operação do relatório',[['retorno','SAC Retorno',retorno],['reanalise','SAC Reanálise',ra]],selectedOp,key=>{root.dataset.reportOperation=key;reportCatalog();});
  const pdf=$('sri-layout-pdf')||root.querySelector('.v55-shell');if(pdf)pdf.id='sri-layout-pdf';
- const items=[['period','Resultados por período',$('sri-p03-integrated-reports')],['pdf','Relatórios e exportações',pdf],['productivity','Produtividade',$('sri-p03-productivity')],['movements','Movimentações',$('sri-movement-panel')]];
- // Preserva os elementos e os handlers do Retorno; módulos podem ser montados novamente após login.
- for(const [,,panel]of items)if(panel&&panel.parentElement!==retorno)retorno.append(panel);
- const selected=root.dataset.layoutView||'period';
- const available=items.some(([key,,panel])=>key===selected&&panel)?selected:'pdf';
- const nav=tabs(retorno,'sri-report-tabs','Consultas e relatórios SAC Retorno',items,available,key=>{root.dataset.layoutView=key;reportCatalog()});
- if(nav.parentElement!==retorno)retorno.prepend(nav);
- let link=root.querySelector('[data-layout-catalog]');
- if(!link){link=element('button','Consultas e exportações','v20-button secondary');link.type='button';link.onclick=()=>window.switchTab?.('v20-catalog');link.classList.add('sri-layout-catalog-link');link.dataset.layoutCatalog='';}
- if(link.parentElement!==retorno)nav.after(link);
- if(selectedOp==='reanalise')window.sriRaReportsMount?.(ra);
+ const catalog=$('v20-catalog-body');
+ const panels={period:$('sri-p03-integrated-reports'),pdf,productivity:$('sri-p03-productivity'),movements:$('sri-movement-panel'),catalog};
+ for(const panel of Object.values(panels))if(panel&&panel.parentElement!==retorno)retorno.append(panel);
+ root.querySelector('[data-layout-catalog]')?.remove();
+ if(!root.dataset.reportChoice)reportSelection(root,'period:executive');
+ let nav=$('sri-report-tabs'),chooser=$('sri-report-unified-choice');
+ if(!nav){nav=element('nav',null,'sri-layout-tabs');nav.id='sri-report-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Categorias de relatórios SAC Retorno');for(const [key,label]of reportGroups){const b=element('button',label,'v20-button secondary');b.type='button';b.dataset.group=key;b.setAttribute('role','tab');b.onclick=()=>{const panelIds={period:'sri-p03-integrated-reports',pdf:'sri-layout-pdf',productivity:'sri-p03-productivity',movements:'sri-movement-panel',catalog:'v20-catalog-body'};const choice=reportChoices.find(x=>x.g===key&&$(panelIds[x.key.split(':')[0]]));if(choice){reportSelection(root,choice.key);reportCatalog();}};nav.append(b);}nav.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const bs=[...nav.querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?bs.length-1:(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length;bs[n].focus();bs[n].click();};retorno.prepend(nav);}
+ if(!chooser){chooser=element('div',null,'sri-report-unified-choice');chooser.id='sri-report-unified-choice';const label=element('label','Tipo de relatório');const select=element('select');select.id='sri-report-choice';label.append(select);chooser.append(label);nav.after(chooser);select.onchange=()=>{reportSelection(root,select.value);reportCatalog();};}
+ let selected=reportChoices.find(x=>x.key===root.dataset.reportChoice)||reportChoices[0];if(!panels[selected.key.split(':')[0]]){const fallback=reportChoices.find(x=>x.g===selected.g&&panels[x.key.split(':')[0]])||reportChoices.find(x=>panels[x.key.split(':')[0]]);if(fallback){reportSelection(root,fallback.key);selected=fallback;}}
+ const source=selected.key.split(':')[0],value=selected.key.split(':')[1];
+ nav.querySelectorAll('button').forEach(b=>{const active=b.dataset.group===selected.g;if(b.getAttribute('aria-selected')!==String(active))b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
+ const select=$('sri-report-choice'),options=reportChoices.filter(x=>x.g===selected.g),signature=options.map(x=>x.key+':'+!!panels[x.key.split(':')[0]]).join('|');
+ if(select.dataset.signature!==signature){select.dataset.signature=signature;select.replaceChildren(...options.map(x=>{const o=new Option(x.label,x.key);o.disabled=!panels[x.key.split(':')[0]];return o;}));}
+ if(select.value!==selected.key)select.value=selected.key;
+ for(const [key,panel] of Object.entries(panels))if(panel)togglePanel(panel,key!==source);
+ if(!root.classList.contains('active')||!window.sac20ActorId?.())return;
+ if(selectedOp==='reanalise'){window.sriRaReportsMount?.(ra);return;}
+ if(source==='catalog'&&catalog){const actor=window.sac20ActorId?.()||'';if(catalogActor!==actor||!$('v20-report-type')){if(typeof window.sriUnifiedReportCatalog?.render==='function'){try{window.sriUnifiedReportCatalog.render();catalogActor=actor;}catch(e){catalog.textContent='Consulta indisponível para este perfil.';return;}}}}
+ const control=source==='period'?$('sri-p03-report-kind'):source==='catalog'?$('v20-report-type'):null;
+ if(root.dataset.reportApply==='true'&&panels[source]){
+  delete root.dataset.reportApply;
+  if(control&&value&&control.value!==value){control.value=value;control.dispatchEvent(new Event('change',{bubbles:true}));if(source==='catalog'&&window.sriUnifiedReportCatalog?.preview)window.sriUnifiedReportCatalog.preview();}
+  if(source==='pdf'&&value){const radio=pdf.querySelector('[name="v55-kind"][value="'+value+'"]');if(radio?.disabled){const sourceControl=$('v55-source');if(sourceControl){sourceControl.value='current';sourceControl.dispatchEvent(new Event('change',{bubbles:true}));}}if(radio&&!radio.disabled&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));}else if(radio?.disabled){const actual=pdf.querySelector('[name="v55-kind"]:checked');if(actual){reportSelection(root,'pdf:'+actual.value,false);}}}
+ }
+ // Keep the existing engine selectors usable, but synchronize the unified catalog on a choice made by a shortcut.
+ if(control){control.closest('label')?.classList.add('sri-unified-duplicate-type');}if(control&&!control.dataset.sriUnified){control.dataset.sriUnified='true';control.addEventListener('change',()=>{const key=source+':'+control.value;if(reportChoices.some(x=>x.key===key)){reportSelection(root,key,false);reportCatalog();}});}
+ if(source==='pdf'&&pdf){const selectedRadio=pdf.querySelector('[name="v55-kind"]:checked');if(selectedRadio&&!selectedRadio.disabled&&root.dataset.reportChoice!=='pdf:'+selectedRadio.value){reportSelection(root,'pdf:'+selectedRadio.value,false);if(reportChoices.find(x=>x.key===root.dataset.reportChoice)?.g===selected.g)select.value=root.dataset.reportChoice;}}if(source==='pdf'&&pdf&&!pdf.dataset.sriUnified){pdf.dataset.sriUnified='true';pdf.addEventListener('change',e=>{if(e.target.name==='v55-kind'){reportSelection(root,'pdf:'+e.target.value,false);reportCatalog();}});}
+ if(source==='catalog'&&catalog&&$('v20-report-type')&&!$('sri-catalog-pdf')){const b=element('button','Visualizar PDF','v20-button secondary');b.id='sri-catalog-pdf';b.type='button';b.onclick=()=>{try{const r=window.sriUnifiedReportCatalog.rows();const title=$('v20-report-type').selectedOptions[0].textContent;window.sriReportDocument.print({operation:'SAC Retorno',title,context:(r.type==='distribution'?'Carteira atual':'Data: '+r.d)+' · Equipe: '+($('v20-report-team')?.selectedOptions[0]?.textContent||'Todas'),generated:new Date().toLocaleString('pt-BR'),scope:'Consulta de registros legados; mesma fonte e filtros do CSV.',sections:[{title,subtitle:'Registros da consulta',kpis:[['Registros',r.rows.length]],tables:[{name:title,headers:r.cols,rows:r.rows}]}]});}catch(e){v2Toast(e.message);}};const excel=element('button','Exportar Excel','v20-button secondary');excel.type='button';excel.onclick=()=>{try{const r=window.sriUnifiedReportCatalog.rows();const title=$('v20-report-type').selectedOptions[0].textContent;window.sriReportDocument.excel({operation:'SAC Retorno',title,context:(r.type==='distribution'?'Carteira atual':'Data: '+r.d)+' · Equipe: '+($('v20-report-team')?.selectedOptions[0]?.textContent||'Todas'),generated:new Date().toLocaleString('pt-BR'),scope:'Consulta de registros legados; mesma fonte e filtros do CSV.',sections:[{title,subtitle:'Registros da consulta',kpis:[['Registros',r.rows.length]],tables:[{name:title,headers:r.cols,rows:r.rows}]}]},'SAC_RETORNO_'+r.type+'_'+r.d+'.xlsx');}catch(e){v2Toast(e.message);}};catalog.querySelector('.v20-controls')?.append(b,excel);}
 }
-window.sriShowReportSection=key=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';root.dataset.layoutView=key;reportCatalog();}};
+window.sriShowReportSection=key=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';const current=key==='period'?$('sri-p03-report-kind')?.value:key==='pdf'?document.querySelector('[name="v55-kind"]:checked')?.value:'';const choice=reportChoices.find(x=>x.key===key+':'+current)||reportChoices.find(x=>x.key.startsWith(key+':'));if(choice)reportSelection(root,choice.key);reportCatalog();}};
+window.sriUnifiedReportsReset=()=>{catalogActor=null;$('v20-catalog-body')?.replaceChildren();const root=$('reports');if(root){delete root.dataset.reportOperation;delete root.dataset.reportChoice;delete root.dataset.reportGroup;delete root.dataset.reportApply;}window.sriReportDocument?.closePreview?.();};
+window.sriOpenUnifiedCatalog=()=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';reportSelection(root,'catalog:productivity');reportCatalog();}};
 
 function headers(){
  for(const section of document.querySelectorAll('.tab-content')){

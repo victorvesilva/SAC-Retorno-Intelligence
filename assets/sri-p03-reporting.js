@@ -125,7 +125,7 @@ function makeReports(root){
  const invalidate=()=>{linkedAudit=null;++request;rows=[];other=[];loaded=false;selectedDay=selectedStatus='';page=0;render();};
  for(const input of [from,to,compareFrom,compareTo])input.onchange=invalidate;
  for(const input of [team,operator,base,area,protocol])input.oninput=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();};kind.onchange=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();readFavorite();};
- for(const format of ['csv','xlsx','pdf'])button(paging,'Exportar '+(format==='xlsx'?'Excel':format.toUpperCase()),async()=>{
+ for(const format of ['csv','xlsx','pdf'])button(paging,format==='pdf'?'Visualizar PDF':'Exportar '+(format==='xlsx'?'Excel':format.toUpperCase()),async()=>{
   const session=epoch;try{const a=await auth();if(session!==epoch||a.p.id!==actor||!panel.isConnected)return;if(!loaded||!exportRows.length)throw Error('Consulte um recorte com registros antes de exportar.');
    const context=from.value+' a '+to.value+' · filtros '+JSON.stringify(criteria())+(selectedDay?' · dia '+selectedDay:'')+(selectedStatus?' · status '+selectedStatus:'')+(linkedAudit?' · auditoria '+linkedAudit:'');
    if(format==='csv'){const esc=value=>'"'+String(value??'').replace(/^[\s]*[=+@-]/,x=>"'"+x).replace(/"/g,'""')+'"';

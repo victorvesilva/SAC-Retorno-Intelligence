@@ -15,8 +15,8 @@ const descriptions={gerencial:'Carteira, pendências, tratativas e percentual',p
 const kinds=Object.keys(titles).filter(k=>k!=='completo');
 const allowed=new Set(['admin','manager','supervisor','assistant']);
 let model=null,data=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map();
-const reportViews=[['period','Resultados por período',['gerencial','procedencias','improcedencias','criticidade']],['pdf','Relatórios e exportações',['completo',...kinds.filter(k=>k!=='fechamento')]],['productivity','Produtividade',['produtividade','horario']],['movements','Movimentações',['distribuicao','importacoes']]];
-const viewSelections={period:'gerencial',pdf:'completo',productivity:'produtividade',movements:'distribuicao'};
+const reportViews=[['period','Gerencial',['gerencial','completo']],['productivity','Produtividade',['produtividade','horario']],['critical','SLA e criticidade',['criticidade']],['movements','Movimentações',['distribuicao','importacoes']],['quality','Qualidade',['procedencias','improcedencias']]];
+const viewSelections={period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias'};
 const inPeriod=(v,f)=>{const d=day(v);return !!d&&(!f.from||d>=f.from)&&(!f.to||d<=f.to)};
 const closed=r=>norm(r.source?.['Status Fechamento']).startsWith('CONCLUIDO')||!!r.source?.['Data Conclusão'];
 const pending=r=>!r.treated_at&&!closed(r);
@@ -45,8 +45,8 @@ function buildReports(input,f,now=Date.now()){
  const section=(id,subtitle,kpis,tables)=>all.push({id,title:titles[id],subtitle,kpis,tables});
  const table=(name,headers,rows)=>({name,headers,rows});
  const stockSummary=[['Carteira atual do recorte',stock.length],['Pendentes',pend.length],['Tratadas na carteira',done.length],['Concluídas somente no SIGO',sigo.length],['Sem responsável',pend.filter(r=>!r.assigned_to).length],['Pendentes vencidas',late.length],['% da carteira tratada',percentage(done.length,stock.length)],['Tratativas no período (pela data de conclusão)',treated.length]];
- const stockDetail=stock.map(r=>[r.protocol,r.source?.Operadora||'—',name(r.assigned_to),local(r.opened_at),local(r.deadline_at),critical(r,now),r.treated_at?'Tratado':closed(r)?'Concluído no SIGO':r.assigned_to?'Pendente distribuído':'Pendente sem responsável',r.outcome||'—']);
- section('gerencial','Carteira atual dos protocolos abertos no período; produção pela data de tratativa. Percentual = tratados na carteira / carteira do recorte.',stockSummary,[table('Carteira por operadora',['Operadora','Protocolos'],countBy(stock,r=>r.source?.Operadora)),table('Protocolos da carteira',['Protocolo','Operadora','Responsável','Abertura','Prazo','Criticidade','Situação','Resultado'],stockDetail)]);
+ const stockDetail=stock.map(r=>[r.protocol,r.source?.Operadora||'—',name(r.assigned_to),local(r.opened_at),local(r.deadline_at),critical(r,now),r.treated_at?'Tratado':closed(r)?'Concluído no SIGO':r.assigned_to?'Pendente distribuído':'Pendente sem responsável',r.outcome||'—',r.observation||'—']);
+ section('gerencial','Carteira atual dos protocolos abertos no período; produção pela data de tratativa. Percentual = tratados na carteira / carteira do recorte.',stockSummary,[table('Carteira por operadora',['Operadora','Protocolos'],countBy(stock,r=>r.source?.Operadora)),table('Protocolos da carteira',['Protocolo','Operadora','Responsável','Abertura','Prazo','Criticidade','Situação','Resultado','Observação'],stockDetail)]);
  const opIds=new Set([...stock.map(r=>r.assigned_to),...treated.map(r=>r.treated_by||r.assigned_to),...events.map(e=>e.detail?.to)].filter(Boolean));
  const opRows=[...opIds].map(id=>{const s=stock.filter(r=>r.assigned_to===id),t=treated.filter(r=>(r.treated_by||r.assigned_to)===id),e=events.filter(e=>e.detail?.to===id);return [name(id),name(supervisor(id))==='Sem responsável'?'Não informado':name(supervisor(id)),s.length,s.filter(pending).length,s.filter(r=>r.treated_at).length,uniq(e),t.length,t.filter(r=>r.outcome==='Procedente').length,t.filter(r=>r.outcome==='Improcedente').length,avg(t),percentage(s.filter(r=>r.treated_at).length,s.length)]}).sort((a,b)=>b[6]-a[6]||a[0].localeCompare(b[0],'pt-BR'));
  section('produtividade','Tratativas por autor e data de conclusão; atribuições por destino do evento; carteira e supervisão atuais. Tempo médio da abertura até a tratativa, em minutos.',[['Operadores no recorte',opRows.length],['Tratativas no período',treated.length],['Protocolos atribuídos no período',uniq(events)],['Tempo médio (min)',avg(treated)]],[table('Desempenho individual',['Operador','Supervisor atual','Carteira','Pendentes','Tratadas na carteira','Atribuídos no período','Tratados no período','Procedentes','Improcedentes','Tempo médio (min)','% carteira tratada'],opRows)]);
@@ -73,7 +73,7 @@ function status(msg){const el=$('ra-report-message');if(el)el.textContent=msg}
 function setActions(ok){for(const id of ['ra-report-print','ra-report-xlsx'])if($(id))$(id).disabled=!ok}
 function reset(){
  epoch++;request++;model=null;data=null;
- if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',pdf:'completo',productivity:'produtividade',movements:'distribuicao'});pagesByTable.clear();
+ if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias'});pagesByTable.clear();
 }
 function fieldOptions(id,items,label){
  const el=$(id);if(!el)return;const prior=el.value;
@@ -160,7 +160,7 @@ function mount(root){
  '<label>Criticidade<select id="ra-report-critical"><option value="">Todas</option><option>Baixo</option><option>Médio</option><option>Alto</option><option>Crítico</option></select></label><label>Resultado<select id="ra-report-outcome"><option value="">Todos</option><option>Procedente</option><option>Improcedente</option><option>Sem tratativa</option></select></label>'+
  '<label>Formato PDF<select id="ra-report-format"><option value="a4">A4 paisagem</option><option value="slides">Executivo 16:9</option></select></label></div>'+
  '<p class="ra-rpt-note">Aberturas usam a data de abertura; tratativas e distribuições usam a data do evento. Importações usam somente o período. Carteira e supervisão representam o estado atual.</p>'+
- '<div class="ra-rpt-actions"><button type="button" id="ra-report-all" class="btn btn-ghost">Limpar período</button><button type="button" id="ra-report-print" class="btn btn-primary" disabled>Gerar PDF</button><button type="button" id="ra-report-xlsx" class="btn btn-ghost" disabled>Exportar Excel</button></div></section></div>'+
+ '<div class="ra-rpt-actions"><button type="button" id="ra-report-all" class="btn btn-ghost">Limpar período</button><button type="button" id="ra-report-print" class="btn btn-primary" disabled>Visualizar PDF</button><button type="button" id="ra-report-xlsx" class="btn btn-ghost" disabled>Exportar Excel</button></div></section></div>'+
  '<p id="ra-report-message" class="ra-rpt-note" role="status">Clique em Consultar dados atualizados.</p><div id="ra-report-preview"></div>';
  root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();paint()});
  root.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.reportView));

@@ -1838,7 +1838,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 </style>
 <link rel="stylesheet" href="/assets/sri-standard-header.css?v=20261203-02"/>
 <link rel="stylesheet" href="/assets/sri-common-controls.css?v=20261203-03"/>
-<link rel="stylesheet" href="/assets/sri-report-standard.css?v=20261203-v5-search"/>
+<link rel="stylesheet" href="/assets/sri-report-standard.css?v=20261204-prd-central-relatorios"/>
 <link rel="stylesheet" href="/assets/sri-clean-shell.css?v=20261203-v5b"/>
 </head>
 <body>
@@ -2154,7 +2154,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 </div>
 </div>
 <div class="sri-p03-report-tools"><button type="button" class="btn btn-ghost" id="sri-p03-report-preview">Prévia dos indicadores</button><button type="button" class="btn btn-ghost" id="sri-p03-report-csv">Exportar indicadores agregados (CSV)</button><button type="button" class="btn btn-ghost" id="sri-report-summary-xlsx">Exportar indicadores agregados (Excel)</button></div><div id="sri-p03-report-preview-body" class="card-body" hidden></div><details class="card-body" id="sri-p03-compare"><summary><b>Comparativo entre extrações históricas</b></summary><p class="mini-explain">Compare duas fotos agregadas da carteira integral. Variação de estoque não equivale a produtividade ou resolução.</p><div class="sri-p03-report-tools"><label>Extração anterior<select id="sri-p03-compare-a"></select></label><label>Extração posterior<select id="sri-p03-compare-b"></select></label><button type="button" class="btn btn-ghost" id="sri-p03-compare-run">Comparar</button><button type="button" class="btn btn-ghost" id="sri-p03-compare-csv">Exportar CSV</button></div><div id="sri-p03-compare-result" role="status"></div></details><div class="v194-report-block"><div><strong>Fechamento diário da distribuição · Supervisor e Operadores</strong><p>Relatório analítico completo por equipe, status, resolutividade e histórico de movimentações; disponível também em PDF e Excel.</p></div><button class="v194-launch" id="v194-from-reports" type="button">Abrir Fechamento Diário</button></div>
-<div class="v55-runbar"><p>Os PDFs mostram a data/hora identificada nos arquivos SAC e ATIVO, o horário do processamento e a geração do documento. Se o horário da extração não estiver no nome dos arquivos, aparecerá “não identificado”.</p><button class="btn btn-primary" id="v55-generate" type="button"><span class="i" data-icon="download"></span> Gerar relatório em PDF</button></div>
+<div class="v55-runbar"><p>Os PDFs mostram a data/hora identificada nos arquivos SAC e ATIVO, o horário do processamento e a geração do documento. Se o horário da extração não estiver no nome dos arquivos, aparecerá “não identificado”.</p><button class="btn btn-primary" id="v55-generate" type="button"><span class="i" data-icon="download"></span> Visualizar PDF</button></div>
 </div>
 </section>
 
@@ -4805,13 +4805,11 @@ function v55Generate(){const historic=v55Elements.source.value==='history',kind=
  if(historic&&!V55_HIST_KINDS.has(kind)){v2Toast('Este relatório exige os protocolos detalhados da carteira atual.');return;}
  if(historic&&v55Elements.format.value==='slides'){v2Toast('Apresentação executiva disponível somente para a carteira atual.');return;}
  const meta=v55MetaFor(snapshot,!historic);
- if(v55Elements.format.value==='slides'){v55Presentation(meta);return;}
+ if(v55Elements.format.value==='slides'){const el=document.createElement('div');el.innerHTML=V38_TITLES.map((title,i)=>`<section class="v38-print-sheet">${v38Slide(i,v38Mode)}</section>`).join('');for(const section of el.children){const sub=section.querySelector('.v38-subtitle');if(sub)sub.textContent=`Extração SAC: ${meta.sacAt} · ATIVO: ${meta.ativoAt} · Processado: ${meta.processed}`;const foot=section.querySelector('.v38-foot span:first-child');if(foot)foot.textContent=`Gerado em ${meta.generated} · Data-base ${meta.reference}`;}window.sriReportDocument.previewLegacy([...el.children],'Apresentação SAC Retorno','297mm 167mm');return;}
  const pages=v55BuildReportPages(historic?'history':'current',kind,snapshot);
  if(!pages.length){v2Toast('Não há páginas disponíveis para este relatório.');return;}
  pages.forEach((page,i)=>v55DecoratePage(page,meta,i,pages.length));
- v51PrintRoot.replaceChildren(...pages);
- v51PrintPageStyle('A4 landscape');document.body.classList.add('v51-report-printing');
- const print=()=>window.print();if(document.fullscreenElement)document.exitFullscreen().then(()=>setTimeout(print,160)).catch(print);else print();
+ window.sriReportDocument.previewLegacy(pages,'Relatório SAC Retorno','A4 landscape');
 }
 v55Elements.source.addEventListener('change',v55RefreshView);
 v55Elements.day.addEventListener('change',v55RefreshSnapshots);
@@ -5451,7 +5449,7 @@ function v195RenderDiffTable(){const rows=v195FilterDiffs(),t=document.getElemen
 function v195DiffArray(){return [['PROTOCOLO','CATEGORIA','MOTIVO','LINHA EXCEL','LINHA INTELLIGENCE','CANAL EXCEL','CANAL INTELLIGENCE','FILA EXCEL','FILA INTELLIGENCE','DIAS EXCEL','DIAS INTELLIGENCE','AGENTE EXCEL','AGENTE ATIVO','STATUS EXCEL','STATUS INTELLIGENCE','AREA EXCEL','AREA INTELLIGENCE','CONFLITO ATIVO','PROTOCOLO DUPLICADO ATIVO'],...v195FilterDiffs().map(r=>[r.id,r.type,r.reason,r.excelRow,r.toolRow,r.excelWhere,r.toolWhere,r.excelFila,r.toolFila,r.excelDias,r.toolDias,r.excelAgent,r.toolAgent,r.excelStatus,r.toolStatus,r.excelArea,r.toolArea,r.conflict?'SIM':'NÃO',r.duplicate?'SIM':'NÃO'])]}
 function v195ExportCsv(){if(!v195State.comparison)return;csvDownload(v195DiffArray(),'SAC_CONCILIACAO_DIVERGENCIAS_'+iso(ui.reference)+'.csv')}
 function v195ExportXlsx(){if(!v195State.comparison)return;const c=v195State.comparison,q=ui.quality||{};const tabs=[['RESUMO',[['INDICADOR','EXCEL','INTELLIGENCE','DIFERENÇA'],['Linhas totais',c.excel.total,c.tool.total,c.tool.total-c.excel.total],['SAC Retorno',c.excel.ret,c.tool.ret,c.tool.ret-c.excel.ret],['WhatsSAC',c.excel.what,c.tool.what,c.tool.what-c.excel.what],['Monitorados',c.excel.monitor,c.tool.monitor,c.tool.monitor-c.excel.monitor],['Protocolos únicos monitorados',c.excel.unique,c.tool.unique,c.tool.unique-c.excel.unique],['Divergências por ocorrência',c.diffs.length,'',''],['Protocolos ATIVO com agente divergente',q.ativoConflictingAgents||0,'',''],['BASE EXCEL',v195State.excel.name,'',''],['CSV SAC',q.sacName||'','',''],['CSV ATIVO',q.ativoName||'','',''],['REFERÊNCIA',iso(ui.reference),'','']]],['DIFERENCAS',v195DiffArray()],['FILA_DIA',[['FILA','DIAS NO AGENTE','EXCEL','INTELLIGENCE','DIFERENÇA'],...c.matrix.map(x=>[x.fila,x.day,x.x,x.t,x.diff])]],['DUPLICADOS_ATIVO',[['PROTOCOLO','OCORRENCIAS','AGENTES','DATAS','CONFLITO','CRITÉRIO'],...(q.ativoDuplicateCases||[]).map(x=>[x.id,x.count,x.agents.join(' / '),x.dates.join(' / '),x.conflict?'SIM':'NÃO',x.rule])]]];v195MakeXlsx(tabs,'SAC_CONCILIACAO_'+iso(ui.reference)+'.xlsx')}
-function v195MakeXlsx(tabs,name){const widths={RESUMO:[39,27,30,19],DIFERENCAS:[19,32,30,16,20,26,25,26,25,22,19,22,19,22,20,23,22,22,19],FILA_DIA:[28,21,17,22,20],DUPLICADOS_ATIVO:[20,18,34,45,16,48]};const names=tabs.map(x=>x[0]),sheets=tabs.map(x=>distSimpleSheet(x[1],widths[x[0]]));const workbook=`<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${distXml(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`;const rels=`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${names.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;const types=`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${names.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`;const files={'[Content_Types].xml':types,'_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>','xl/workbook.xml':workbook,'xl/_rels/workbook.xml.rels':rels,'xl/styles.xml':distStylesXml()};names.forEach((_,i)=>files['xl/worksheets/sheet'+(i+1)+'.xml']=sheets[i]);distDownload(distZipStore(files),name)}
+function v195MakeXlsx(tabs,name,options={}){const widths={RESUMO:[39,27,30,19],DIFERENCAS:[19,32,30,16,20,26,25,26,25,22,19,22,19,22,20,23,22,22,19],FILA_DIA:[28,21,17,22,20],DUPLICADOS_ATIVO:[20,18,34,45,16,48]};const names=tabs.map(x=>x[0]),sheets=tabs.map(x=>{if(!options.report)return distSimpleSheet(x[1],widths[x[0]]);const matrix=x[1],detail=/_DADOS$/.test(x[0]),header=detail?matrix[1]:matrix[0],cols=Array.from({length:Math.max(2,...matrix.map(r=>r.length))},(_,i)=>/observa|justificativa|motivo/i.test(String(header?.[i]||''))?58:i===0?26:24);return distSheetXml(matrix.map((r,i)=>({row:i+1,height:i<(detail?2:1)?24:Math.min(400,Math.max(20,...r.map((v,j)=>14*(Math.ceil(String(v??'').length/Math.max(12,cols[j]-3))+String(v??'').split('\n').length-1)))),cells:r.map((v,col)=>({col,value:v,style:i<(detail?2:1)?2:3}))})),{maxCol:cols.length,cols,freeze:detail});});const workbook=`<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${distXml(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`;const rels=`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${names.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;const types=`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${names.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`;const files={'[Content_Types].xml':types,'_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>','xl/workbook.xml':workbook,'xl/_rels/workbook.xml.rels':rels,'xl/styles.xml':options.report?distStylesXml().replace('<alignment vertical="center"/>','<alignment vertical="top" wrapText="1"/>'):distStylesXml()};names.forEach((_,i)=>files['xl/worksheets/sheet'+(i+1)+'.xml']=sheets[i]);distDownload(distZipStore(files),name)}
 
 // Leitor de APURAÇÃO com descompactação por fluxo: evita materializar 249 MB de XML.
 async function v195OpenZip(file){const raw=new Uint8Array(await file.arrayBuffer()),dv=new DataView(raw.buffer),index=new Map();let end=-1;for(let i=raw.length-22;i>=Math.max(0,raw.length-65558);i--)if(dv.getUint32(i,true)===0x06054b50){end=i;break}if(end<0)throw Error('Arquivo XLSX inválido');let offset=dv.getUint32(end+16,true),count=dv.getUint16(end+10,true),p=offset;const decoder=new TextDecoder();for(let i=0;i<count;i++){if(dv.getUint32(p,true)!==0x02014b50)throw Error('Diretório XLSX inválido');const method=dv.getUint16(p+10,true),size=dv.getUint32(p+20,true),len=dv.getUint16(p+28,true),extra=dv.getUint16(p+30,true),comment=dv.getUint16(p+32,true),local=dv.getUint32(p+42,true),path=decoder.decode(raw.subarray(p+46,p+46+len)),start=local+30+dv.getUint16(local+26,true)+dv.getUint16(local+28,true);index.set(path,{method,start,size});p+=46+len+extra+comment}function stream(path){const x=index.get(path);if(!x)throw Error('Arquivo interno não encontrado: '+path);const content=new Blob([raw.subarray(x.start,x.start+x.size)]).stream();return x.method===0?content:x.method===8?content.pipeThrough(new DecompressionStream('deflate-raw')):(()=>{throw Error('Compactação XLSX não suportada')})()};return {index,stream,small:async p=>index.has(p)?new Response(stream(p)).text():''}}
@@ -6067,7 +6065,7 @@ function syncNavigation(){const selected=selectedNavTab();const effective=role()
  const labels={overview:'Gestão Operacional',distribution:'Distribuição SAC Retorno',priorities:'Central de Prioridades',agents:'Carteira por Operador','v20-operator-view':'Visão do Operador','v20-daily-performance':'Desempenho diário','v20-closure':'Fechamento Operacional',intelligence:'Inteligência e Tendências',reports:'Central de Relatórios',import:'Importar Bases',details:'Base e Qualidade','v20-settings':'Configurações','v20-mine':'Minha Carteira','v20-mine-history':'Meu Histórico','v20-operator-pending':'Pendências de dias anteriores'};
  let context=selected==='v20-reanalise'?(current?.serverRole==='operator_reanalise'?'Minha Carteira — SAC Reanálise':'Distribuição SAC Reanálise'):labels[selected]||labels[effective]||'Intelligence';if(ui.tab==='v20-pending')context='Gestão Operacional · Pendências e Ações';if(ui.tab==='v20-alerts')context='Base e Qualidade · Conciliação e Alertas';if(ui.tab==='v20-catalog')context='Central de Relatórios · Catálogo';
  const el=$('v5-active-context');if(el)el.textContent=context;
- document.querySelectorAll('.v20-module-tabs [data-v20-go]').forEach(btn=>{const target=btn.dataset.v20Go;const on=(target==='v20-mine'&&selected==='v20-mine')||(target===selected)||(target===ui.tab);btn.classList.toggle('active',on);btn.setAttribute('aria-current',on?'page':'false')});
+ document.querySelectorAll('.v20-module-tabs [data-v20-go]').forEach(btn=>{const target=btn.dataset.v20Go;const on=(target==='v20-mine'&&selected==='v20-mine')||(target===ui.tab);btn.classList.toggle('active',on);btn.setAttribute('aria-current',on?'page':'false')});
 }
 function sectionTabs(items){return `<nav class="v20-module-tabs" aria-label="Navegação interna">${items.map(([tab,label])=>`<button type="button" data-v20-go="${tab}" class="v20-module-tab">${esc(label)}</button>`).join('')}</nav>`}
 function addSectionTabs(){
@@ -6089,6 +6087,7 @@ function closeAccountMenu(){const pop=$('v20-account-popover'),toggle=$('v20-acc
 const originalSwitch=switchTab;
 switchTab=function(tab){
  if(!current)return;
+ const openUnifiedCatalog=tab==='v20-catalog';if(openUnifiedCatalog)tab='reports';
  // Ocultação temporária de módulos; regras de negócio e registros continuam intactos.
  if(['v20-closure','v20-daily-performance','agents'].includes(tab))tab='v20-operator-view';if(tab==='v20-pending')tab='overview';
  const operator=role()==='operator';
@@ -6108,7 +6107,7 @@ switchTab=function(tab){
  if(effective==='v20-mine'){if(mineMode==='pending')renderOperatorPending();else renderMine(mineMode==='history')}
  /* H-02: desempenho nunca exibido ao Operador. */if(effective==='overview')v20GoalsRenderOverview();if(effective==='intelligence'&&v49Pane==='metas')v20RenderGoalPerformance();
  if(effective==='v20-closure')renderClosing();if(effective==='v20-pending')renderPending();if(effective==='v20-alerts'){renderAlerts();window.sriCloudReconciliationOpen?.();}if(effective==='v20-settings')renderSettings();if(effective==='v20-account'){renderAccount();window.sriPackAppearance?.($('v20-account-body'));}if(effective==='v20-catalog')renderCatalog();
- closeAccountMenu();syncNavigation();
+ closeAccountMenu();syncNavigation();if(openUnifiedCatalog&&effective==='reports')window.sriOpenUnifiedCatalog?.();
 };
 function visibleNavigation(){buildNav();
  $('v20-user-name').textContent=`${current.name} · ${role()==='admin'?'Gestor/ADM':current.serverRole==='assistant'?'Assistente':current.serverRole==='operator_reanalise'?'Operador - SAC Reanálise':role()==='supervisor'?'Supervisor':'Operador'}`;
@@ -6151,7 +6150,7 @@ function sriToggleSignup(value){sriRegisterMode=!!value;$('sri-signup-fields').h
 async function sriAuthorizeUser(authUser){
  const authorizationEpoch=++sriAuthEpoch;
  sriBootRecovery.resetProgressive();
- window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
+ window.sriUnifiedReportsReset?.();window.sriReportDocument?.closePreview?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
  const client=await sriClient();
  const {data:result,error}=await client.from('profiles').select('id,full_name,role').eq('id',authUser.id).single();
  if(error||!result)throw Error('Seu perfil ainda não está disponível. Procure a gestão para verificar seu cadastro.');
@@ -6567,7 +6566,8 @@ function setupImportGuard(){const btn=$('process-btn');if(!btn)return;
 }
 // Catálogo de relatórios: fonte única; outros relatórios legados preservados.
 function renderCatalog(){requireRole(true);$('v20-catalog-body').innerHTML=`<div class="v20-panel"><div class="v20-controls"><label class="v20-field">Tipo de relatório<select id="v20-report-type"><option value="productivity">Produtividade e tratativas</option><option value="distribution">Distribuição e responsáveis</option><option value="distribution_events">Movimentações de distribuição (histórico)</option><option value="hourly">Evolução por horário</option><option value="quality">Conciliação e decisões</option><option value="access">Acessos por equipe</option></select></label><label class="v20-field">Data<input type="date" id="v20-report-day" value="${dayKey()}"></label><label class="v20-field">Equipe<select id="v20-report-team" ${role()==='supervisor'?'disabled':''}>${teamFilter()}</select></label>${action('Consultar prévia','previewReport')}${action('Exportar CSV','exportReport',true)}</div></div><div class="v20-saneamento-hint">A consulta <b>Distribuição e responsáveis</b> representa a carteira <b>atual</b>, independentemente da data. Para consultar o período, selecione <b>Movimentações de distribuição (histórico)</b>. Os indicadores por equipe dependem da identificação do responsável na origem.</div><div id="v20-report-preview"></div>${note('Consultas e exportações complementam os relatórios especializados no mesmo módulo, utilizando as mesmas fontes de dados.')}`;const t=$('v20-report-team');if(role()==='supervisor')t.value=current.team;else t.value='all';previewReport()}
-function exportReport(){const r=reportRows();exportData([r.cols,...r.rows],`SAC_Relatorio_${r.type}_${r.d}.csv`)}
+window.sriUnifiedReportCatalog={render:()=>{requireRole(true);renderCatalog();},preview:()=>{requireRole(true);previewReport();},rows:()=>{requireRole(true);return reportRows();}};
+function exportReport(){requireRole(true);const r=reportRows();exportData([r.cols,...r.rows],`SAC_Relatorio_${r.type}_${r.d}.csv`)}
 // Amostra sintética apenas para homologar o fluxo sem expor bases pessoais.
 function loadSample(){requireRole(true);if(location.protocol==='https:')throw Error('Carga fictícia desabilitada no ambiente publicado. Importe os arquivos SAC e ATIVO pelo módulo de Importação.');if(ui.live&&!confirm('Já existe uma carteira carregada neste navegador. Substituir apenas para demonstração?'))return;
  const d=new Date(),serial=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);
@@ -8533,12 +8533,12 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261125-03"></script>
 <script defer src="/assets/sri-pacote03.js?v=20261203-v4b"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
-<script defer src="/assets/sri-p03-reporting.js?v=20261202-09"></script>
+<script defer src="/assets/sri-p03-reporting.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
 <script defer src="/assets/sri-operator-view.js?v=20261203-03"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261204-distribution">
-<script defer src="/assets/sri-layout-clarity.js?v=20261204-distribution"></script>
+<script defer src="/assets/sri-layout-clarity.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
@@ -8547,7 +8547,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261202-01">
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
-<script defer src="/assets/sri-reanalise-reports.js?v=20261203-v4b"></script>
+<script defer src="/assets/sri-reanalise-reports.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-hourly-control.js?v=20261204-02"></script>
 <script defer src="/assets/sri-reanalise.js?v=20261204-hourly2"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
@@ -8620,7 +8620,7 @@ const init=()=>{
 </script>
 <script defer src="/assets/sri-standard-header.js?v=20261203-02"></script>
 <script defer src="/assets/sri-common-controls.js?v=20261203-v4"></script>
-<script defer src="/assets/sri-report-document.js?v=20261203-v4"></script>
+<script defer src="/assets/sri-report-document.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-clean-shell.js?v=20261203-v5"></script>
 </body>
 </html>
