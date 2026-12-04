@@ -97,3 +97,5 @@ html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) tr:nth-child
 #sri-report-pdf-preview iframe{width:100%;flex:1;min-height:0;border:1px solid #dce5ef;border-radius:8px;background:#fff}
 #sri-report-pdf-preview footer{display:flex;justify-content:flex-end;gap:8px}
 @media(max-width:600px){#sri-report-pdf-preview{padding:10px;width:98vw;height:94vh}#sri-report-pdf-preview footer button{flex:1}}
+
+#reports.sri-reports-unified .sri-unified-duplicate-type{display:none!important}
