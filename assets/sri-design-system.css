@@ -249,3 +249,40 @@ body #import #sri-ic-tabs button[role="tab"]:disabled{
 body #import #sri-ic-tabs button[role="tab"]:disabled[aria-selected="true"]{
   border-color:var(--ds-focus)!important;
 }
+
+
+/* Final shared tab treatment: match the approved Visão do Operador active History tab.
+   Limited to internal navigation, never the sidebar, report cards or action buttons. */
+html body .v5-app .tab-content .sri-common-tabs,
+html body .v5-app .tab-content .sri-common-tabs[role="tablist"],
+html body .v194-dialog .sri-common-tabs,
+html body dialog .sri-common-tabs {
+ display:flex!important;flex-wrap:wrap!important;align-items:stretch!important;
+ width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
+ gap:8px!important;padding:10px!important;margin:0 0 14px!important;
+ background:var(--ds-surface,#fff)!important;border:1px solid var(--ds-border,#dce5ef)!important;border-radius:12px!important;
+}
+html body .v5-app .tab-content .sri-common-tabs > button.sri-common-tab,
+html body .v194-dialog .sri-common-tabs > button.sri-common-tab,
+html body dialog .sri-common-tabs > button.sri-common-tab {
+ display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;
+ flex:1 1 130px!important;min-width:0!important;max-width:none!important;width:auto!important;min-height:44px!important;height:auto!important;
+ box-sizing:border-box!important;padding:10px 12px!important;margin:0!important;border:1px solid var(--ds-border,#dce5ef)!important;border-radius:8px!important;
+ background:var(--ds-subtle,#f3f6fc)!important;color:#0b45b7!important;box-shadow:none!important;
+ font-size:13px!important;font-weight:600!important;line-height:1.35!important;text-align:center!important;white-space:normal!important;
+}
+html body .v5-app .tab-content .sri-common-tabs > button.sri-common-tab.sri-common-tab-active,
+html body .v194-dialog .sri-common-tabs > button.sri-common-tab.sri-common-tab-active,
+html body dialog .sri-common-tabs > button.sri-common-tab.sri-common-tab-active {
+ background:#0b45b7!important;color:#fff!important;border-color:#0b45b7!important;
+ box-shadow:inset 0 -3px #ff7700!important;font-weight:750!important;
+}
+html body .v5-app .tab-content .sri-common-tabs > button.sri-common-tab:not(.sri-common-tab-active):not(:disabled):hover{background:#eaf2ff!important;border-color:#b6cdef!important}
+html body .v5-app .tab-content .sri-common-tabs > button.sri-common-tab.sri-common-tab-active b{color:#0b45b7!important;background:#fff!important}
+html body .v5-app .tab-content .sri-common-tabs > button.sri-common-tab[hidden],
+html body .v194-dialog .sri-common-tabs > button.sri-common-tab[hidden],
+html body dialog .sri-common-tabs > button.sri-common-tab[hidden]{display:none!important}
+html body .v5-app .tab-content [data-sri-filter-collapsed]{display:none!important}
+@media(max-width:600px){
+ html body .v5-app .tab-content .sri-common-tabs > button.sri-common-tab{flex:1 1 calc(50% - 8px)!important;font-size:12px!important}
+}
