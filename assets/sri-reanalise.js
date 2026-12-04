@@ -47,7 +47,7 @@ function install(){
   if($('ra-refresh'))$('ra-refresh').onclick=()=>manualRefresh();
   if(canManage()&&window.sriLocalDemoClient){
    const epoch=state.epoch;
-   import('/assets/sri-ra-daily-preview.mjs?v=20261204-reports2').then(mod=>{
+   import('/assets/sri-ra-daily-preview.mjs?v=20261204-hml-14').then(mod=>{
     if(epoch!==state.epoch||!canManage()||!sec.isConnected)return;
     mod.installDailyPreview(sec,{getAreas:()=>state.areas,getRows:()=>state.rows,readZip:file=>distZipRead(file),cellValues,tags,dayKey,isAuthorized:()=>epoch===state.epoch&&canManage()&&!!window.sriLocalDemoClient});
    }).catch(e=>{if(epoch===state.epoch&&sec.isConnected)reportError('Painel de homologação indisponível: '+e.message)});
