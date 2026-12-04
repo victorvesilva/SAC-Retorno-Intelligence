@@ -6,7 +6,7 @@ const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const markers=[
  'window.sriMarkLocalImportPending?.();ui.source=s.rows;',
  'window.sriMarkLocalUploadStaged?.();ui.files[type]=f;',
- 'postLoad();setTimeout(()=>window.sriShareProcessedResult?.(),0)',
+ 'postLoad();const published=await window.sriShareProcessedResult?.();if(!published)throw Error(',
  "ctx.localDataUnsaved=true;ctx.snapshotId=null;ctx.revision=0;",
  "ctx.localDataUnsaved||!ctx.snapshotId",
  'await saveDistribution();\n    await reconcilePresence(client,snapshotId,payload.presenceEvidence);\n    ctx.localDataUnsaved=false;',
