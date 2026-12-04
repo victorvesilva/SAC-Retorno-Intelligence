@@ -274,3 +274,34 @@
 
 #ra-modal.ra-modern-modal.ra-closing[open]{animation:raModalOut .15s ease-in forwards}
 @media(prefers-reduced-motion:reduce){#ra-modal.ra-modern-modal.ra-closing[open]{animation:none!important}}
+
+
+/* Homologação local: conferência de áreas — alinhada aos componentes Reanálise. */
+#v20-reanalise .ra-daily-panel{margin:18px 0;padding:20px;border-radius:var(--ds-radius-lg,16px);border:1px solid var(--ds-border,#dce7f5);background:var(--ds-surface,#fff)}
+#v20-reanalise .ra-daily-panel h3{font-size:17px;font-weight:800;color:var(--ds-text,#17427c);margin:0 0 6px}
+#v20-reanalise .ra-daily-panel .ra-daily-fields{grid-template-columns:minmax(160px,1fr) minmax(230px,2fr) auto;align-items:end;gap:14px;margin:16px 0}
+#v20-reanalise .ra-daily-panel .ra-daily-fields input[type=file]{height:auto;min-height:40px;padding:5px 8px;font-size:12px}
+#v20-reanalise .ra-daily-panel input[type=file]::file-selector-button{border:1px solid var(--ds-border,#d6e3f2);background:var(--ds-subtle,#f4f8ff);color:#0b45b7;border-radius:7px;padding:7px 11px;font:inherit;font-weight:700;margin-right:10px;cursor:pointer}
+#v20-reanalise .ra-daily-panel .v20-field{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700}
+#v20-reanalise .ra-daily-panel .ra-daily-fields .dist-btn{min-height:40px;white-space:nowrap}
+#v20-reanalise .ra-daily-panel .ra-kpis{gap:10px;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+#v20-reanalise .ra-daily-panel .ra-kpi{cursor:default;padding:13px 15px;min-width:0}
+#v20-reanalise .ra-daily-panel .ra-kpi span{font-size:11px;font-weight:600;color:var(--ds-muted,#7286a0)}
+#v20-reanalise .ra-daily-panel .ra-kpi b{font-size:24px;color:var(--navy,#0b45b7)}
+#v20-reanalise .ra-daily-panel .table-scroll{margin-top:12px;border:1px solid var(--ds-border,#dce7f5);border-radius:11px;overflow:auto}
+#v20-reanalise .ra-daily-panel .v20-table{min-width:1040px;width:100%;font-size:12px}
+#v20-reanalise .ra-daily-panel .v20-table th{position:sticky;top:0;z-index:2;background:var(--ds-subtle,#f4f8ff);color:var(--ds-text,#173d72);text-align:left;font-weight:700}
+#v20-reanalise .ra-daily-panel .v20-table td{vertical-align:middle;line-height:1.5;padding:10px 12px}
+#v20-reanalise .ra-daily-panel .ra-daily-select,#v20-reanalise .ra-daily-panel #ra-daily-results>label select{box-sizing:border-box;min-height:40px;max-width:100%;width:100%;border:1px solid var(--ds-border,#d6e3f2);border-radius:9px;padding:8px 10px;background:var(--ds-surface,#fff);color:var(--ds-text,#254b6f);font:inherit;font-size:12px}
+#v20-reanalise .ra-daily-panel .ra-daily-select{min-width:250px;max-width:310px}
+#v20-reanalise .ra-daily-panel #ra-daily-results>label{max-width:280px}
+#v20-reanalise .ra-daily-panel select:focus-visible,#v20-reanalise .ra-daily-panel input:focus-visible{outline:2px solid #0b45b7;outline-offset:2px}
+#v20-reanalise .ra-daily-panel .ra-daily-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:15px 0 0;border-top:1px solid var(--ds-border,#e7edf6);margin-top:14px}
+#v20-reanalise .ra-daily-panel .ra-daily-actions p{flex:1;margin:0;line-height:1.5}
+#v20-reanalise .ra-daily-panel .ra-daily-actions .dist-btn{min-height:40px;min-width:180px}
+#v20-reanalise .ra-daily-dialog{width:min(560px,94vw);max-height:90vh;border:1px solid var(--ds-border,#dce7f5);border-radius:18px;padding:23px;background:var(--ds-surface,#fff);color:var(--ds-text,#17314e);box-shadow:0 24px 65px rgba(16,40,78,.22)}
+#v20-reanalise .ra-daily-dialog .ra-modal-heading{padding-bottom:14px;border-bottom:1px solid var(--ds-border,#e7edf6)}
+#v20-reanalise .ra-daily-dialog .ra-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;flex-wrap:wrap}
+#v20-reanalise .ra-daily-dialog .ra-daily-confirm-summary{font-size:13px;line-height:1.7;margin-top:16px}
+#v20-reanalise .ra-daily-dialog [data-error]{color:#a32332;font-size:12px;margin:8px 0 0}
+@media(max-width:800px){#v20-reanalise .ra-daily-panel .ra-daily-fields{grid-template-columns:1fr}#v20-reanalise .ra-daily-panel .ra-daily-actions{align-items:stretch;flex-direction:column}#v20-reanalise .ra-daily-panel .ra-daily-actions .dist-btn{width:100%}}
