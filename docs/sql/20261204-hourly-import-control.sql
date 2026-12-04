@@ -181,7 +181,7 @@ $$;
 revoke all on function private.sri_hour_slot(timestamptz),private.sri_hour_lock(text),private.sri_hour_last(text),private.sri_hour_enforce(text,uuid,uuid,boolean,text),private.sri_hour_snapshot_guard(),private.sri_hour_distribution_guard(),private.sri_hour_ra_guard() from public,anon,authenticated;
 
 -- Arquivamento também respeita uma reserva de importação da Reanálise.
-create or replace function sri_ra_private.archive_history(p_id bigint) returns boolean language plpgsql security definer set search_path='' as $
+create or replace function sri_ra_private.archive_history(p_id bigint) returns boolean language plpgsql security definer set search_path='' as $$
 begin
  if auth.uid() is null or coalesce(sri_ra_private.role_now(),'') not in ('admin','manager') then raise exception 'Exclusão de histórico exclusiva de Gestor ou Administrador' using errcode='42501'; end if;
  if not pg_try_advisory_xact_lock(729110) then raise exception 'Importação de Reanálise em andamento. Tente novamente.'; end if;
@@ -190,6 +190,6 @@ begin
  if p_id=(select id from public.sri_ra_imports where archived_at is null order by imported_at desc,id desc limit 1) then raise exception 'A extração mais recente deve ser preservada'; end if;
  update public.sri_ra_imports set archived_at=clock_timestamp(),archived_by=auth.uid() where id=p_id and archived_at is null;
  return true;
-end $;
+end $$;
 
 notify pgrst,'reload schema';
