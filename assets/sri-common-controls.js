@@ -1,6 +1,6 @@
 
 (()=>{'use strict';
-const tabSel='.vop-tabs,.sri-overview-tabs,.dist-tabbar,.v49-tabs,.v46-subtabs,.v20-module-tabs,.sri-layout-tabs,#sri-ic-tabs,.v194-tabs,.v20-goals-tabs,.sri-common-tabs,.sri-quality-tabs,.ra-quick-tabs,[role="tablist"]';
+const tabSel='.vop-tabs,.sri-overview-tabs,.dist-tabbar,.v49-tabs,.v46-subtabs,.v20-module-tabs,.sri-layout-tabs,#sri-ic-tabs,.v194-tabs,.v20-goals-tabs,.sri-common-tabs,.sri-quality-tabs,.ra-quick-tabs,#sri-report-operation-tabs,#sri-report-tabs,[role="tablist"]';
 const filterSel='.ra-rpt-filters,.vop-filters,.ra-quick-filters,.ra-filter-grid,.dist-controls,.sri-layout-filters,.sri-p03-report-tools,.sri-pack-controls,.toolbar-right,.v20-controls,#sri-ic-history-tools,#v20-settings #sri-unified-search';
 const exclusions='[id*="assign"],[id*="operator-search"],[id*="pass"],[id*="email"],[id*="target"],[id*="file"],[id*="note"],[id*="observation"]';
 const ctl='input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=password]),select';
