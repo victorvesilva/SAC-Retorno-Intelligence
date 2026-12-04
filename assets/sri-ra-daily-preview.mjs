@@ -125,7 +125,15 @@ export function installDailyPreview(root,{getAreas,getRows,readZip,cellValues,ta
    section.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
    dialog.querySelector('[data-confirm]').onclick=()=>{
     if(!isAuthorized()||!window.sriLocalDemoClient||period.value!==date||committed){dialog.close();return;}
-    try{const history=readSaved(),previous=history[date]?.protocols||{},protocols=Object.assign(Object.create(null),previous);for(const row of plan.confirmed){protocols[row.protocol]={...(Object.hasOwn(protocols,row.protocol)?protocols[row.protocol]:{}),...row.areas};}history[date]={at:new Date().toISOString(),protocols};localStorage.setItem(storageKey,JSON.stringify(history));committed=true;dialog.close();target.querySelectorAll('tbody select').forEach(el=>el.disabled=true);update();savedNotice();$('ra-daily-msg').textContent='Classificações confirmadas no navegador. Nenhuma alteração foi enviada ao banco.';}
+    try{const history=readSaved(),previous=history[date]?.protocols||{},protocols=Object.assign(Object.create(null),previous);for(const row of plan.confirmed){protocols[row.protocol]={...(Object.hasOwn(protocols,row.protocol)?protocols[row.protocol]:{}),...row.areas};}const reporting=Object.assign(Object.create(null),history[date]?.reporting||{});
+    const importedByProtocol=new Map(report.rows.filter(r=>!r.conflict).map(r=>[r.protocol,r.source]));
+    const fields=['Operadora','Motivo','Status Fechamento','STATUS','MOTIVO DE IMPROCEDENCIA','LOGIN SIGO QUE FEZ ABERTURA SAC REANALISE'];
+    for(const row of plan.confirmed){
+     const raw=importedByProtocol.get(row.protocol)||{},prior=Object.hasOwn(reporting,row.protocol)?reporting[row.protocol]:{},values={...prior};
+     for(const field of fields){const key=Object.keys(raw).find(k=>areaKey(k)===areaKey(field));const value=key===undefined?'':String(raw[key]??'').trim();if(value)values[field]=value;}
+     reporting[row.protocol]=values;
+    }
+    history[date]={at:new Date().toISOString(),protocols,reporting};localStorage.setItem(storageKey,JSON.stringify(history));window.dispatchEvent(new CustomEvent('sri-ra-local-confirmed',{detail:{date}}));committed=true;dialog.close();target.querySelectorAll('tbody select').forEach(el=>el.disabled=true);update();savedNotice();$('ra-daily-msg').textContent='Classificações confirmadas no navegador e disponíveis nos relatórios complementares do período. Nenhuma alteração foi enviada ao banco.';}
     catch(e){dialog.querySelector('[data-error]').textContent='Não foi possível salvar localmente: '+e.message;}
    };dialog.showModal();
   };
