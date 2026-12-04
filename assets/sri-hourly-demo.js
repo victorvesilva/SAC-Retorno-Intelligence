@@ -17,7 +17,7 @@ function now(){const t=hourlyEnabled?localStorage.getItem(timeKey):null;return t
 const read=op=>JSON.parse(localStorage.getItem(prefix+op)||'{"success":[],"requests":[]}');
 const write=(op,s)=>localStorage.setItem(prefix+op,JSON.stringify(s));
 const fmt=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Fortaleza',dateStyle:'short',timeStyle:'short'});
-function setMsg(msg){const el=$('sri-hourly-message');if(el)el.textContent=msg;}
+function setMsg(msg){const el=$('sri-hourly-message');if(el){el.textContent=msg;return;}if(!hourlyEnabled&&typeof v2Toast==='function'&&msg!=='Importação concluída em homologação local.')v2Toast(msg);}
 function allowed(op){const p=who();return hourlyEnabled?core.allowed(read(op),p,now()):p&&core.importRoles.includes(p.role)?{ok:true,slot:core.hour(now()),approval:null}:{ok:false,why:'role'};}
 function canBegin(op){try{const a=allowed(op);if(a.ok)return true;setMsg(a.why==='role'?'Perfil sem autorização para importar.':'Já existe uma importação nesta hora. Solicite autorização ou aguarde a próxima hora cheia.');render();return false;}catch(e){setMsg(String(e.message||e));return false;}}
 async function acquire(op){
