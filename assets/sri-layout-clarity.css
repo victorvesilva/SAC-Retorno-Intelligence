@@ -272,3 +272,6 @@ body:not([data-sri-module="reports"]) #v194-pdf { display:none!important; }
 #distribution .v110-entry-buttons #sri-cloud-treatment-refresh { min-height:36px; flex:0 1 auto; }
 #sri-cloud-treatment-toolbar { margin-bottom:10px; }
 @media(max-width:600px){#distribution .v110-entry-buttons{width:100%;justify-content:flex-start;}#distribution .v110-entry-buttons button{flex:1 1 130px;white-space:normal;}}
+
+/* Oculta somente a navegação de uma única aba ativa. */
+#distribution .dist-tabbar.sri-dist-single-tab{display:none!important}
