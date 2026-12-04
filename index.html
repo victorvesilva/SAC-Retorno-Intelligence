@@ -2102,7 +2102,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 <div hidden="" id="v57-last-admin"><span style="font-size:11px;color:#56769c;font-weight:700">Equipe/turno do fechamento: </span><select id="v57-import-team"></select></div>
 <div id="v57-last-state" role="status" style="font-size:11px;color:#45688c"></div>
 </div>
-<div class="v20-saneamento-hint">Se precisar reimportar a mesma rodada, o sistema solicitará uma <b>justificativa obrigatória</b>. O prazo é de <b>10 minutos contados da primeira importação</b>; após esse período, somente o ADM poderá autorizar uma exceção. Não há duplicação da rodada.</div>
+<div class="v20-saneamento-hint">Se precisar reimportar a mesma rodada, o sistema solicitará uma <b>justificativa obrigatória</b>. Se já houve importação nesta hora, uma nova exige autorização de Gestor ou Administrador. Não há duplicação da rodada.</div>
 <div class="upload-foot"><div class="manage-helper" id="active-extraction-info">Nenhuma extração processada.</div><button class="btn btn-primary" disabled="" id="process-btn"><span class="i" data-icon="refresh"></span> Processar SAC + ATIVO</button></div>
 <div class="progress-box" id="progress-box"><div id="progress-label">Preparando...</div><div class="progress-track"><div class="progress-run" id="progress-run" style="--progress:0%"></div></div></div>
 <div class="source-current-actions"><span class="mini-pill demo" id="active-extraction-state">SEM DADOS</span><div class="manage-file-list" id="active-extraction-files"></div><button class="btn btn-danger-outline" disabled="" id="remove-active-extraction" type="button">Limpar extração atual</button></div>
@@ -6428,7 +6428,7 @@ function commitAlert(id){requireRole(true);const a=data.alerts.find(x=>x.id===id
  if(decision==='correct'){if(!statusList.includes(status))throw Error('Selecione o status verdadeiro.');const before=distStatus(a.protocol);distSetStatus(a.protocol,status);data.treatments.push({pid:a.protocol,user:current.id,from:before,to:status,note:'Correção validada presencialmente: '+just,at:time()})}
  if(['reopen','keep_archived'].includes(decision)&&a.kind!=='reappearance')throw Error('Decisão de reativação só é aplicável a reaparecimentos.');
  a.state='resolved';a.decision=decision;a.justification=just;a.operatorId=operatorId;a.by=current.id;a.resolvedAt=time();audit('decisao_conciliacao',a.protocol+': '+decision+' '+just);closeModal();renderAlerts();msg('Decisão registrada com justificativa e histórico.');}
-// SAC Intelligence 2.0 — reimportação controlada de uma mesma rodada em até 10 minutos.
+// SAC Intelligence 2.0 — reimportação controlada por faixa horária.
 // Prazo a partir da conclusão da PRIMEIRA importação (não reinicia nas revisões).
 // O HTML é uma homologação offline; validações para produção precisam ser repetidas no servidor.
 const V20_REIMPORT_WINDOW_MS=10*60*1000;
@@ -7150,7 +7150,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       </section>`);
     syncShift();renderImportContext();
     $('sri-daily-refresh').addEventListener('click',()=>safe(loadMetadata));
-    $('sri-daily-save').addEventListener('click',()=>safe(saveResult));
+    $('sri-daily-save').addEventListener('click',()=>{if(ui.busy){status('Aguarde o processamento atual.','error');return;}void safe(saveResult);});
     $('sri-daily-load').addEventListener('click',()=>safe(async()=>{
       if(hasLocalChanges()&&!confirm('Existem alterações locais não compartilhadas. Recuperar o resultado geral substituirá esses dados. Deseja continuar?'))return;
       clearTimeout(ctx.saveTimer);ctx.saveTimer=null;await loadLast();
@@ -8548,8 +8548,8 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261203-v4b"></script>
-<script defer src="/assets/sri-hourly-control.js?v=20261204-01"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261204-hourly"></script>
+<script defer src="/assets/sri-hourly-control.js?v=20261204-02"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261204-hourly2"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 <script id="sri-import-ticker-script">
 (function(){
