@@ -30,7 +30,7 @@ function createCoordinator({clock=Date.now,schedule=setTimeout,cancel=clearTimeo
  function retry(){return Promise.all([...items.values()].filter(x=>['retrying','error','waiting','stale'].includes(x.state)).map(x=>run(x.id,{manual:true})));}
  function note(id,ok,{empty=false}={}){
   const item=items.get(id);if(!item||item.inflight)return;
-  if(ok){clearTimer(item);item.lastAt=clock();item.confirmed=true;item.attempt=0;record(item,empty?'empty':'ready');}
+  if(ok){clearTimer(item);item.lastAt=clock();item.confirmed=true;item.attempt=0;const next=empty?'empty':'ready';if(item.state===next)emit();else record(item,next);}
   else if(item.confirmed&&['ready','empty'].includes(item.state)){record(item,'stale','Última consulta não confirmada');}
  }
  return {configure,start,run,retry,reset,snapshot,note,history:()=>history.slice()};
@@ -131,14 +131,15 @@ function render(){
  const panel=group.querySelector('.sri-system-status-panel');if(!panel)return;
  let box=$('sri-sync-modules');if(!box){box=el('div');box.id='sri-sync-modules';box.style.cssText='display:grid;gap:8px;border-top:1px solid #e1eaf5;padding-top:9px';panel.append(box);}
  box.hidden=!currentId;
- const sig=JSON.stringify([currentId,rows,history,l.pending,l.busy,l.staged,l.failed,view.text,[...simulation],window.sriRaSyncStats?.()]);if(sig===renderSignature)return;renderSignature=sig;const opened=[...box.querySelectorAll('details')].map(x=>x.open);box.replaceChildren();
+ const sig=JSON.stringify([currentId,rows,history,l.pending,l.busy,l.staged,l.failed,l.basePending,view.text,[...simulation],window.sriRaSyncStats?.()]);if(sig===renderSignature)return;renderSignature=sig;const opened=[...box.querySelectorAll('details')].map(x=>x.open);box.replaceChildren();
  if(!currentId)return;
  box.append(el('small',window.sriLocalDemoClient?'Homologação local · sem conexão ao Supabase':'Atualização por módulo'));
  const labels={loading:'Sincronizando',ready:'Atualizado',empty:'Aguardando primeira base',retrying:'Nova tentativa automática',error:'Não confirmado',waiting:'Aguardando conexão',stale:'Dados podem estar desatualizados'};
  for(const r of rows){const line=el('div');line.style.cssText='display:flex;justify-content:space-between;gap:12px;align-items:flex-start';const left=el('div');left.append(el('strong',r.label));const small=el('small',r.lastAt?'Última leitura: '+time(r.lastAt):'Sem leitura confirmada');small.style.display='block';left.append(small);const right=el('div',labels[r.state]||r.state);right.style.cssText='font-size:12px;text-align:right;color:'+(['ready','empty'].includes(r.state)?'#16703e':['error','retrying','stale','waiting'].includes(r.state)?'#a45b08':'#365d8d');if(r.nextAt){const s=el('small','Nova tentativa às '+time(r.nextAt));s.style.display='block';right.append(s);}line.append(left,right);box.append(line);}
  if(l.staged)box.append(el('small','Arquivos selecionados — ainda não são alterações pendentes.'));
  if(l.pending)box.append(el('small',l.failed?'Salvamento não confirmado. Dados locais preservados.':'Alterações aguardando salvamento confirmado.'));
- if(l.failed&&queue)box.append(button('Tentar salvar novamente',()=>queue.retry()));
+ if(l.failed&&queue)box.append(button('Tentar salvar distribuição novamente',()=>queue.retry()));
+ if(l.basePending&&!l.busy&&window.sriLocalDemoClient)box.append(button('Tentar salvar apuração novamente',()=>window.sriShareProcessedResult?.()));
  if(rows.some(x=>['retrying','error','waiting','stale'].includes(x.state)))box.append(button('Sincronizar módulos pendentes',()=>coordinator.retry()));
  const log=el('details');log.open=!!opened[0];log.append(el('summary','Histórico técnico desta sessão'));for(const event of history.slice(-12).reverse())log.append(el('small',time(event.at)+' · '+(names[event.id]||event.id)+' · '+(labels[event.state]||event.state)));box.append(log);
  const stats=window.sriRaSyncStats?.();if(stats){const perf=el('small','Reanálise · verificações: '+stats.checks+' · leituras completas: '+stats.full+' · recargas evitadas: '+stats.skipped);box.append(perf);}
