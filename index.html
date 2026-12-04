@@ -2876,7 +2876,7 @@ function distSetCriticity(id,choice){const row=distState.rows.find(r=>String(r.i
 function distSupervisor(r){const op=distOwner(r.id);return op?op.supervisor||'Sem supervisor':'Sem supervisor'}
 function distAssignmentDays(r){const a=distAssignments[r.id];if(!a?.when)return '';const t=new Date(a.when);if(!Number.isFinite(t.getTime()))return '';const today=new Date();const d0=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()),d1=Date.UTC(t.getFullYear(),t.getMonth(),t.getDate());return Math.max(0,Math.floor((d0-d1)/86400000))}
 
-function distPersist(){try{sriLocalSet(DIST_KEY,JSON.stringify({roster:distRoster,archivedRoster:distArchivedRoster,assignments:distAssignments,statuses:distStatuses,criticities:distCriticities,events:v194Events,rules:v194Rules}));document.getElementById('dist-persist-warning').textContent='Alterações locais registradas. Quando houver uma apuração do dia carregada, a sincronização com o Supabase será solicitada.';try{window.sriQueueDistributionSave?.()}catch(e){console.warn('Sincronização da distribuição',e)}return true}catch(e){document.getElementById('dist-persist-warning').textContent='Cache local indisponível. Tentando sincronizar a distribuição com o Supabase; confira o status do resultado do dia.';try{window.sriQueueDistributionSave?.()}catch(_){}return false}}
+function distPersist(){try{const raw=JSON.stringify({roster:distRoster,archivedRoster:distArchivedRoster,assignments:distAssignments,statuses:distStatuses,criticities:distCriticities,events:v194Events,rules:v194Rules}),changed=sriLocalGet(DIST_KEY)!==raw;if(changed)sriLocalSet(DIST_KEY,raw);document.getElementById('dist-persist-warning').textContent='Alterações locais registradas. Quando houver uma apuração do dia carregada, a sincronização com o Supabase será solicitada.';try{if(changed)window.sriQueueDistributionSave?.()}catch(e){console.warn('Sincronização da distribuição',e)}return true}catch(e){document.getElementById('dist-persist-warning').textContent='Cache local indisponível. Tentando sincronizar a distribuição com o Supabase; confira o status do resultado do dia.';try{window.sriQueueDistributionSave?.()}catch(_){}return false}}
 function distNormalize(s){return String(s||'').trim().replace(/\s+/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()}
 function distUniqueId(){return 'op'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 function distOperator(id){return distRoster.find(o=>o.id===id)}
@@ -3809,12 +3809,12 @@ function sriCivilDay(value){
 }
 function v42CurrentPayload(){return {schema:1,savedAt:new Date().toISOString(),operationalDay:sriCivilDay(ui.quality?.importedAt),importedAt:ui.quality?.importedAt||null,reference:ui.reference,quality:ui.quality,source:ui.source}}
 async function v42SaveCurrent(){
- if(!ui.live)return;const token=++v42SaveToken;v42SavePending=true;v42SetStatus('Salvando localmente…',true,'Compactando a base mais recente no navegador. O histórico de indicadores já foi atualizado.');
- try{const packed=await v42Compress(v42CurrentPayload());if(token!==v42SaveToken)return;
+ if(!ui.live)return false;const identity=window.sriLocalIdentity,token=++v42SaveToken;v42SavePending=true;v42SetStatus('Salvando localmente…',true,'Compactando a base mais recente no navegador. O histórico de indicadores já foi atualizado.');
+ try{const packed=await v42Compress(v42CurrentPayload());if(token!==v42SaveToken||identity!==window.sriLocalIdentity)return false;
   if(packed.length>4000000)throw Error('A base excedeu o limite seguro de espaço local deste sistema.');
   if(!v42SafeSet(V42_CURRENT_KEY,packed))throw Error('O navegador recusou salvar a cópia completa.');
-  v42StorageAvailable=true;v42SetStatus('Base atual salva',true,'Última base completa salva neste navegador. Fotos anteriores guardam indicadores e comparativos, não os CSVs completos.');
- }catch(err){v42StorageAvailable=false;v42SetStatus('Backup necessário',false,'A base atual permanece nesta sessão, mas não foi possível salvá-la de forma persistente: '+err.message+' Baixe o backup completo.');}
+  v42StorageAvailable=true;v42SetStatus('Base atual salva',true,'Última base completa salva neste navegador. Fotos anteriores guardam indicadores e comparativos, não os CSVs completos.');return true;
+ }catch(err){v42StorageAvailable=false;v42SetStatus('Backup necessário',false,'A base atual permanece nesta sessão, mas não foi possível salvá-la de forma persistente: '+err.message+' Baixe o backup completo.');return false;}
  finally{if(token===v42SaveToken)v42SavePending=false}
 }
 function v42ValidateData(payload){if(!payload||payload.schema!==1||!Array.isArray(payload.source)||!Number.isFinite(payload.reference)||!payload.quality||typeof payload.quality!=='object')throw Error('Cópia de base inválida.');if(payload.source.length>250000)throw Error('Base grande demais.');return true}
@@ -5969,7 +5969,7 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 
 </script>
 <script src="/assets/sri-local-demo.js?v=20261204-02"></script>
-<script src="/assets/sri-sync-intelligence.js?v=20261204-01"></script>
+<script src="/assets/sri-sync-intelligence.js?v=20261204-03"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -6140,6 +6140,7 @@ function sriToggleSignup(value){sriRegisterMode=!!value;$('sri-signup-fields').h
  $('v20-login-error').textContent='';$('sri-auth-info').textContent='';
 }
 async function sriAuthorizeUser(authUser){
+ window.sriSync?.reset();
  const authorizationEpoch=++sriAuthEpoch;
  sriBootRecovery.resetProgressive();
  window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
@@ -7470,12 +7471,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     await loadSnapshot(latest);
   }
   const syncSaveQueue=window.sriSyncCore.createSaveQueue({
-    allowed:()=>!ctx.busy&&!ui.busy&&!ctx.restoring&&!ctx.fileStaged&&!ctx.localDataUnsaved&&!document.hidden&&!!window.sriLocalIdentity?.id,
+    allowed:()=>!ctx.busy&&!ui.busy&&!ctx.restoring&&!document.hidden&&['admin','manager','supervisor','assistant'].includes(window.sriLocalIdentity?.role),
     save:async()=>{const identity=window.sriLocalIdentity;const raw=JSON.stringify({roster:distRoster,archivedRoster:distArchivedRoster,assignments:distAssignments,statuses:distStatuses,criticities:distCriticities,events:v194Events,rules:v194Rules});if(!v42SafeSet(DIST_KEY,raw))return false;if(identity!==window.sriLocalIdentity)return false;ctx.syncedDistributionState=JSON.stringify(distributionState());ctx.lastCloudSaveAt=new Date().toISOString();window.sriSync?.note('distribution',true,{empty:!ui.live});return true;},
     notify:()=>window.sriSync?.render()
   });
   function queueDistributionSave(){
-    if(ctx.restoring||!window.sriLocalIdentity?.id)return;
+    if(ctx.restoring||!['admin','manager','supervisor','assistant'].includes(window.sriLocalIdentity?.role))return;
     syncSaveQueue.enqueue();
   }
   window.addEventListener('DOMContentLoaded',()=>window.sriSync?.bindQueue(syncSaveQueue),{once:true});
@@ -7513,7 +7514,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     ctx.localDataUnsaved=true;ctx.snapshotId=null;ctx.revision=0;ctx.pendingSnapshot=null;
     status('Apuração em processamento no cache de homologação.','pending');
   };
-  window.sriShareProcessedResult=async()=>{const identity=window.sriLocalIdentity;await v42SaveCurrent();if(identity!==window.sriLocalIdentity)return false;if(!v42StorageAvailable||!v42SafeGet(V42_CURRENT_KEY)){status('Cópia local não confirmada. Preserve os dados e exporte um backup.','error');return false;}ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.syncedDistributionState=JSON.stringify(distributionState());ctx.lastCloudSaveAt=new Date().toISOString();window.sriSync?.note('retorno',true);status('Apuração salva no cache local de homologação. Nenhuma gravação remota.','success');window.sriSync?.render();return true;};
+  window.sriShareProcessedResult=async()=>{const identity=window.sriLocalIdentity;const saved=await v42SaveCurrent();if(identity!==window.sriLocalIdentity)return false;if(saved!==true||!v42StorageAvailable||!v42SafeGet(V42_CURRENT_KEY)){status('Cópia local não confirmada. Preserve os dados e exporte um backup.','error');return false;}ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.syncedDistributionState=JSON.stringify(distributionState());ctx.lastCloudSaveAt=new Date().toISOString();window.sriSync?.note('retorno',true);status('Apuração salva no cache local de homologação. Nenhuma gravação remota.','success');window.sriSync?.render();return true;};
   async function checkSharedUpdates(){
     if(ctx.cloudChecking||ctx.busy||ctx.restoring||!ctx.client||!managerRoles.has(ctx.profile?.role)||document.hidden)return;
     ctx.cloudChecking=true;
@@ -8540,7 +8541,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261203-v4b"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261204-02"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261204-sync"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 <script defer src="/assets/sri-hourly-demo.js?v=20261204-01"></script>
 <script id="sri-import-ticker-script">
