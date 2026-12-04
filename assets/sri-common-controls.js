@@ -1,10 +1,11 @@
 
 (()=>{'use strict';
-const tabSel='.vop-tabs,.sri-overview-tabs,.dist-tabbar,.v49-tabs,.v46-subtabs,.v20-module-tabs,.sri-layout-tabs,#sri-ic-tabs,.v194-tabs,.v20-goals-tabs';
+const tabSel='.vop-tabs,.sri-overview-tabs,.dist-tabbar,.v49-tabs,.v46-subtabs,.v20-module-tabs,.sri-layout-tabs,#sri-ic-tabs,.v194-tabs,.v20-goals-tabs,.sri-common-tabs,.sri-quality-tabs,.ra-quick-tabs,[role="tablist"]';
 const filterSel='.ra-rpt-filters,.vop-filters,.ra-quick-filters,.ra-filter-grid,.dist-controls,.sri-layout-filters,.sri-p03-report-tools,.sri-pack-controls,.toolbar-right,.v20-controls,#sri-ic-history-tools,#v20-settings #sri-unified-search';
 const exclusions='[id*="assign"],[id*="operator-search"],[id*="pass"],[id*="email"],[id*="target"],[id*="file"],[id*="note"],[id*="observation"]';
 const ctl='input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=password]),select';
 const states=new WeakMap(),tools=new WeakMap(),defaults=new WeakMap();
+let filterGroupSequence=0;
 function active(b){return b.classList.contains('active')||b.classList.contains('selected')||b.getAttribute('aria-selected')==='true'||['true','page','step'].includes(b.getAttribute('aria-current'))||b.getAttribute('aria-pressed')==='true';}
 function tabs(root){
  for(const bar of root.querySelectorAll(tabSel)){
@@ -45,7 +46,11 @@ function filters(root){
   const fields=[...g.querySelectorAll(ctl)].filter(e=>!e.matches(exclusions)&&!e.disabled);if(fields.length<2)continue;
   for(const e of fields)if(!defaults.has(e))defaults.set(e,e.value);
   if(!tools.has(g)){
-   const bar=document.createElement('div');bar.className='sri-filter-tools';const title=document.createElement('strong');title.textContent=g.matches('.ra-filter-grid')?'Filtros avançados':g.matches('.vop-filters')?'Seleções de filtros':'Filtros de consulta';const toggle=document.createElement('button');toggle.type='button';toggle.className='sri-filter-toggle';toggle.textContent='Recolher filtros';toggle.setAttribute('aria-expanded','true');const chips=document.createElement('div');chips.className='sri-filter-chips';bar.append(title,toggle,chips);g.before(bar);tools.set(g,{bar,chips,key:''});toggle.onclick=()=>{const collapsed=g.classList.toggle('sri-filter-collapsed');toggle.textContent=collapsed?'Expandir filtros':'Recolher filtros';toggle.setAttribute('aria-expanded',String(!collapsed));};
+   const bar=document.createElement('div');bar.className='sri-filter-tools';const title=document.createElement('strong');title.textContent=g.matches('.ra-filter-grid')?'Filtros avançados':g.matches('.vop-filters')?'Seleções de filtros':'Filtros de consulta';const toggle=document.createElement('button');toggle.type='button';toggle.className='sri-filter-toggle';toggle.textContent='Recolher filtros';toggle.setAttribute('aria-expanded','true');const chips=document.createElement('div');chips.className='sri-filter-chips';bar.append(title,toggle,chips);g.before(bar);tools.set(g,{bar,chips,key:''});if(!g.id)g.id='sri-filter-group-'+(++filterGroupSequence);toggle.setAttribute('aria-controls',g.id);
+   toggle.onclick=()=>{const collapsed=toggle.getAttribute('aria-expanded')==='true';g.classList.toggle('sri-filter-collapsed',collapsed);g.toggleAttribute('data-sri-filter-collapsed',collapsed);
+    // The operator wallet's advanced filters must collapse with its basic filter panel.
+    if(g.classList.contains('sri-clarity-basic')){const advanced=document.getElementById('sri-p03-advanced');if(advanced){advanced.toggleAttribute('data-sri-filter-collapsed',collapsed);if(collapsed)advanced.open=false;}}
+    toggle.textContent=collapsed?'Expandir filtros':'Recolher filtros';toggle.setAttribute('aria-expanded',String(!collapsed));};
    g.addEventListener('change',()=>updateChips(g));g.addEventListener('input',()=>updateChips(g));
   }
   updateChips(g);
