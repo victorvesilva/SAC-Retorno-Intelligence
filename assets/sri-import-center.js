@@ -19,7 +19,7 @@ if(typeof document==='undefined')return;
 const $=id=>document.getElementById(id);
 const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
 const val=n=>n==null?'—':fmt.format(n);
-const ops=[['retorno','SAC Retorno'],['reanalise','SAC Reanálise'],['historico','Histórico'],['seguranca','Segurança e backup']];
+const ops=[['retorno','SAC Retorno'],['reanalise','SAC Reanálise'],['historico','Histórico'],['seguranca','Gerenciamento de Bases']];
 const label=op=>op==='retorno'?'SAC Retorno':'SAC Reanálise';
 let locked=null,active='retorno',modal=null,signature='',lastRoot=null,selectedHistory=null;
 const css='\
@@ -71,7 +71,7 @@ const css='\
 function style(){if($('sri-ic-style'))return;const s=node('style');s.id='sri-ic-style';s.textContent=css;document.head.append(s);}
 function move(parent,child){if(parent&&child&&child.parentElement!==parent)parent.append(child);}
 function pane(id){return $('sri-ic-'+id);}
-function show(key,focus=false){if(locked||!pane(key)||$('sri-ic-tab-'+key)?.hidden)return;active=key;for(const [k]of ops){const b=$('sri-ic-tab-'+k),p=pane(k);if(!b||!p)continue;b.setAttribute('aria-selected',String(k===key));b.tabIndex=k===key?0:-1;p.hidden=k!==key;}if(focus)$('sri-ic-tab-'+key)?.focus();if(key==='historico')renderHistory();}
+function show(key,focus=false){if(locked||!pane(key)||$('sri-ic-tab-'+key)?.hidden)return;active=key;for(const [k]of ops){const b=$('sri-ic-tab-'+k),p=pane(k);if(!b||!p)continue;b.setAttribute('aria-selected',String(k===key));b.tabIndex=k===key?0:-1;p.hidden=k!==key;}if(focus)$('sri-ic-tab-'+key)?.focus();if(key==='historico'||key==='seguranca'){signature='';mount();}if(key==='historico')renderHistory();}
 function block(title,cls){const el=node('div',cls);el.append(node('h4','',title));return el;}
 function updateBox(p,id){const el=node('div','sri-ic-update');el.id=id;el.append(node('b','','Última atualização'),node('span','','Aguardando extração'));p.append(el);return el;}
 function checks(p,id){const el=node('div','sri-ic-checklist');el.id=id;el.append(node('b','','Checklist de validação'),node('ul'));p.append(el);return el;}
@@ -111,12 +111,12 @@ function mount(){
   for(const [key,name]of ops){const p=node('section','sri-ic-pane');p.id='sri-ic-'+key;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','sri-ic-tab-'+key);const btn=node('button','v20-button secondary',name);btn.type='button';btn.id='sri-ic-tab-'+key;btn.setAttribute('role','tab');btn.setAttribute('aria-controls',p.id);btn.onclick=()=>show(key);nav.append(btn);wrap.append(p);p.append(node('h3','',name));}
   nav.addEventListener('keydown',e=>{if(locked||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const buttons=[...nav.querySelectorAll('button:not([hidden])')],i=buttons.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;buttons[next].focus();buttons[next].click();});
   updateBox(pane('retorno'),'sri-ic-ret-update');checks(pane('retorno'),'sri-ic-ret-check');updateBox(pane('reanalise'),'sri-ic-ra-update');checks(pane('reanalise'),'sri-ic-ra-check');
-  setupHistory(pane('historico'));const sec=pane('seguranca');sec.append(node('p','','Backup e restauração preservam os controles atuais. As ações de exclusão ficam separadas da rotina de importação.'));
-  const danger=block('Ações sensíveis','sri-ic-sensitive');danger.id='sri-ic-sensitive';danger.append(node('p','','Revise o impacto e confirme nas telas existentes antes de limpar ou excluir dados.'));sec.append(danger);
+  setupHistory(pane('historico'));const sec=pane('seguranca');sec.append(node('p','','Gerencie as bases por operação. A limpeza da extração, a remoção de cópia local e a exclusão do histórico têm efeitos distintos. Faça backup antes de confirmar.'));
+  const danger=block('SAC Retorno · gerenciamento e exclusão','sri-ic-sensitive');danger.id='sri-ic-sensitive';danger.append(node('p','','Revise o impacto e confirme nas telas existentes antes de limpar ou excluir dados.'));sec.append(danger);const raManage=block('SAC Reanálise · histórico de importações','sri-ic-history-block');raManage.id='sri-ic-ra-manage';raManage.append(node('p','','A exclusão remove somente registros históricos antigos. A extração mais recente, carteira e tratativas são preservadas. Exclusivo de administradores e gestores.'));sec.append(raManage);
  }
  const ret=pane('retorno'),ra=pane('reanalise'),hist=pane('historico'),sec=pane('seguranca'),danger=$('sri-ic-sensitive');
  for(const el of [wrap.querySelector('.upload-grid'),$('v52-pair-notice'),$('v57-last-import'),wrap.querySelector('.v20-saneamento-hint'),wrap.querySelector('.upload-foot'),$('progress-box'),wrap.querySelector('.source-current-actions'),$('v3-preflight')?.closest('details'),wrap.querySelector('.v195-shortcut'),$('v53-import-notice')])move(ret,el);
- move(ra,$('ra-import-panel'));move(hist,$('v114-history-collapse'));move(hist,$('ra-import-history-details'));move(sec,$('v42-vault'));if($('v42-vault')?.nextElementSibling!==danger)sec.append(danger);move(danger,$('remove-active-extraction'));move(danger,$('v42-forget-current'));move(danger,$('source-history-details'));
+ move(ra,$('ra-import-panel'));move(hist,$('v114-history-collapse'));move(active==='seguranca'?$('sri-ic-ra-manage'):hist,$('ra-import-history-details'));move(sec,$('v42-vault'));if($('v42-vault')?.nextElementSibling!==danger)sec.insertBefore(danger,$('sri-ic-ra-manage'));move(danger,$('remove-active-extraction'));move(danger,$('v42-forget-current'));move(danger,$('source-history-details'));
  const grid=ret.querySelector('.upload-grid');grid?.classList.remove('ra-three-sources');
  const hasRA=!!$('ra-import-panel');$('sri-ic-tab-reanalise').hidden=!hasRA;
  if(active==='reanalise'&&!hasRA){active='retorno';if(modal)modal.close('cancel');}
@@ -127,6 +127,7 @@ function mount(){
  const pair=$('v52-pair-notice'),sac=$('drop-sac')?.classList.contains('file-ok'),ativo=$('drop-ativo')?.classList.contains('file-ok'),rf=$('ra-file')?.files?.[0];
  const checksPassed=(()=>{try{return typeof v3Preflight!=='undefined'&&v3Preflight.length===2&&v3Preflight.every(c=>c.valid&&c.filename===ui.files[c.type]?.name);}catch{return false;}})();setChecks('sri-ic-ret-check',[[sac,'Base SAC selecionada (CSV)'],[ativo,'Base ATIVO selecionada (CSV)'],[pair?.classList.contains('good'),'Arquivos da mesma rodada identificada'],[checksPassed,'Estrutura das bases verificada']]);
  setChecks('sri-ic-ra-check',[[!!rf,'Arquivo selecionado'],[!!rf&&/\.xlsx$/i.test(rf.name)&&rf.size<=50*1024*1024,'Formato XLSX de até 50 MB'],[false,'Colunas, elegibilidade e conflitos conferidos antes de publicar']]);
+ if(active==='seguranca'&&$('ra-import-history-details'))$('ra-import-history-details').hidden=false;
  if(active==='historico')renderHistory();
 }
 function begin(op){if(locked)return false;locked=op;const root=$('import');if(root){root.dataset.sriIcBusy=op;pane(op)?.setAttribute('aria-busy','true');for(const btn of $('sri-ic-tabs')?.querySelectorAll('button')||[])btn.disabled=true;}return true;}
