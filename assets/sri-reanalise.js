@@ -568,11 +568,11 @@ function raAreaPicker(root,areas){
  }
  function choose(a){
   if(!a||!areas.some(x=>String(x.code)===String(a.code)))return;
-  hidden.value=String(a.code);input.value=String(a.name);input.setCustomValidity('');hint.textContent='Área selecionada: '+a.name+' ('+a.code+')';hint.classList.add('ra-field-valid');close();input.focus({preventScroll:true});
+  hidden.value=String(a.code);input.value=String(a.code)+' - '+String(a.name);input.setCustomValidity('');hint.textContent='Área selecionada: '+a.name+' ('+a.code+')';hint.classList.add('ra-field-valid');close();input.focus({preventScroll:true});
  }
  function paint(query){
   visible=raAreaOptions(areas,query);active=-1;input.removeAttribute('aria-activedescendant');
-  list.innerHTML=visible.length?visible.map((a,i)=>'<div role="option" id="ra-area-option-'+i+'" aria-selected="false" data-ra-area-index="'+i+'" class="ra-area-option"><strong>'+esc(a.name)+'</strong><small>'+esc(a.code)+'</small></div>').join(''):'<div class="ra-area-empty">Nenhuma área encontrada.</div>';
+  list.innerHTML=visible.length?visible.map((a,i)=>'<div role="option" id="ra-area-option-'+i+'" aria-selected="false" data-ra-area-index="'+i+'" class="ra-area-option"><strong>'+esc(a.code)+' - '+esc(a.name)+'</strong></div>').join(''):'<div class="ra-area-empty">Nenhuma área encontrada.</div>';
   list.hidden=false;input.setAttribute('aria-expanded','true');
   hint.textContent=visible.length+' área(s) encontrada(s)';hint.classList.remove('ra-field-valid');
  }
