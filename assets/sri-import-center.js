@@ -116,7 +116,7 @@ function mount(){
  }
  const ret=pane('retorno'),ra=pane('reanalise'),hist=pane('historico'),sec=pane('seguranca'),danger=$('sri-ic-sensitive');
  for(const el of [wrap.querySelector('.upload-grid'),$('v52-pair-notice'),$('v57-last-import'),wrap.querySelector('.v20-saneamento-hint'),wrap.querySelector('.upload-foot'),$('progress-box'),wrap.querySelector('.source-current-actions'),$('v3-preflight')?.closest('details'),wrap.querySelector('.v195-shortcut'),$('v53-import-notice')])move(ret,el);
- move(ra,$('ra-import-panel'));move(hist,$('v114-history-collapse'));move(active==='seguranca'?$('sri-ic-ra-manage'):hist,$('ra-import-history-details'));move(sec,$('v42-vault'));if($('v42-vault')?.nextElementSibling!==danger)sec.insertBefore(danger,$('sri-ic-ra-manage'));move(danger,$('remove-active-extraction'));move(danger,$('v42-forget-current'));move(danger,$('source-history-details'));
+ move(ra,$('ra-import-panel'));move(hist,$('v114-history-collapse'));move(active==='seguranca'?$('sri-ic-ra-manage'):hist,$('ra-import-history-details'));move(sec,$('v42-vault'));if($('v42-vault')?.nextElementSibling!==danger&&$('sri-ic-ra-manage'))sec.insertBefore(danger,$('sri-ic-ra-manage'));move(danger,$('remove-active-extraction'));move(danger,$('v42-forget-current'));move(danger,$('source-history-details'));
  const grid=ret.querySelector('.upload-grid');grid?.classList.remove('ra-three-sources');
  const hasRA=!!$('ra-import-panel');$('sri-ic-tab-reanalise').hidden=!hasRA;
  if(active==='reanalise'&&!hasRA){active='retorno';if(modal)modal.close('cancel');}

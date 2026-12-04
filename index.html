@@ -1840,7 +1840,7 @@ svg [tabindex="0"]:focus-visible,.v49-track[tabindex="0"]:focus-visible{outline:
 </style>
 <link rel="stylesheet" href="/assets/sri-standard-header.css?v=hml-pacote01-09-20261204"/>
 <link rel="stylesheet" href="/assets/sri-common-controls.css?v=hml-pacote01-09-20261204"/>
-<link rel="stylesheet" href="/assets/sri-report-standard.css?v=20261204-hml-relatorios-unificados-r2"/>
+<link rel="stylesheet" href="/assets/sri-report-standard.css?v=20261204-equalizacao-hml-r1"/>
 <link rel="stylesheet" href="/assets/sri-clean-shell.css?v=hml-pacote01-09-20261204"/>
 </head>
 <body>
@@ -6142,7 +6142,7 @@ async function sriAuthorizeUser(authUser){
  window.sriSync?.reset();
  const authorizationEpoch=++sriAuthEpoch;
  sriBootRecovery.resetProgressive();
- window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
+ window.sriUnifiedReportsReset?.();window.sriReportDocument?.closePreview?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
  const client=await sriClient();
  const {data:result,error}=await client.from('profiles').select('id,full_name,role').eq('id',authUser.id).single();
  if(error||!result)throw Error('Seu perfil ainda não está disponível. Procure a gestão para verificar seu cadastro.');
@@ -6560,7 +6560,8 @@ function setupImportGuard(){const btn=$('process-btn');if(!btn)return;
 }
 // Catálogo de relatórios: fonte única; outros relatórios legados preservados.
 function renderCatalog(){requireRole(true);$('v20-catalog-body').innerHTML=`<div class="v20-panel"><div class="v20-controls"><label class="v20-field">Tipo de relatório<select id="v20-report-type"><option value="productivity">Produtividade e tratativas</option><option value="distribution">Distribuição e responsáveis</option><option value="distribution_events">Movimentações de distribuição (histórico)</option><option value="hourly">Evolução por horário</option><option value="quality">Conciliação e decisões</option><option value="access">Acessos por equipe</option></select></label><label class="v20-field">Data<input type="date" id="v20-report-day" value="${dayKey()}"></label><label class="v20-field">Equipe<select id="v20-report-team" ${role()==='supervisor'?'disabled':''}>${teamFilter()}</select></label>${action('Consultar prévia','previewReport')}${action('Exportar CSV','exportReport',true)}</div></div><div class="v20-saneamento-hint">A consulta <b>Distribuição e responsáveis</b> representa a carteira <b>atual</b>, independentemente da data. Para consultar o período, selecione <b>Movimentações de distribuição (histórico)</b>. Os indicadores por equipe dependem da identificação do responsável na origem.</div><div id="v20-report-preview"></div>${note('Consultas e exportações complementam os relatórios especializados no mesmo módulo, utilizando as mesmas fontes de dados.')}`;const t=$('v20-report-team');if(role()==='supervisor')t.value=current.team;else t.value='all';previewReport()}
-function exportReport(){const r=reportRows();exportData([r.cols,...r.rows],`SAC_Relatorio_${r.type}_${r.d}.csv`)}
+window.sriUnifiedReportCatalog={render:()=>{requireRole(true);renderCatalog();},preview:()=>{requireRole(true);previewReport();},rows:()=>{requireRole(true);return reportRows();}};
+function exportReport(){requireRole(true);const r=reportRows();exportData([r.cols,...r.rows],`SAC_Relatorio_${r.type}_${r.d}.csv`)}
 // Amostra sintética apenas para homologar o fluxo sem expor bases pessoais.
 function loadSample(){requireRole(true);if(location.protocol==='https:')throw Error('Carga fictícia desabilitada no ambiente publicado. Importe os arquivos SAC e ATIVO pelo módulo de Importação.');if(ui.live&&!confirm('Já existe uma carteira carregada neste navegador. Substituir apenas para demonstração?'))return;
  const d=new Date(),serial=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);
@@ -8542,7 +8543,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-operator-view.js?v=hml-pacote01-09-20261204"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=hml-pacote01-09-20261204"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261204-hml-10-13">
-<script defer src="/assets/sri-layout-clarity.js?v=20261204-hml-relatorios-unificados-r2"></script>
+<script defer src="/assets/sri-layout-clarity.js?v=20261204-equalizacao-hml-r1"></script>
 <script defer src="/assets/sri-distribution-history.js?v=hml-pacote01-09-20261204"></script>
 <script defer src="/assets/sri-import-indexing.js?v=hml-pacote01-09-20261204"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=hml-pacote01-09-20261204"></script>
@@ -8553,7 +8554,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=hml-pacote01-09-20261204">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261204-hml-relatorios-unificados-r2"></script>
 <script defer src="/assets/sri-reanalise.js?v=20261204-hml-15-19"></script>
-<script defer src="/assets/sri-import-center.js?v=20261204-hml-15-19"></script>
+<script defer src="/assets/sri-import-center.js?v=20261204-equalizacao-hml-r1"></script>
 <script defer src="/assets/sri-hourly-demo.js?v=20261204-hml-15-19"></script>
 <script id="sri-import-ticker-script">
 (function(){
@@ -8624,8 +8625,8 @@ const init=()=>{
 })();
 </script>
 <script defer src="/assets/sri-standard-header.js?v=hml-pacote01-09-20261204"></script>
-<script defer src="/assets/sri-common-controls.js?v=20261204-hml-10-13"></script>
-<script defer src="/assets/sri-report-document.js?v=20261204-hml-relatorios-unificados-r2"></script>
+<script defer src="/assets/sri-common-controls.js?v=20261204-equalizacao-hml-r1"></script>
+<script defer src="/assets/sri-report-document.js?v=20261204-equalizacao-hml-r1"></script>
 <script defer src="/assets/sri-clean-shell.js?v=hml-pacote01-09-20261204"></script>
 <script>document.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("div");b.textContent="HOMOLOGAÇÃO LOCAL — Controle de importações por hora cheia. Dados fictícios; sem gravações em produção.";b.style.cssText="padding:10px;background:#fff5e6;color:#774400;border:1px solid #e8c28a;border-radius:9px;margin-bottom:12px;font-size:12px";document.querySelector(".main")?.prepend(b);});</script>
 </body>

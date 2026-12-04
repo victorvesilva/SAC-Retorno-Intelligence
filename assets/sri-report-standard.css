@@ -99,3 +99,5 @@ html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) tr:nth-child
 @media(max-width:600px){#sri-report-pdf-preview{padding:10px;width:98vw;height:94vh}#sri-report-pdf-preview footer button{flex:1}}
 
 #reports.sri-reports-unified .sri-unified-duplicate-type{display:none!important}
+
+html body .v5-app #reports :is(#sri-report-tabs,#sri-ra-report-tabs){grid-template-columns:repeat(5,minmax(0,1fr))!important}@media(max-width:760px){html body .v5-app #reports :is(#sri-report-tabs,#sri-ra-report-tabs){grid-template-columns:repeat(2,minmax(0,1fr))!important}}

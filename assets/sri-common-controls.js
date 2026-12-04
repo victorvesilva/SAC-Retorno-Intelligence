@@ -6,7 +6,7 @@ const exclusions='[id*="assign"],[id*="operator-search"],[id*="pass"],[id*="emai
 const ctl='input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=password]),select';
 const states=new WeakMap(),tools=new WeakMap(),defaults=new WeakMap();
 let filterGroupSequence=0;
-function active(b){return b.classList.contains('active')||b.classList.contains('selected')||b.getAttribute('aria-selected')==='true'||['true','page','step'].includes(b.getAttribute('aria-current'))||b.getAttribute('aria-pressed')==='true';}
+function active(b){if(b.hasAttribute('aria-selected'))return b.getAttribute('aria-selected')==='true';if(b.hasAttribute('aria-current'))return ['true','page','step'].includes(b.getAttribute('aria-current'));return b.classList.contains('active')||b.classList.contains('selected')||b.getAttribute('aria-selected')==='true'||['true','page','step'].includes(b.getAttribute('aria-current'))||b.getAttribute('aria-pressed')==='true';}
 function tabs(root){
  for(const bar of root.querySelectorAll(tabSel)){
   const bs=[...bar.querySelectorAll(':scope>button')].filter(b=>!b.classList.contains('v194-launch')&&!b.dataset.layoutCatalog);
@@ -24,7 +24,7 @@ function updateChips(g){const info=tools.get(g);if(!info)return;const chips=info
 const natural=new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
 const semantic=/criticidade|prioridade|nível de atenção|periodo rápido|período rápido|ordenar|ordenação|visualização|modo de exibição|situação dos protocolos/i;
 function orderFilterOptions(select){
- if(select.disabled||select.dataset.keepOrder==='true'||semantic.test(label(select))||select.querySelector('optgroup')||/favorite|favorit|period|sort|density|order|kind|format|report-choice/i.test(select.id))return;
+ if(select.disabled||select.dataset.keepOrder==='true'||semantic.test(label(select))||select.querySelector('optgroup')||/favorite|favorit|period|sort|density|order|kind|format|report-choice|report-type|v55-source|v55-snapshot|v55-day|sri-p03-state/i.test(select.id))return;
  const options=[...select.options];if(options.length<2)return;
  const prefix=[],rest=[];
  for(const o of options){if(!o.value||/^(all|todos|todas)$/i.test(o.value)||/^(todos|todas|selecione)\b/i.test(o.textContent))prefix.push(o);else rest.push(o);}
