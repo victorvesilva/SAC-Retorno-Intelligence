@@ -265,6 +265,11 @@ function distributionLayout(){
  if(filters&&metrics&&filters.nextElementSibling!==metrics)filters.after(metrics);
  const active=root.querySelector('.dist-pane.active');
  for(const button of nav.querySelectorAll('[data-dist-pane]'))button.setAttribute('aria-current',String('dist-pane-'+button.dataset.distPane===active?.id));
+ // A navegação de uma única aba ativa não agrega ação à distribuição.
+ const visible=[...nav.children].filter(el=>!el.hidden&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden');
+ const redundant=visible.length===1&&visible[0].dataset.distPane==='protocols'&&active?.id==='dist-pane-protocols';
+ nav.classList.toggle('sri-dist-single-tab',redundant);
+ if(redundant)nav.setAttribute('aria-hidden','true');else nav.removeAttribute('aria-hidden');
 }
 function settingsLayout(){
  const root=$('v20-settings'),monitor=$('sri-monitor-panel'),body=$('v20-settings-body'),contingency=$('v20-settings-contingency');
