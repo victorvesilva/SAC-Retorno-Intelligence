@@ -2490,8 +2490,8 @@ function parseAtivo(text){
 function parseSac(text,lookup){const lines=text.split(/\r?\n|\r/),rows=[],seen=new Set();let valid=0,bad=0,repeated=0,missingFilial=0,noJoin=0,fix=0,unknownBko=0,semicolonRepairs=0;for(let i=1;i<lines.length;i++){let line=lines[i],p=line.split(';');if(!line.trim())continue;let id=cleanText(p[0]);if(!/^\d{8,}$/.test(id)){bad++;continue}if(p.length<37){while(p.length<37&&i+1<lines.length&&!/^\d{8,};/.test(lines[i+1].trim())){line+=' '+lines[++i];p=line.split(';');fix++}}const normalized=sriNormalizeSacFields(p);if(normalized.invalid){bad++;continue}p=normalized.fields;if(normalized.repaired){fix++;semicolonRepairs++}valid++;if(seen.has(id))repeated++;seen.add(id);const filial=cleanText(p[22]);if(!filial){missingFilial++;continue}const codFilial=normCode(p[21]),newBko=!Object.prototype.hasOwnProperty.call(BKO_MAP,codFilial);if(newBko)unknownBko++;let result=lookup.get(id);if(!result)noJoin++;const agenteOriginal=result?result.agente:'';const agente=normalizeReturnAgent(cleanText(p[11]),agenteOriginal);const envio=result?result.envio:null;rows.push({id,agenteOriginal,servico:epoch(p[1]),atribuicao:epoch(p[2]),especialidade:cleanText(p[4]).toUpperCase(),status:cleanText(p[11]),statusDesc:cleanText(p[12]).toUpperCase(),limite:epoch(p[13]),agente,envio,bko:guessBko(codFilial,filial),codFilial,filial,area:cleanText(p[27]).toUpperCase(),assunto:cleanText(p[26]).toUpperCase(),celLen:cleanText(p[29]).length,ameaca:cleanText(p[31]).toUpperCase(),reincidente:cleanText(p[32]).toUpperCase(),historico:cleanText(p[35]).toUpperCase()});}return {rows,valid,bad,repeated,missingFilial,noJoin,fix,unknownBko,semicolonRepairs}}
 function setProgress(t,n){document.getElementById('progress-box').style.display='block';document.getElementById('progress-label').textContent=t;document.getElementById('progress-run').style.setProperty('--progress',n+'%')}
 const sleep=()=>new Promise(r=>setTimeout(r,25));
-async function process(){if(window.sriIsPublishing?.()){alert('Aguarde a publicação da apuração anterior antes de importar outra base.');return;}if(ui.busy||!ui.files.sac||!ui.files.ativo)return;if(window.sriCanAutoPublish&&!window.sriCanAutoPublish())return;if(!v52ValidatePairBeforeProcess())return;const center=window.sriImportCenter;if(center&&!center.begin('retorno'))return;ui.busy=true;const btn=document.getElementById('process-btn');btn.disabled=true;try{await v113Ready;v52CaptureBefore();v53CaptureBefore();setProgress('Lendo os arquivos CSV no navegador...',12);await sleep();const [atxt,stxt]=await Promise.all([decoded(ui.files.ativo),decoded(ui.files.sac)]);setProgress('Indexando protocolos da base ATIVO...',34);await sleep();const a=parseAtivo(atxt);setProgress('Mesclando SAC + ATIVO e classificando filiais...',57);await sleep();const s=parseSac(stxt,a.map);for(const r of s.rows){const match=a.map.get(r.id);if(match){r.ativoConflito=!!match.conflict;r.ativoDuplicado=!!match.duplicate;r.ativoOcorrencias=match.occurrences||1;r.ativoCriterio=match.conflict?'CONFLITO':match.duplicate?'MAIS_RECENTE':'UNICO';}}
- if(!a.valid||!s.rows.length)throw Error('Uma das bases não contém protocolos válidos. A carteira anterior será preservada.');v113Pending=v113Stage(stxt,a.map);if(!v113ConfirmCompleteness(v113Pending)){v113Pending=null;return}if(center){const preview=center.compare(s.rows,ui.live?ui.source:null,'id');const confirmed=await center.confirmPreview('retorno',{...preview,files:ui.files.sac.name+' / '+ui.files.ativo.name,description:'Protocolos únicos da base SAC mesclada ao ATIVO, antes dos filtros de carteira.',warning:'Linhas inválidas: '+(s.bad+a.bad)+' · Duplicidades SAC: '+s.repeated+' · Duplicidades ATIVO: '+a.repeated+' · Sem correspondência ATIVO: '+s.noJoin+'.'});if(!confirmed||(window.sriCanAutoPublish&&!window.sriCanAutoPublish())){v113Pending=null;setProgress('Importação cancelada. Carteira anterior preservada.',0);setTimeout(()=>{if(!ui.busy)document.getElementById('progress-box').style.display='none'},1200);return;}}ui.sriPresenceEvidence=null;window.sriMarkLocalImportPending?.();ui.source=s.rows;ui.quality={sacName:ui.files.sac.name,ativoName:ui.files.ativo.name,sacValid:s.valid,ativoValid:a.valid,merged:s.rows.length,missingFilial:s.missingFilial,noJoin:s.noJoin,duplicateSac:s.repeated,duplicateAtivo:a.repeated,ativoDuplicateProtocols:a.duplicateProtocols,ativoConflictingAgents:a.conflictingAgents,ativoLatestSelected:a.latestSelected,ativoDuplicateCases:a.duplicates,ativoTailWarnings:a.extraTailWarnings,ativoContinuationLines:a.continuations,sacSemicolonRepairs:s.semicolonRepairs,fix:s.fix,bad:s.bad+a.bad,unknownBko:s.unknownBko};let dates=ui.source.map(r=>r.atribuicao).filter(x=>x!==null);ui.reference=(dates.length?Math.max(...dates):epoch(new Date().toISOString().slice(0,10)));document.getElementById('ref-date').value='';document.getElementById('ref-date').disabled=true;setProgress('Aplicando regras de APURAÇÃO e montando indicadores...',78);await sleep();recalc();ui.selected={bko:[],area:[],canal:[],fila:[]};ui.quality.importedAt=new Date().toISOString();setProgress('Dashboard atualizado com sucesso.',100);await sleep();postLoad();setTimeout(()=>window.sriShareProcessedResult?.(),0);setTimeout(()=>{document.getElementById('progress-box').style.display='none'},1200)}catch(err){console.error(err);setProgress('Falha na leitura: '+(err&&err.message?err.message:err),0);alert('Não foi possível processar os arquivos. Verifique se os dois arquivos são as extrações CSV esperadas.\n\n'+(err.message||err))}finally{ui.busy=false;btn.disabled=!(ui.files.sac&&ui.files.ativo);try{renderExtractionManager();v52RefreshPair()}finally{center?.end('retorno')}}}
+async function process(){if(window.sriIsPublishing?.()){alert('Aguarde a publicação da apuração anterior antes de importar outra base.');return;}if(ui.busy||!ui.files.sac||!ui.files.ativo)return;if(window.sriCanAutoPublish&&!window.sriCanAutoPublish())return;if(!v52ValidatePairBeforeProcess())return;const center=window.sriImportCenter;if(center&&!center.begin('retorno'))return;ui.busy=true;const btn=document.getElementById('process-btn');btn.disabled=true;try{await window.sriHourly.acquire('retorno');await v113Ready;v52CaptureBefore();v53CaptureBefore();setProgress('Lendo os arquivos CSV no navegador...',12);await sleep();const [atxt,stxt]=await Promise.all([decoded(ui.files.ativo),decoded(ui.files.sac)]);setProgress('Indexando protocolos da base ATIVO...',34);await sleep();const a=parseAtivo(atxt);setProgress('Mesclando SAC + ATIVO e classificando filiais...',57);await sleep();const s=parseSac(stxt,a.map);for(const r of s.rows){const match=a.map.get(r.id);if(match){r.ativoConflito=!!match.conflict;r.ativoDuplicado=!!match.duplicate;r.ativoOcorrencias=match.occurrences||1;r.ativoCriterio=match.conflict?'CONFLITO':match.duplicate?'MAIS_RECENTE':'UNICO';}}
+ if(!a.valid||!s.rows.length)throw Error('Uma das bases não contém protocolos válidos. A carteira anterior será preservada.');v113Pending=v113Stage(stxt,a.map);if(!v113ConfirmCompleteness(v113Pending)){v113Pending=null;return}if(center){const preview=center.compare(s.rows,ui.live?ui.source:null,'id');const confirmed=await center.confirmPreview('retorno',{...preview,files:ui.files.sac.name+' / '+ui.files.ativo.name,description:'Protocolos únicos da base SAC mesclada ao ATIVO, antes dos filtros de carteira.',warning:'Linhas inválidas: '+(s.bad+a.bad)+' · Duplicidades SAC: '+s.repeated+' · Duplicidades ATIVO: '+a.repeated+' · Sem correspondência ATIVO: '+s.noJoin+'.'});if(!confirmed||(window.sriCanAutoPublish&&!window.sriCanAutoPublish())){v113Pending=null;setProgress('Importação cancelada. Carteira anterior preservada.',0);setTimeout(()=>{if(!ui.busy)document.getElementById('progress-box').style.display='none'},1200);return;}}ui.sriPresenceEvidence=null;window.sriMarkLocalImportPending?.();ui.source=s.rows;ui.quality={sacName:ui.files.sac.name,ativoName:ui.files.ativo.name,sacValid:s.valid,ativoValid:a.valid,merged:s.rows.length,missingFilial:s.missingFilial,noJoin:s.noJoin,duplicateSac:s.repeated,duplicateAtivo:a.repeated,ativoDuplicateProtocols:a.duplicateProtocols,ativoConflictingAgents:a.conflictingAgents,ativoLatestSelected:a.latestSelected,ativoDuplicateCases:a.duplicates,ativoTailWarnings:a.extraTailWarnings,ativoContinuationLines:a.continuations,sacSemicolonRepairs:s.semicolonRepairs,fix:s.fix,bad:s.bad+a.bad,unknownBko:s.unknownBko};let dates=ui.source.map(r=>r.atribuicao).filter(x=>x!==null);ui.reference=(dates.length?Math.max(...dates):epoch(new Date().toISOString().slice(0,10)));document.getElementById('ref-date').value='';document.getElementById('ref-date').disabled=true;setProgress('Aplicando regras de APURAÇÃO e montando indicadores...',78);await sleep();recalc();ui.selected={bko:[],area:[],canal:[],fila:[]};ui.quality.importedAt=new Date().toISOString();setProgress('Dashboard atualizado com sucesso.',100);await sleep();postLoad();const published=await window.sriShareProcessedResult?.();if(!published)throw Error('Apuração local preservada. Publicação não confirmada: use Reenviar apuração pendente.');setTimeout(()=>{document.getElementById('progress-box').style.display='none'},1200);return true}catch(err){console.error(err);setProgress('Falha na leitura: '+(err&&err.message?err.message:err),0);alert('Importação não concluída.\n\n'+(err.message||err))}finally{ui.busy=false;btn.disabled=!(ui.files.sac&&ui.files.ativo);try{renderExtractionManager();v52RefreshPair()}finally{await window.sriHourly.release('retorno');center?.end('retorno')}}}
 function setupDrop(which){let node=document.getElementById('drop-'+which),input=document.getElementById('file-'+which);input.addEventListener('change',e=>loadFile(which,e.target.files?.[0]));node.addEventListener('dragover',e=>{e.preventDefault();node.classList.add('drag')});node.addEventListener('dragleave',()=>node.classList.remove('drag'));node.addEventListener('drop',e=>{e.preventDefault();node.classList.remove('drag');loadFile(which,e.dataTransfer.files?.[0])})}
 function loadFile(type,f){if(!f)return;if(!/\.csv$/i.test(f.name)){alert('Selecione um arquivo CSV.');return}window.sriMarkLocalUploadStaged?.();ui.files[type]=f;const node=document.getElementById('drop-'+type);node.classList.add('file-ok');node.querySelector('strong').textContent=(type==='sac'?'01 · Base SAC':'02 · Base ATIVO')+' ✓';document.getElementById('filename-'+type).textContent=f.name+' · '+(f.size/1024/1024).toFixed(1)+' MB';document.getElementById('process-btn').disabled=!(ui.files.sac&&ui.files.ativo)}
 function v46SetPane(pane){const requested=['quality','reconcile'].includes(pane)?pane:'records';document.querySelectorAll('.v46-subtab').forEach(btn=>{const active=btn.dataset.v46Pane===requested;btn.classList.toggle('active',active);btn.setAttribute('aria-selected',String(active))});document.querySelectorAll('.v46-pane').forEach(el=>el.classList.toggle('active',el.id==='v46-pane-'+requested));if(ui.tab==='details')document.getElementById('global-controls').hidden=(requested==='quality'||requested==='reconcile');}
@@ -6454,12 +6454,10 @@ function v20ImportPreviousSnapshotOK(prior){
 }
 async function v20StartImport(context){
  if(importBusy||ui.busy)throw Error('Outra importação está em andamento.');
- if(!current||!(authManager()||current.importAuthorized))throw Error('Usuário sem autorização de importação.');
+ if(!current||!['admin','manager','supervisor','assistant'].includes(current.serverRole))throw Error('Usuário sem autorização de importação.');
  if(ui.files.sac!==context.sac||ui.files.ativo!==context.ativo)throw Error('Os arquivos selecionados mudaram. Revise os dois CSVs.');
  if(context.reimport){
   const latest=v20LatestImport();if(!latest||latest!==context.previous)throw Error('A rodada original foi alterada. Reinicie a confirmação.');
-  const window=v20ImportDeadline(latest);
-  if(!window.allowed&&role()!=='admin')throw Error('Prazo de 10 minutos encerrado. Acione o Gestor/ADM para avaliar a exceção.');
   if(!v20ImportPreviousSnapshotOK(latest))throw Error('Já há uma rodada posterior registrada. Reprocessamento bloqueado para proteger os comparativos.');
   if(!context.reason||context.reason.trim().length<10)throw Error('Informe uma justificativa com pelo menos 10 caracteres.');
  }
@@ -6467,21 +6465,20 @@ async function v20StartImport(context){
  pendingFingerprint={fingerprint:context.pair,roundKey:context.roundKey,sacName:context.sac.name,ativoName:context.ativo.name,sacSize:context.sac.size,ativoSize:context.ativo.size,user:current.id,at:time(),reason:context.reason||'',reimport:!!context.reimport};
  try{
   // Usa o processamento legado diretamente; aguarda conclusão (inclusive validações/erros).
-  await process();
+  const processed=await process();
+  if(processed!==true)throw Error('Importação não concluída. Verifique a autorização da hora e as mensagens de processamento.');
   if(pendingFingerprint){pendingFingerprint=null;throw Error('A rodada não foi concluída. Confira os CSVs e as validações antes de tentar novamente.');}
  }finally{pendingFingerprint=null;v20ActiveReplacement=null;importBusy=false}
 }
 function v20AskReimport(context){
- const window=v20ImportDeadline(context.previous),after=!window.allowed;
- if(after&&role()!=='admin'){msg('Reimportação bloqueada: passaram mais de 10 minutos desde a primeira importação. Acione o Gestor/ADM.');return;}
  if(!v20ImportPreviousSnapshotOK(context.previous)){msg('Não é possível reimportar uma rodada anterior à última extração registrada.');return;}
  v20ReimportDraft=context;
- const status=after?'Exceção administrativa — prazo superior a 10 minutos':`Dentro da janela de 10 minutos · ${Math.ceil(window.remaining/60000)} minuto(s) restante(s)`;
+ const status='Reimportação sujeita ao controle centralizado da hora atual';
  const date=pretty(context.previous.firstImportedAt||context.previous.at);
  modal('Reimportar rodada SAC + ATIVO',`<div class="v20-panel" style="margin-bottom:14px"><b>${esc(status)}</b><p class="v20-muted" style="margin-top:6px">Importação original: ${esc(date)}<br>SAC: ${esc(context.sac.name)}<br>ATIVO: ${esc(context.ativo.name)}</p></div>
   <div class="v20-field"><label>Por que esta rodada está sendo reimportada? *</label><textarea id="v20-reimport-reason" rows="4" maxlength="1200" placeholder="Ex.: A primeira extração estava incompleta. Os arquivos foram corrigidos e precisam substituir a rodada anterior."></textarea></div>
   ${note('A justificativa será registrada com usuário e data/hora. A rodada será substituída sem criar uma segunda importação. Distribuições e tratativas não serão excluídas.')}
-  ${after?note('Exceção após 10 minutos: somente Gestor/ADM.'):''}`,
+  ${note('Se a faixa já tiver uma importação concluída, solicite autorização adicional na Central de Importações.')}`,
   action('Cancelar','closeModal',true)+action('Confirmar reimportação','confirmReimport'));
 }
 async function v20ConfirmReimport(){const draft=v20ReimportDraft,reason=$('v20-reimport-reason')?.value.trim()||'';
@@ -6518,7 +6515,7 @@ function setupImportGuard(){const btn=$('process-btn');if(!btn)return;
  btn.addEventListener('click',async e=>{
   e.preventDefault();e.stopImmediatePropagation();
   if(importBusy||ui.busy){msg('Há uma importação em andamento.');return}
-  if(!current||!(authManager()||current.importAuthorized)){msg('Somente o responsável autorizado pode importar bases.');return}
+  if(!current||!['admin','manager','supervisor','assistant'].includes(current.serverRole)){msg('Somente perfis autorizados podem importar bases.');return}
   const sac=ui.files?.sac,ativo=ui.files?.ativo;if(!sac||!ativo){msg('Selecione os arquivos SAC + ATIVO.');return}
   try{
    const hashes=await Promise.all([fileDigest(sac),fileDigest(ativo)]),pair=hashes.join(':'),kind=v20ImportClassification(pair,sac,ativo);
@@ -7201,14 +7198,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   window.sriDisplayTurnoLabel=sriOperationLabel;
   // Dia civil em Fortaleza: 00h00 reinicia a visão, não o histórico.
-  // Manhã 07h–13h; Tarde 13h–18h; Noite 18h–20h. Fora desses horários não há nova apuração.
+  // Turnos de relatório: Manhã 07–13, Tarde 13–18, Noite 18–07; importações 24h.
   function operationalContext(instant=new Date()){
     const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{
       timeZone:'America/Fortaleza',year:'numeric',month:'2-digit',day:'2-digit',
       hour:'2-digit',minute:'2-digit',hourCycle:'h23'
     }).formatToParts(instant).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
     const hour=Number(parts.hour)%24;
-    const shift=hour>=7&&hour<13?'Manhã':hour>=13&&hour<18?'Tarde':hour>=18&&hour<20?'Noite':'';
+    const shift=hour>=7&&hour<13?'Manhã':hour>=13&&hour<18?'Tarde':'Noite';
     return {day:parts.year+'-'+parts.month+'-'+parts.day,shift,hour};
   }
   window.sriOperationalContext=operationalContext;
@@ -7251,7 +7248,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     renderImportContext();
   }
   function publishingContextValid({showError=false}={}){
-    const valid=Boolean(ctx.profile&&managerRoles.has(ctx.profile.role)&&inferredShift());
+    const valid=Boolean(window.sriLocalIdentity?.id&&managerRoles.has(window.sriLocalIdentity.role));
     if(!valid&&showError)status('Entre no sistema com perfil de gestão ou supervisão para importar SAC + ATIVO.','error');
     return valid;
   }
@@ -7319,10 +7316,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     distPersist();if(typeof distRefreshAfterLoad==='function')distRefreshAfterLoad();
   }
   async function saveResult(){
+    const acquired=!window.sriHourly.has('retorno');
+    if(acquired)await window.sriHourly.acquire('retorno');
+    try{return await saveResultCore();}finally{if(acquired)await window.sriHourly.release('retorno');}
+  }
+  async function saveResultCore(){
     const client=await auth();
     const team=null,{day,shift}=syncShift();
     if(!publishingContextValid())throw Error('A importação geral exige sessão de gestão ou supervisão.');
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!shift)throw Error('Importação disponível de 07h a 20h: Manhã (07–13h), Tarde (13–18h), Noite (18–20h).');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!shift)throw Error('Data operacional indisponível.');
     await carryForwardDistribution(client,team,day,shift);
     const payload=resultPayload(),indicator=summarize(),warnings=warningSummary();
     const digest=await hash(JSON.stringify({reference:payload.reference,source:payload.source,...(payload.presenceEvidence?{presenceEvidence:payload.presenceEvidence}:{})}));
@@ -7337,7 +7339,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const {data,error}=await client.from('daily_result_snapshots').insert({
         team_id:team,operational_day:day,shift_label:shift,reference_serial:payload.reference,
         imported_by:ctx.user.id,payload_sha256:digest,payload_gzip:packed,
-        protocol_count:indicator.protocolos_consolidados,indicators:indicator,warnings
+        protocol_count:indicator.protocolos_consolidados,indicators:indicator,warnings,sri_hourly_token:window.sriHourly.token('retorno')
       }).select('id,created_at').single();
       if(error&&error.code!=='23505')throw Error('Gravação do resultado: '+error.message);
       if(error?.code==='23505'){
@@ -7391,7 +7393,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const client=await auth();if(!ctx.snapshotId)throw Error('Salve ou carregue primeiro a apuração do dia no Supabase.');
     const state=distributionState();
     if(ctx.revision===0){
-      const {data,error}=await client.from('daily_result_distributions').insert({snapshot_id:ctx.snapshotId,state,revision:1,updated_by:ctx.user.id}).select('revision').single();
+      const {data,error}=await client.from('daily_result_distributions').insert({snapshot_id:ctx.snapshotId,state,revision:1,updated_by:ctx.user.id,sri_hourly_token:window.sriHourly.token('retorno')}).select('revision').single();
       if(error){if(error.code==='23505')throw Error('A distribuição já foi criada por outro usuário. Carregue o resultado salvo para sincronizar.');throw Error('Distribuição: '+error.message);}
       ctx.revision=data.revision;
     }else{
@@ -7517,9 +7519,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     syncShift();status('Apuração processada. Salvando e compartilhando automaticamente...','pending');
   };
   window.sriShareProcessedResult=()=>{
-    if(!ctx.profile||!managerRoles.has(ctx.profile.role)){status('Apuração local preservada. Publicação geral exige perfil de gestão ou supervisão.','error');return;}
-    if(!publishingContextValid({showError:true}))return;
-    void safe(saveResult);
+    if(!publishingContextValid({showError:true}))return false;
+    return safe(saveResult);
   };
   async function checkSharedUpdates(){
     if(ctx.cloudChecking||ctx.busy||ctx.restoring||!ctx.client||!managerRoles.has(ctx.profile?.role)||document.hidden)return;
@@ -7544,7 +7545,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         ctx.syncedDistributionState=null;ctx.localDataUnsaved=false;ctx.fileStaged=false;
         clearSharedNotice();syncShift();renderImportContext();
         $('sri-daily-result').textContent='Indicadores zerados até a primeira importação do dia.';
-        status('Dia '+today+' iniciado: aguardando SAC + ATIVO a partir das 07h.','normal');
+        status('Dia '+today+' iniciado: aguardando primeira importação SAC + ATIVO.','normal');
       }
             let query=ctx.client.from('daily_result_snapshots')
         .select('id,team_id,operational_day,shift_label,created_at,payload_sha256')
@@ -7580,7 +7581,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(!managerRoles.has(p?.role))return;
       ctx.operationalDay=operationalContext().day;
       await loadMetadata();await loadLast({startup:true}).catch(e=>{
-        if(/Nenhuma apuração do dia corrente/.test(String(e)))status('Hoje: 0 protocolos até a primeira importação. Manhã 07–13h, Tarde 13–18h, Noite 18–20h.','normal');
+        if(/Nenhuma apuração do dia corrente/.test(String(e)))status('Hoje: 0 protocolos até a primeira importação. Importações disponíveis 24h por faixa de horário.','normal');
         else throw e;
       });
     }).then(ok=>{if(ok)startSharedUpdates();return ok;});
@@ -8547,7 +8548,8 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261203-v4b"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261204-archive"></script>
+<script defer src="/assets/sri-hourly-control.js?v=20261204-01"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261204-hourly"></script>
 <script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
 <script id="sri-import-ticker-script">
 (function(){
