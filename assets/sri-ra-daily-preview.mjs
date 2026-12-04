@@ -105,7 +105,7 @@ export function installDailyPreview(root,{getAreas,getRows,readZip,cellValues,ta
      else if(f.issue){
       const id=row.protocol+'|'+f.field,select=document.createElement('select');select.className='ra-daily-select';select.setAttribute('aria-label','Decisão de '+f.field+' para '+row.protocol);
       const opts=[['','Selecione uma ação'],['preserve','Manter valor atual']];if(f.incoming.area)opts.push(['accept','Aceitar área importada']);
-      for(const a of catalog)opts.push(['area:'+a.code,a.code+' · '+a.name]);
+      for(const a of [...catalog].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR',{numeric:true,sensitivity:'base'})||a.code.localeCompare(b.code,'pt-BR')))opts.push(['area:'+a.code,a.code+' - '+a.name]);
       for(const [v,t] of opts){const opt=elt('option',t);opt.value=v;select.append(opt);}select.value=choices.get(id)||'';select.disabled=committed;select.onchange=()=>{choices.set(id,select.value);update();};action.append(select);
      }else action.textContent=f.action==='preserve'?'Preservar':'Validado';
      tr.append(action);body.append(tr);
