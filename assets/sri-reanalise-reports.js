@@ -207,6 +207,7 @@ function mount(root){
 }
 window.sriRaReportsMount=mount;window.sriRaReportsReset=reset;
 window.sriRaReportsCore={buildReports,selectSections,exportModel,visibleSections,appendComplementary,readComplementary};
+window.addEventListener('sri-ra-base-imported',()=>{if(host?.isConnected&&host.querySelector('#ra-report-kind'))void load();});
 window.addEventListener('sri-ra-local-confirmed',()=>{if(host?.isConnected&&host.querySelector('#ra-report-kind'))void load();});
 window.addEventListener('storage',e=>{if(e.key==='sri_demo_ra_daily_confirm_v2'&&host?.isConnected&&host.querySelector('#ra-report-kind'))void load();});
 })();
