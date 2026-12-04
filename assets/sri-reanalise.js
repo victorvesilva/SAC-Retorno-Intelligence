@@ -45,6 +45,13 @@ function install(){
    '<div id="ra-dashboard"></div><section id="ra-controls" class="dist-panel"></section><section id="ra-table" class="dist-panel"></section>';
   document.querySelector('#v20-mine')?.after(sec);
   if($('ra-refresh'))$('ra-refresh').onclick=()=>manualRefresh();
+  if(canManage()&&window.sriLocalDemoClient){
+   const epoch=state.epoch;
+   import('/assets/sri-ra-daily-preview.mjs').then(mod=>{
+    if(epoch!==state.epoch||!canManage()||!sec.isConnected)return;
+    mod.installDailyPreview(sec,{getAreas:()=>state.areas,getRows:()=>state.rows,readZip:file=>distZipRead(file),cellValues,tags,dayKey,isAuthorized:()=>epoch===state.epoch&&canManage()&&!!window.sriLocalDemoClient});
+   }).catch(e=>{if(epoch===state.epoch&&sec.isConnected)reportError('Painel de homologação indisponível: '+e.message)});
+  }
  }
  if(canManage()&&!$('ra-import-panel')){
   const grid=$('import')?.querySelector('.source-unified .upload-grid');
