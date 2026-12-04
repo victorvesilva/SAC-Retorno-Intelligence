@@ -43,8 +43,17 @@ async function deleteOldRaImport(args){
   localStorage.setItem(cacheKey,JSON.stringify(next));return ok({removed:1});
  });}catch(e){return {data:null,error:{message:String(e.message||e)}};}
 }
+// Manifesto de teste: versão calculada apenas sobre dados fictícios autorizados.
+async function localSyncManifest(args){
+ const profile=tables.profiles.find(x=>x.id===user.id);
+ if(!logged||!profile||args?.p_module!=='reanalise'||!['admin','manager','supervisor','assistant','operator_reanalise'].includes(profile.role))return failure();
+ const manager=['admin','manager','supervisor','assistant'].includes(profile.role);
+ const body=JSON.stringify([profile.id,profile.role,readTable('sri_ra_protocols'),readTable('sri_ra_areas'),manager?readTable('sri_ra_imports'):[]]);
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body));
+ return ok(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join(''));
+}
 window.sriLocalDemoIdentity=()=>logged?tables.profiles.find(x=>x.id===user.id):null;
-const client={auth,from:t=>query(t),rpc:(name,args)=>name==='sri_ra_import'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
+const client={auth,from:t=>query(t),rpc:(name,args)=>name==='sri_demo_sync_manifest'?localSyncManifest(args):name==='sri_ra_import'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
 window.sriLocalDemoClient=client;
 window.supabase={createClient:()=>client};
 })();
