@@ -8,7 +8,7 @@ function wallet(){
  root.dataset.clarity='1';
  const state=$('sri-p03-wallet-state');state.className='sri-clarity-state';state.append($('sri-p03-state').closest('label'));root.prepend(state);
  const basic=$('sri-pack-search').closest('.sri-pack-controls');basic.classList.add('sri-clarity-basic');
- const caption=element('h4','Buscar e filtrar');basic.before(caption);
+ const caption=element('h4','Filtros da carteira');basic.before(caption);
  const shortcuts=$('sri-p03-shortcuts');shortcuts.setAttribute('aria-label','Atalhos combinados com os filtros selecionados');shortcuts.prepend(element('span','Atalhos:'));
  const display=group('Exibição da tabela','sri-clarity-display'),row=element('div',null,'sri-pack-controls');display.append(row);
  for(const id of ['sri-p03-density','sri-p03-sort'])row.append($(id).closest('label'));
@@ -22,14 +22,14 @@ function wallet(){
  const header=panel.querySelector(':scope > .v20-between');
  if(header){header.id='sri-wallet-header';header.classList.add('sri-module-header');$('v20-mine').prepend(header);}
  const summary=$('sri-pack-summary');
- display.before(summary);
+ caption.before(summary);
  const advanced=$('sri-p03-advanced');
  advanced.classList.add('sri-wallet-more');advanced.querySelector('summary').textContent='Mais filtros';
  const more=element('button','Mais filtros','v20-button secondary');more.id='sri-wallet-more-button';more.type='button';
  more.setAttribute('aria-controls',advanced.id);more.setAttribute('aria-expanded',String(advanced.open));
  more.onclick=()=>{advanced.open=!advanced.open};basic.append(more);
  advanced.addEventListener('toggle',()=>more.setAttribute('aria-expanded',String(advanced.open)));
- const groups=[['Carteira',['sri-pack-base','sri-pack-area','channel','shift_label']],['Prioridade e prazo',['sri-pack-filter','sla_band','priority_reason','sri-p03-due-from','sri-p03-due-to']],['Tratativa',['treatment_status','sri-p03-state']]];
+ const groups=[['Carteira',['channel','shift_label']],['Prioridade e prazo',['sla_band','priority_reason','sri-p03-due-from','sri-p03-due-to']],['Tratativa',['treatment_status','sri-p03-state']]];
  for(const [title,fields]of groups){
   const box=element('fieldset',null,'sri-wallet-filter-group');box.append(element('legend',title));
   const controls=element('div',null,'sri-pack-controls');box.append(controls);advanced.append(box);
