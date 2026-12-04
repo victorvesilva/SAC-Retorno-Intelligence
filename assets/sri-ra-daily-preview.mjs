@@ -45,14 +45,38 @@ export function reviewDailyRows(rows,currentRows,catalog){
  return {total:rows.length,unique:groups.size,duplicates:[...groups.values()].filter(g=>g.length>1).length,rows:result};
 }
 
+export function buildConfirmation(report,choices,catalog){
+ const valid=new Set(catalog.map(a=>a.code)),confirmed=[],blocked=new Set(),pending=[];
+ for(const row of report.rows){
+  if(row.conflict){blocked.add(row.protocol);continue;}
+  const areas={};
+  for(const f of row.review.fields){
+   const choice=choices.get(row.protocol+'|'+f.field);
+   if(f.issue){
+    if(choice==='preserve')continue;
+    const code=choice==='accept'?f.incoming.area?.code:choice?.startsWith('area:')?choice.slice(5):null;
+    if(!valid.has(code)){pending.push({protocol:row.protocol,field:f.field});continue;}
+    areas[f.field]=code;
+   }else if(f.action==='accept'&&valid.has(f.proposedCode))areas[f.field]=f.proposedCode;
+  }
+  confirmed.push({protocol:row.protocol,areas});
+ }
+ return {confirmed,blocked:[...blocked],pending};
+}
+
 export function installDailyPreview(root,{getAreas,getRows,readZip,cellValues,tags,dayKey,isAuthorized}){
- if(!root||root.querySelector('#ra-daily-preview'))return;
- const section=document.createElement('section');section.id='ra-daily-preview';section.className='dist-panel';
- section.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Importar planilha de tratativas</h3><p class="v20-muted">Homologação · conferência da aba BASE e das três classificações de área.</p></div><span class="mini-pill">SOMENTE SIMULAÇÃO</span></div><p role="note" style="padding:10px;background:#fff3cd;color:#664d03;border-radius:8px">Nenhuma ação deste painel grava dados no banco ou altera a carteira. A conferência fica nesta sessão até recarregar a página.</p><div class="ra-actions"><label class="v20-field">Período de referência<input type="date" id="ra-daily-period"></label><label class="v20-field">Planilha XLSX<input type="file" id="ra-daily-file" accept=".xlsx"></label><button type="button" class="dist-btn primary" id="ra-daily-check">Conferir planilha</button></div><p id="ra-daily-msg" role="status" aria-live="polite"></p><div id="ra-daily-results"></div>';
+ if(!root||root.querySelector('#ra-daily-preview')||!window.sriLocalDemoClient)return;
+ const section=document.createElement('section');section.id='ra-daily-preview';section.className='dist-panel ra-daily-panel';
+ section.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Importar planilha de tratativas</h3><p class="v20-muted">Homologação · conferência da aba BASE e das três classificações de área.</p></div><span class="mini-pill">HOMOLOGAÇÃO LOCAL</span></div><p role="note" style="padding:10px;background:#fff3cd;color:#664d03;border-radius:8px">Homologação local: as classificações confirmadas ficam no navegador, por período. Nenhuma informação é enviada ao Supabase. Utilize dados fictícios ou anonimizados.</p><div class="ra-filter-grid ra-daily-fields"><label class="v20-field">Período de referência<input type="date" id="ra-daily-period"></label><label class="v20-field">Planilha XLSX<input type="file" id="ra-daily-file" accept=".xlsx"></label><button type="button" class="dist-btn primary" id="ra-daily-check">Conferir planilha</button></div><p id="ra-daily-msg" role="status" aria-live="polite"></p><p id="ra-daily-saved" class="v20-muted" role="status"></p><div id="ra-daily-results"></div>';
  const anchor=root.querySelector('#ra-dashboard');root.insertBefore(section,anchor||null);
  const $=id=>section.querySelector('#'+id), period=$('ra-daily-period');period.value=dayKey(Date.now());
  const labels={AREA_NAO_CADASTRADA:'Área não cadastrada',AREA_AMBIGUA:'Área ambígua',DIVERGENCIA_COM_SISTEMA:'Divergência com o sistema'};
  let latest=null;
+ const storageKey='sri_demo_ra_daily_confirm_v2';
+ const readSaved=()=>{const raw=localStorage.getItem(storageKey);return raw?JSON.parse(raw):{};};
+ function savedNotice(){try{const saved=readSaved()[period.value];$('ra-daily-saved').textContent=saved?'Conferência local confirmada: '+Object.keys(saved.protocols||{}).length+' protocolo(s) neste período · '+new Date(saved.at).toLocaleString('pt-BR'):'Nenhuma conferência confirmada para este período.';}catch(e){$('ra-daily-saved').textContent='Não foi possível consultar o histórico local: '+e.message;}}
+ function invalidate(){latest=null;$('ra-daily-results').replaceChildren();$('ra-daily-msg').textContent='';savedNotice();}
+ period.onchange=invalidate;$('ra-daily-file').onchange=invalidate;savedNotice();
  const elt=(tag,value)=>{const node=document.createElement(tag);node.textContent=String(value??'');return node;};
  function show(report,catalog,date){
   const target=$('ra-daily-results');target.replaceChildren();
@@ -66,7 +90,7 @@ export function installDailyPreview(root,{getAreas,getRows,readZip,cellValues,ta
   for(const [v,t] of [['issues','Somente divergências'],['all','Todos os protocolos']]){const op=elt('option',t);op.value=v;filter.append(op);}label.append(filter);target.append(label);
   const scroll=document.createElement('div');scroll.className='table-scroll';scroll.style.maxHeight='580px';target.append(scroll);
   const table=document.createElement('table');table.className='v20-table';scroll.append(table);
-  const head=document.createElement('thead'),hr=document.createElement('tr');for(const t of ['Protocolo','Campo','Importado','Atual no sistema','Conferência','Decisão simulada'])hr.append(elt('th',t));head.append(hr);table.append(head);const body=document.createElement('tbody');table.append(body);
+  const head=document.createElement('thead'),hr=document.createElement('tr');for(const t of ['Protocolo','Campo','Importado','Atual no sistema','Conferência','Classificação / decisão'])hr.append(elt('th',t));head.append(hr);table.append(head);const body=document.createElement('tbody');table.append(body);
   const choices=new Map();
   function render(){
    body.replaceChildren();const displayed=filter.value==='all'?report.rows:flagged;
@@ -79,24 +103,39 @@ export function installDailyPreview(root,{getAreas,getRows,readZip,cellValues,ta
      const action=document.createElement('td');
      if(row.conflict){action.textContent='Bloqueado · revisar linhas duplicadas';}
      else if(f.issue){
-      const id=row.protocol+'|'+f.field,select=document.createElement('select');select.setAttribute('aria-label','Decisão de '+f.field+' para '+row.protocol);
+      const id=row.protocol+'|'+f.field,select=document.createElement('select');select.className='ra-daily-select';select.setAttribute('aria-label','Decisão de '+f.field+' para '+row.protocol);
       const opts=[['','Selecione uma ação'],['preserve','Manter valor atual']];if(f.incoming.area)opts.push(['accept','Aceitar área importada']);
       for(const a of catalog)opts.push(['area:'+a.code,a.code+' · '+a.name]);
-      for(const [v,t] of opts){const opt=elt('option',t);opt.value=v;select.append(opt);}select.value=choices.get(id)||'';select.onchange=()=>{choices.set(id,select.value);update();};action.append(select);
+      for(const [v,t] of opts){const opt=elt('option',t);opt.value=v;select.append(opt);}select.value=choices.get(id)||'';select.disabled=committed;select.onchange=()=>{choices.set(id,select.value);update();};action.append(select);
      }else action.textContent=f.action==='preserve'?'Preservar':'Validado';
      tr.append(action);body.append(tr);
     }
    }
    if(!body.children.length){const tr=document.createElement('tr'),td=elt('td','Nenhuma divergência para exibir.');td.colSpan=6;tr.append(td);body.append(tr);}
   }
-  const footer=elt('p','');target.append(footer);function update(){footer.textContent='Decisões simuladas: '+[...choices.values()].filter(Boolean).length+' · Nenhuma alteração será aplicada ao banco.';}
+  const actions=document.createElement('div');actions.className='ra-daily-actions';const footer=elt('p','');footer.className='v20-muted';footer.setAttribute('role','status');const confirmBtn=elt('button','Confirmar alterações');confirmBtn.type='button';confirmBtn.className='dist-btn primary';actions.append(footer,confirmBtn);target.append(actions);
+  let committed=false;
+  function update(){const plan=buildConfirmation(report,choices,catalog);footer.textContent=committed?'Alterações confirmadas localmente.':plan.pending.length+' decisão(ões) pendente(s) · '+plan.blocked.length+' protocolo(s) bloqueado(s) por duplicidade · '+plan.confirmed.length+' protocolo(s) elegível(is).';confirmBtn.disabled=committed||plan.pending.length>0||!plan.confirmed.length;}
+  confirmBtn.onclick=()=>{
+   if(!isAuthorized()||!window.sriLocalDemoClient||period.value!==date||committed)return;
+   const plan=buildConfirmation(report,choices,catalog);if(plan.pending.length||!plan.confirmed.length)return;
+   const dialog=document.createElement('dialog');dialog.className='ra-modal ra-daily-dialog';dialog.setAttribute('aria-labelledby','ra-daily-confirm-title');
+   dialog.innerHTML='<div class="ra-modal-heading"><div><h3 id="ra-daily-confirm-title">Confirmar classificações</h3><p class="v20-muted">Gravação local de homologação · sem alterações na produção.</p></div></div><p class="ra-daily-confirm-summary"></p><div class="ra-modal-actions"><button class="dist-btn" type="button" data-cancel>Voltar</button><button class="dist-btn primary" type="button" data-confirm>Confirmar alterações</button></div><p role="alert" data-error></p>';
+   dialog.querySelector('.ra-daily-confirm-summary').textContent='Período '+date+': '+plan.confirmed.length+' protocolo(s) serão confirmados. '+plan.blocked.length+' protocolo(s) com duplicidade divergente permanecerão bloqueados. Campos vazios e decisões de preservar não serão sobrescritos.';
+   section.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+   dialog.querySelector('[data-confirm]').onclick=()=>{
+    if(!isAuthorized()||!window.sriLocalDemoClient||period.value!==date||committed){dialog.close();return;}
+    try{const history=readSaved(),previous=history[date]?.protocols||{},protocols=Object.assign(Object.create(null),previous);for(const row of plan.confirmed){protocols[row.protocol]={...(Object.hasOwn(protocols,row.protocol)?protocols[row.protocol]:{}),...row.areas};}history[date]={at:new Date().toISOString(),protocols};localStorage.setItem(storageKey,JSON.stringify(history));committed=true;dialog.close();target.querySelectorAll('tbody select').forEach(el=>el.disabled=true);update();savedNotice();$('ra-daily-msg').textContent='Classificações confirmadas no navegador. Nenhuma alteração foi enviada ao banco.';}
+    catch(e){dialog.querySelector('[data-error]').textContent='Não foi possível salvar localmente: '+e.message;}
+   };dialog.showModal();
+  };
   filter.onchange=render;render();update();
  }
  $('ra-daily-check').onclick=async()=>{
   if(!isAuthorized())return;const file=$('ra-daily-file').files?.[0],date=period.value,msg=$('ra-daily-msg'),button=$('ra-daily-check');
   if(!file||!date){msg.textContent='Selecione a planilha e o período.';return;}
   button.disabled=true;msg.textContent='Lendo a aba BASE localmente…';$('ra-daily-results').replaceChildren();
-  try{const catalog=getAreas().slice(),rows=await readDailyWorkbook(file,{readZip,cellValues,tags});if(!section.isConnected||!isAuthorized())return;latest=reviewDailyRows(rows,getRows(),catalog);show(latest,catalog,date);msg.textContent='Conferência concluída. Nenhum dado gravado.';}
+  try{const catalog=getAreas().slice(),rows=await readDailyWorkbook(file,{readZip,cellValues,tags});if(!section.isConnected||!isAuthorized()||period.value!==date||$('ra-daily-file').files?.[0]!==file)return;const saved=readSaved()[date]?.protocols||{};const prior=new Map(getRows().map(r=>[String(r.protocol),r]));for(const [protocol,areas] of Object.entries(saved)){const old=prior.get(protocol)||{protocol,source:{}};prior.set(protocol,{...old,source:{...old.source,...areas},area_code:areas[AREA_FIELDS[2]]||old.area_code});}latest=reviewDailyRows(rows,[...prior.values()],catalog);show(latest,catalog,date);msg.textContent='Conferência concluída. Revise as divergências e confirme as alterações.';}
   catch(e){msg.textContent=String(e?.message||e);}finally{button.disabled=false;}
  };
 }
