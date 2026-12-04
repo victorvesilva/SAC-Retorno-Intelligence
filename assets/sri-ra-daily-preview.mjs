@@ -1,0 +1,102 @@
+import {AREA_FIELDS,areaKey,buildAreaIndex,reviewAreas} from './sri-ra-import-areas.mjs';
+
+const REQUIRED=['Nº do Registro','STATUS',...AREA_FIELDS];
+export async function readDailyWorkbook(file,{readZip,cellValues,tags}){
+ if(!/\.xlsx$/i.test(file.name)||file.size>50*1024*1024)throw Error('Selecione um XLSX de até 50 MB.');
+ const read=await readZip(file);
+ const workbook=await read('xl/workbook.xml'),rels=await read('xl/_rels/workbook.xml.rels');
+ if(!workbook||!rels)throw Error('Estrutura do arquivo Excel inválida.');
+ const xmlDoc=s=>{const d=new DOMParser().parseFromString(s,'application/xml');if(d.querySelector('parsererror'))throw Error('XML inválido no arquivo Excel.');return d;};
+ const sheet=[...xmlDoc(workbook).getElementsByTagNameNS('*','sheet')].find(s=>areaKey(s.getAttribute('name'))==='BASE');
+ if(!sheet)throw Error('A aba BASE não foi encontrada.');
+ const rid=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sheet.getAttribute('r:id');
+ const rel=[...xmlDoc(rels).getElementsByTagNameNS('*','Relationship')].find(x=>x.getAttribute('Id')===rid);
+ const target=rel?.getAttribute('Target')||'';
+ const path=target.startsWith('/')?target.slice(1):'xl/'+target;
+ if(!/^xl\/worksheets\/sheet\d+\.xml$/.test(path))throw Error('Referência inválida da aba BASE.');
+ const xml=await read(path),shared=await read('xl/sharedStrings.xml');
+ if(!xml)throw Error('Conteúdo da aba BASE não encontrado.');
+ const ss=shared?Array.from(shared.matchAll(/<(?:[\w.-]+:)?si\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?si\s*>/g),m=>tags(m[1],'t').join('')):[];
+ let header=null;const rows=[];
+ for(const m of xml.matchAll(/<(?:[\w.-]+:)?row\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?row\s*>/g)){
+  const values=cellValues(m[1],ss);
+  if(!header){if(!values.some(v=>areaKey(v)===areaKey(REQUIRED[0])))continue;header=values.map(v=>String(v??'').trim());const missing=REQUIRED.filter(k=>!header.some(h=>areaKey(h)===areaKey(k)));if(missing.length)throw Error('Colunas ausentes: '+missing.join(', '));continue;}
+  const data=Object.fromEntries(header.map((k,i)=>[k,String(values[i]??'').trim()]).filter(([k])=>k));
+  const protocol=String(data[header.find(k=>areaKey(k)===areaKey(REQUIRED[0]))]??'').trim();
+  if(!protocol)continue;
+  rows.push({protocol,source:data});
+ }
+ if(!header)throw Error('Cabeçalho da aba BASE não localizado.');
+ if(!rows.length)throw Error('Nenhum protocolo encontrado na aba BASE.');
+ return rows;
+}
+export function reviewDailyRows(rows,currentRows,catalog){
+ const index=buildAreaIndex(catalog),current=new Map(currentRows.map(r=>[String(r.protocol),r])),groups=new Map();
+ for(const row of rows){if(!groups.has(row.protocol))groups.set(row.protocol,[]);groups.get(row.protocol).push(row);}
+ const result=[];
+ for(const [protocol,group] of groups){
+  const duplicate=group.length>1;
+  const conflict=duplicate&&new Set(group.map(r=>JSON.stringify(r.source))).size>1;
+  for(const row of conflict?group:[group[0]]){
+   const prior=current.get(protocol);
+   result.push({...row,duplicate,conflict,exists:!!prior,protected:!!(prior?.treated_at||prior?.assigned_to),review:reviewAreas(row.source,prior,index)});
+  }
+ }
+ return {total:rows.length,unique:groups.size,duplicates:[...groups.values()].filter(g=>g.length>1).length,rows:result};
+}
+
+export function installDailyPreview(root,{getAreas,getRows,readZip,cellValues,tags,dayKey,isAuthorized}){
+ if(!root||root.querySelector('#ra-daily-preview'))return;
+ const section=document.createElement('section');section.id='ra-daily-preview';section.className='dist-panel';
+ section.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Importar planilha de tratativas</h3><p class="v20-muted">Homologação · conferência da aba BASE e das três classificações de área.</p></div><span class="mini-pill">SOMENTE SIMULAÇÃO</span></div><p role="note" style="padding:10px;background:#fff3cd;color:#664d03;border-radius:8px">Nenhuma ação deste painel grava dados no banco ou altera a carteira. A conferência fica nesta sessão até recarregar a página.</p><div class="ra-actions"><label class="v20-field">Período de referência<input type="date" id="ra-daily-period"></label><label class="v20-field">Planilha XLSX<input type="file" id="ra-daily-file" accept=".xlsx"></label><button type="button" class="dist-btn primary" id="ra-daily-check">Conferir planilha</button></div><p id="ra-daily-msg" role="status" aria-live="polite"></p><div id="ra-daily-results"></div>';
+ const anchor=root.querySelector('#ra-dashboard');root.insertBefore(section,anchor||null);
+ const $=id=>section.querySelector('#'+id), period=$('ra-daily-period');period.value=dayKey(Date.now());
+ const labels={AREA_NAO_CADASTRADA:'Área não cadastrada',AREA_AMBIGUA:'Área ambígua',DIVERGENCIA_COM_SISTEMA:'Divergência com o sistema'};
+ let latest=null;
+ const elt=(tag,value)=>{const node=document.createElement(tag);node.textContent=String(value??'');return node;};
+ function show(report,catalog,date){
+  const target=$('ra-daily-results');target.replaceChildren();
+  const flagged=report.rows.filter(r=>r.conflict||r.review.requiresReview),issues=report.rows.flatMap(r=>r.review.fields.filter(f=>f.issue));
+  const summary=document.createElement('div');summary.className='ra-kpis';
+  for(const [label,value] of [['Linhas lidas',report.total],['Protocolos distintos',report.unique],['Protocolos repetidos',report.duplicates],['Alertas de área',issues.length],['Protocolos com alerta',new Set(flagged.map(r=>r.protocol)).size]]){
+   const card=document.createElement('div');card.className='ra-kpi';card.append(elt('span',label),elt('b',value));summary.append(card);
+  }target.append(summary);
+  target.append(elt('p','Período conferido: '+date+' · Campos vazios preservam dados existentes. Protocolos duplicados divergentes permanecem bloqueados.'));
+  const label=document.createElement('label');label.className='v20-field';label.append(elt('span','Exibir'));const filter=document.createElement('select');
+  for(const [v,t] of [['issues','Somente divergências'],['all','Todos os protocolos']]){const op=elt('option',t);op.value=v;filter.append(op);}label.append(filter);target.append(label);
+  const scroll=document.createElement('div');scroll.className='table-scroll';scroll.style.maxHeight='580px';target.append(scroll);
+  const table=document.createElement('table');table.className='v20-table';scroll.append(table);
+  const head=document.createElement('thead'),hr=document.createElement('tr');for(const t of ['Protocolo','Campo','Importado','Atual no sistema','Conferência','Decisão simulada'])hr.append(elt('th',t));head.append(hr);table.append(head);const body=document.createElement('tbody');table.append(body);
+  const choices=new Map();
+  function render(){
+   body.replaceChildren();const displayed=filter.value==='all'?report.rows:flagged;
+   for(const [ri,row] of displayed.entries()){
+    for(const f of row.review.fields){
+     if(filter.value==='issues'&&!row.conflict&&!f.issue)continue;
+     const tr=document.createElement('tr');const current=f.prior.area?f.prior.area.code+' · '+f.prior.area.name:f.prior.raw||'—';
+     const imported=f.incoming.raw||'—';const status=row.conflict?'Duplicidade divergente':f.issue?labels[f.issue]:f.action==='preserve'?'Vazio · preservar':f.incoming.area.code+' · reconhecida';
+     for(const t of [row.protocol,f.field,imported,current,status])tr.append(elt('td',t));
+     const action=document.createElement('td');
+     if(row.conflict){action.textContent='Bloqueado · revisar linhas duplicadas';}
+     else if(f.issue){
+      const id=row.protocol+'|'+f.field,select=document.createElement('select');select.setAttribute('aria-label','Decisão de '+f.field+' para '+row.protocol);
+      const opts=[['','Selecione uma ação'],['preserve','Manter valor atual']];if(f.incoming.area)opts.push(['accept','Aceitar área importada']);
+      for(const a of catalog)opts.push(['area:'+a.code,a.code+' · '+a.name]);
+      for(const [v,t] of opts){const opt=elt('option',t);opt.value=v;select.append(opt);}select.value=choices.get(id)||'';select.onchange=()=>{choices.set(id,select.value);update();};action.append(select);
+     }else action.textContent=f.action==='preserve'?'Preservar':'Validado';
+     tr.append(action);body.append(tr);
+    }
+   }
+   if(!body.children.length){const tr=document.createElement('tr'),td=elt('td','Nenhuma divergência para exibir.');td.colSpan=6;tr.append(td);body.append(tr);}
+  }
+  const footer=elt('p','');target.append(footer);function update(){footer.textContent='Decisões simuladas: '+[...choices.values()].filter(Boolean).length+' · Nenhuma alteração será aplicada ao banco.';}
+  filter.onchange=render;render();update();
+ }
+ $('ra-daily-check').onclick=async()=>{
+  if(!isAuthorized())return;const file=$('ra-daily-file').files?.[0],date=period.value,msg=$('ra-daily-msg'),button=$('ra-daily-check');
+  if(!file||!date){msg.textContent='Selecione a planilha e o período.';return;}
+  button.disabled=true;msg.textContent='Lendo a aba BASE localmente…';$('ra-daily-results').replaceChildren();
+  try{const catalog=getAreas().slice(),rows=await readDailyWorkbook(file,{readZip,cellValues,tags});if(!section.isConnected||!isAuthorized())return;latest=reviewDailyRows(rows,getRows(),catalog);show(latest,catalog,date);msg.textContent='Conferência concluída. Nenhum dado gravado.';}
+  catch(e){msg.textContent=String(e?.message||e);}finally{button.disabled=false;}
+ };
+}
