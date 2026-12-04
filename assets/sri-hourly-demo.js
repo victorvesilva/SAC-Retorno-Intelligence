@@ -11,13 +11,14 @@ const core=(function policyCore(){
  return {hour,allowed,request,decide,complete,importRoles,approverRoles};
 })();
 const prefix='sri_demo_hourly_v1_',timeKey=prefix+'clock',ops=[['retorno','SAC Retorno — SAC + ATIVO'],['reanalise','SAC Reanálise']];
+const hourlyEnabled=false; // Temporariamente suspenso, preservando histórico e bloqueio concorrente.
 const leases=new Map(),$=id=>document.getElementById(id),who=()=>window.sriLocalDemoIdentity?.();
-function now(){const t=localStorage.getItem(timeKey);return t?new Date(t):new Date();}
+function now(){const t=hourlyEnabled?localStorage.getItem(timeKey):null;return t?new Date(t):new Date();}
 const read=op=>JSON.parse(localStorage.getItem(prefix+op)||'{"success":[],"requests":[]}');
 const write=(op,s)=>localStorage.setItem(prefix+op,JSON.stringify(s));
 const fmt=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Fortaleza',dateStyle:'short',timeStyle:'short'});
 function setMsg(msg){const el=$('sri-hourly-message');if(el)el.textContent=msg;}
-function allowed(op){return core.allowed(read(op),who(),now());}
+function allowed(op){const p=who();return hourlyEnabled?core.allowed(read(op),p,now()):p&&core.importRoles.includes(p.role)?{ok:true,slot:core.hour(now()),approval:null}:{ok:false,why:'role'};}
 function canBegin(op){try{const a=allowed(op);if(a.ok)return true;setMsg(a.why==='role'?'Perfil sem autorização para importar.':'Já existe uma importação nesta hora. Solicite autorização ou aguarde a próxima hora cheia.');render();return false;}catch(e){setMsg(String(e.message||e));return false;}}
 async function acquire(op){
  if(leases.has(op))return false;
@@ -32,12 +33,13 @@ async function acquire(op){
  }).catch(e=>{setMsg(String(e.message||e));acquired(false);});
  return ready;
 }
-function complete(op){const l=leases.get(op),p=who();if(!l||l.actor!==p?.id)throw Error('Reserva de importação inválida.');const s=read(op);core.complete(s,p,now(),l);write(op,s);setMsg('Importação concluída em homologação local.');render();}
+function complete(op){const l=leases.get(op),p=who();if(!l||l.actor!==p?.id)throw Error('Reserva de importação inválida.');const s=read(op);if(hourlyEnabled)core.complete(s,p,now(),l);else s.success.push({slot:core.hour(now()),actor:p.id,name:p.full_name,at:now().toISOString(),approval:null});write(op,s);setMsg('Importação concluída em homologação local.');render();}
 function end(op){const l=leases.get(op);if(l){leases.delete(op);l.release();}render();}
 function node(tag,txt){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;}
 function button(txt,fn){const b=node('button',txt);b.type='button';b.className='btn btn-ghost';b.onclick=async()=>{try{await fn();render()}catch(e){setMsg(String(e.message||e));}};return b;}
 async function edit(op,fn){if(!navigator.locks)throw Error('Use navegador com suporte a Web Locks.');return navigator.locks.request(prefix+op,{ifAvailable:true},lock=>{if(!lock)throw Error('Importação em andamento.');const s=read(op);fn(s);write(op,s);});}
 function render(){
+ if(!hourlyEnabled){$('sri-hourly-demo-panel')?.remove();return;}
  const root=$('import'),p=who();if(!root||!p)return;
  let el=$('sri-hourly-demo-panel');if(!el){el=node('section');el.id='sri-hourly-demo-panel';el.className='v20-panel';el.style.cssText='margin:12px 0;padding:14px;border:1px solid #c6d9f3;border-radius:10px;background:#f7faff';root.prepend(el);
  const title=node('h3','Controle por hora · homologação local');el.append(title,node('p','Simulação independente do Supabase. Use somente arquivos fictícios.'));
