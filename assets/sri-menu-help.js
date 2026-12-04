@@ -144,6 +144,7 @@ window.sriInstallMenuHelp=()=>{
   if(state.key!==key){
    state.api.hide();state.box.replaceChildren();node('p',definition[1],state.box).className='sri-menu-help-category';node('h3','Sobre '+definition[0],state.box).id=state.box.id+'-title';
    for(const [i,title] of ['Para que serve','Como usar na operação','Como interpretar'].entries()){node('h4',title,state.box);node('p',definition[i+2],state.box);}
+   if(id==='priorities'){const original=document.getElementById('sri-priority-score-info');if(original){const block=node('div',null,state.box);block.className='sri-priority-help-detail';for(const child of original.children)block.append(child.cloneNode(true));block.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));}}
    if(contextual[context]){node('h4','Nesta aba · '+contextual[context][0],state.box);node('p',contextual[context][1],state.box);}
    state.button.setAttribute('aria-label','Ajuda sobre '+definition[0]);state.key=key;
   }

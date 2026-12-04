@@ -7756,7 +7756,7 @@ body.sri33-modal-open{overflow:hidden}
     const root=$('v20-mine');if(!root)return;
     root.insertAdjacentHTML('beforeend',`
       <section class="v20-panel" id="sri33-mine" style="margin-top:16px;padding:18px;border-radius:12px">
-       <div class="v20-between"><div><h3>Minha Carteira</h3><p class="v20-muted">Demandas atribuídas a você. Priorize as de maior criticidade e registre a tratativa.</p></div><button type="button" id="sri33-mine-refresh" class="v20-button secondary">Atualizar protocolos</button></div>
+       <div class="v20-between"><div><h3>Minha Carteira</h3><p class="v20-muted">Demandas atribuídas a você. Priorize as de maior criticidade e registre a tratativa.</p></div><button type="button" id="sri33-mine-refresh" class="dist-btn ra-refresh-btn"><span class="ra-refresh-icon" aria-hidden="true">↻</span><span class="ra-refresh-label">Atualizar carteira</span></button></div>
        <p id="sri33-mine-status" role="status" aria-live="polite"></p>
        <div id="sri-pack-carteira"><div id="sri-pack-summary" class="sri-pack-kpis"></div><div id="sri-p03-wallet-state"></div><div class="sri-pack-controls"><label class="v20-field">Buscar protocolo<input type="search" id="sri-pack-search" placeholder="Número do protocolo"></label><label class="v20-field">Prazo<select id="sri-pack-due"><option value="all">Todos</option><option value="today">Vencem hoje</option><option value="backlog">Vencidos</option><option value="on-time">No prazo</option></select></label><label class="v20-field">Criticidade<select id="sri-pack-filter"><option value="all">Todas</option><option>Crítico</option><option>Alto</option><option>Médio</option><option>Baixo</option><option>Não avaliado</option></select></label><label class="v20-field">Base<select id="sri-pack-base"><option value="">Todas</option></select></label><label class="v20-field">Área<select id="sri-pack-area"><option value="">Todas</option></select></label><label class="v20-field">Tratativa<select id="sri-pack-status-filter"><option value="all">Todas</option><option value="pending">Sem tratativa</option><option value="filled">Com tratativa</option></select></label><button type="button" class="v20-button secondary" id="sri-pack-clear">Limpar filtros</button></div><div class="sri-pack-controls" id="sri-p03-shortcuts"><button type="button" class="v20-button secondary" data-quick="today">Vencem hoje</button><button type="button" class="v20-button secondary" data-quick="backlog">Backlog</button><button type="button" class="v20-button secondary" data-quick="whats">WhatsSAC</button></div><details id="sri-p03-advanced" style="margin:12px 0"><summary>Filtros avançados</summary><div class="sri-pack-controls"><label class="v20-field">SLA<select multiple size="3" data-p03-field="sla_band"><option value="">Todos</option></select></label><label class="v20-field">Situação do prazo<select multiple size="3" data-p03-field="due_situation"><option value="">Todos</option></select></label><label class="v20-field">Canal<select multiple size="3" data-p03-field="channel"><option value="">Todos</option></select></label><label class="v20-field">Turno<select multiple size="3" data-p03-field="shift_label"><option value="">Todos</option></select></label><label class="v20-field">Motivo da prioridade<select multiple size="3" data-p03-field="priority_reason"><option value="">Todos</option></select></label><label class="v20-field">Status da tratativa<select multiple size="3" data-p03-field="treatment_status"><option value="">Todos</option></select></label><label class="v20-field">Prazo inicial<input type="date" id="sri-p03-due-from"></label><label class="v20-field">Prazo final<input type="date" id="sri-p03-due-to"></label><label class="v20-field">Modo de exibição<select id="sri-p03-density"><option value="compact">Compacto</option><option value="detail">Detalhado</option></select></label><label class="v20-field">Ordenação<select id="sri-p03-sort"><option value="priority">Prioridade operacional</option><option value="protocol">Protocolo</option><option value="area">Área</option><option value="recent">Última atualização</option></select></label></div></details><div class="sri-pack-controls"><label class="v20-field">Situação dos protocolos<select id="sri-p03-state"><option value="all">Todos</option><option value="active">A tratar</option><option value="processed">Concluídos na ferramenta</option></select></label><label class="v20-field">Registros por página<select id="sri-p03-size"><option>25</option><option selected>50</option><option>100</option></select></label><button class="v20-button secondary" id="sri-p03-prev" type="button">Anterior</button><button class="v20-button secondary" id="sri-p03-next" type="button">Próxima</button><span id="sri-p03-count" role="status"></span></div><div id="sri33-task-table" style="overflow:auto;max-height:65vh"></div><div id="sri33-priority" hidden></div></div>
        <section id="sri-operator-reviews" class="v20-panel" hidden><h3>Revisões solicitadas pela supervisão</h3><div id="sri-operator-review-list"></div></section>
@@ -7784,7 +7784,7 @@ body.sri33-modal-open{overflow:hidden}
       </section>`);
     setupP03Preferences();
     document.body.appendChild($('sri33-treatment'));
-    $('sri33-mine-refresh').addEventListener('click',()=>safeMine(loadTasks));
+    $('sri33-mine-refresh').addEventListener('click',()=>void refreshReturnWallet(true));
     for(const id of ['sri-pack-search','sri-pack-filter','sri-pack-status-filter','sri-pack-base','sri-pack-area'])$(id)?.addEventListener(id==='sri-pack-search'?'input':'change',()=>{p03Page=0;renderPackTasks()});
     $('sri-pack-clear').addEventListener('click',()=>{$('sri-pack-search').value='';$('sri-pack-filter').value='all';$('sri-pack-status-filter').value='all';$('sri-pack-base').value='';$('sri-pack-area').value='';renderPackTasks()});
     for(const el of document.querySelectorAll('[data-p03-field],#sri-pack-due,#sri-p03-sort,#sri-p03-size,#sri-p03-state,#sri-p03-due-from,#sri-p03-due-to,#sri-p03-density'))el.addEventListener('change',()=>{p03Page=0;renderPackTasks()});
@@ -7831,13 +7831,13 @@ body.sri33-modal-open{overflow:hidden}
       openTreatment(row,btn);
     });
   }
-  async function safeMine(fn){if(inProgress)return;inProgress=true;const special=$('sri33-treatment-special');if(special)special.disabled=true;const save=$('sri33-treatment-save');if(save)save.disabled=true;try{await fn()}catch(e){const m=window.sriFriendly?.(e.message||String(e),'error')||e.message||String(e);stateMsg('sri33-mine-status',m,'error');if(!$('sri33-treatment').hidden){$('sri33-treatment-status').textContent=m;$('sri33-treatment-status').dataset.state='error'}}finally{inProgress=false;if(special)special.disabled=false;if(save)save.disabled=!TREATMENT_STATUSES.includes($('sri33-treatment-kind').value)}}
+  async function safeMine(fn){if(inProgress)return false;inProgress=true;const special=$('sri33-treatment-special');if(special)special.disabled=true;const save=$('sri33-treatment-save');if(save)save.disabled=true;try{return (await fn())!==false}catch(e){const m=window.sriFriendly?.(e.message||String(e),'error')||e.message||String(e);stateMsg('sri33-mine-status',m,'error');if(!$('sri33-treatment').hidden){$('sri33-treatment-status').textContent=m;$('sri33-treatment-status').dataset.state='error'}return false}finally{inProgress=false;if(special)special.disabled=false;if(save)save.disabled=!TREATMENT_STATUSES.includes($('sri33-treatment-kind').value)}}
   async function loadTasks(){
     const epoch=operatorEpoch,seq=++operatorLoadSeq;const {client,profile,user}=await session();
-    if(profile.role!=='operator')return;
+    if(profile.role!=='operator')return false;
     const rows=[];let taskCursor=null;
     for(;;){
-      if(epoch!==operatorEpoch||seq!==operatorLoadSeq)return;
+      if(epoch!==operatorEpoch||seq!==operatorLoadSeq)return false;
       const fields='id,team_id,protocol_number,criticality,due_situation,sla_band,channel,source_status,work_status,treatment_status,operational_day,shift_label,updated_at,is_special';
       const fetchPage=cols=>{
         let query=client.from('daily_operator_tasks').select(cols)
@@ -7857,7 +7857,7 @@ body.sri33-modal-open{overflow:hidden}
       if(!nextCursor||nextCursor===taskCursor)throw Error('Não foi possível avançar na consulta da carteira. Tente atualizar.');
       taskCursor=nextCursor;
     }
-    if(epoch!==operatorEpoch||seq!==operatorLoadSeq)return;taskRows=rows.map(row=>({...row,p03Readonly:row.p03Readonly||row.work_status==='completed_in_tool'||DIST_STATUS_DEFS.some(([name,,code])=>code===3&&name===row.treatment_status)}));
+    if(epoch!==operatorEpoch||seq!==operatorLoadSeq)return false;taskRows=rows.map(row=>({...row,p03Readonly:row.p03Readonly||row.work_status==='completed_in_tool'||DIST_STATUS_DEFS.some(([name,,code])=>code===3&&name===row.treatment_status)}));
     taskRows.sort((a,b)=>Number(!!a.p03Readonly)-Number(!!b.p03Readonly)||packRank(a)-packRank(b)||packDueDate(a,b)||packDue(a)-packDue(b)||String(a.protocol_number).localeCompare(String(b.protocol_number)));
     renderPackTasks();
     const scope=JSON.stringify([user.id,[...new Set(rows.map(row=>row.team_id).filter(Boolean))].sort()]);
@@ -7866,7 +7866,7 @@ body.sri33-modal-open{overflow:hidden}
       restoreP03Preferences();
     }
     stateMsg('sri33-mine-status',`${rows.length} protocolo(s) sob sua responsabilidade hoje. Tratativas anteriores estão em Meu Histórico.`,'success');
-    void loadHistory(client,user.id,epoch).catch(()=>stateMsg('sri33-mine-status','Carteira atualizada; histórico temporariamente indisponível.','warning'));void window.sriOperatorReviewRefresh?.(client,user.id);
+    void loadHistory(client,user.id,epoch).catch(()=>stateMsg('sri33-mine-status','Carteira atualizada; histórico temporariamente indisponível.','warning'));void window.sriOperatorReviewRefresh?.(client,user.id);return true;
   }
   const packLevel=r=>['Crítico','Alto','Médio','Baixo'].find(x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()===String(r.criticality||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())||'Não avaliado';
   const packRank=r=>['Crítico','Alto','Médio','Baixo','Não avaliado'].indexOf(packLevel(r));
@@ -7894,7 +7894,8 @@ body.sri33-modal-open{overflow:hidden}
     const search=$('sri-pack-search').value.trim(),level=$('sri-pack-filter').value,status=$('sri-pack-status-filter').value;
     const filled=r=>Boolean(r.treatment_status&&r.treatment_status!=='SEM STATUS');
     const sum=$('sri-pack-summary');
-    sum.innerHTML='<div class="v20-stat"><span>Registros da carteira do dia</span><b>'+taskRows.length+'</b></div><div class="v20-stat"><span>Com tratativa</span><b>'+taskRows.filter(filled).length+'</b></div><div class="v20-stat"><span>Sem tratativa</span><b>'+taskRows.filter(r=>!filled(r)).length+'</b></div>'+['Crítico','Alto','Médio','Baixo','Não avaliado'].map(l=>'<div class="v20-stat"><span class="sri-pack-level" data-level="'+h(l)+'">'+h(l)+'</span><strong>'+taskRows.filter(r=>packLevel(r)===l).length+'</strong></div>').join('');
+    const closed=r=>r.work_status==='completed_in_tool'||DIST_STATUS_DEFS.some(([name,,code])=>code===3&&name===r.treatment_status);
+    sum.innerHTML='<div class="v20-stat"><span>Registros da carteira do dia</span><b>'+taskRows.length+'</b></div><div class="v20-stat"><span>Com tratativa</span><b>'+taskRows.filter(filled).length+'</b></div><div class="v20-stat"><span>Sem tratativa</span><b>'+taskRows.filter(r=>!filled(r)).length+'</b></div><div class="v20-stat"><span>Encerrados</span><b>'+taskRows.filter(closed).length+'</b></div><div class="v20-stat"><span>Ainda não encerrados</span><b>'+taskRows.filter(r=>!closed(r)).length+'</b></div><div class="v20-stat"><span>Taxa de encerramento</span><b>'+ (taskRows.length?(100*taskRows.filter(closed).length/taskRows.length).toFixed(1).replace('.',',')+'%':'—')+'</b></div>'+['Crítico','Alto','Médio','Baixo','Não avaliado'].map(l=>'<div class="v20-stat"><span class="sri-pack-level" data-level="'+h(l)+'">'+h(l)+'</span><strong>'+taskRows.filter(r=>packLevel(r)===l).length+'</strong></div>').join('');
     for(const el of document.querySelectorAll('[data-p03-field]')){const selected=new Set([...el.selectedOptions].map(o=>o.value)),values=[...new Set(taskRows.map(r=>String(r[el.dataset.p03Field]||'Não informado')))].sort();el.innerHTML='<option value="">Todos</option>'+values.map(v=>'<option value="'+h(v)+'"'+(selected.has(v)?' selected':'')+'>'+h(v)+'</option>').join('');}
     const all=packFilteredRows(),size=Number($('sri-p03-size')?.value)||50,pages=Math.max(1,Math.ceil(all.length/size));p03Page=Math.min(p03Page,pages-1);const rows=all.slice(p03Page*size,(p03Page+1)*size);
     $('sri-p03-count').textContent=all.length+' de '+taskRows.length+' protocolos · página '+(p03Page+1)+'/'+pages;$('sri-p03-prev').disabled=p03Page===0;$('sri-p03-next').disabled=p03Page>=pages-1;
@@ -8073,24 +8074,34 @@ body.sri33-modal-open{overflow:hidden}
   // Ao publicar uma nova distribuição, o operador recebe sua carteira atualizada
   // sem reiniciar a sessão, mas nenhuma tratativa em edição é descartada.
   let operatorRefreshTimer=null,operatorFingerprint='',operatorChecking=false;
-  async function checkOperatorTaskRefresh(){
-    if(operatorChecking||inProgress||document.hidden||!document.body.classList.contains('sri33-operator-cloud'))return;
-    if($('sri33-treatment')&&!$('sri33-treatment').hidden)return;
-    operatorChecking=true;
+  async function refreshReturnWallet(manual=false){
+    if(operatorChecking||inProgress||(!manual&&document.hidden)||!document.body.classList.contains('sri33-operator-cloud'))return false;
+    if($('sri33-treatment')&&!$('sri33-treatment').hidden)return false;
+    const epoch=operatorEpoch;operatorChecking=true;
+    const button=$('sri33-mine-refresh');
+    if(button){button.disabled=true;button.classList.add('ra-refreshing');button.setAttribute('aria-busy','true');if(manual)button.querySelector('.ra-refresh-label').textContent='Atualizando…';}
     try{
-      const {client,profile,user}=await session();if(profile.role!=='operator')return;
+      const {client,profile,user}=await session();if(profile.role!=='operator'||epoch!==operatorEpoch)return false;
+      const day=window.sriOperationalContext?.().day||sriCivilDay(new Date());
       const {data,count,error}=await client.from('daily_operator_tasks')
         .select('id,updated_at',{count:'exact'}).eq('operator_user_id',user.id).eq('active',true)
-        .eq('operational_day',window.sriOperationalContext?.().day||'1900-01-01')
-        .order('updated_at',{ascending:false}).limit(1);
+        .eq('operational_day',day).order('updated_at',{ascending:false}).limit(1);
       if(error)throw Error(error.message);
-      const fingerprint=[window.sriOperationalContext?.().day||sriCivilDay(new Date()),count||0,data?.[0]?.id||'',data?.[0]?.updated_at||''].join('|');
-      if(fingerprint!==operatorFingerprint&&!inProgress&&$('sri33-treatment').hidden)await safeMine(loadTasks);
-      operatorFingerprint=fingerprint;
-    }catch(err){console.warn('[SRI carteira compartilhada]',err?.message||String(err))}
-    finally{operatorChecking=false}
+      const fingerprint=[day,count||0,data?.[0]?.id||'',data?.[0]?.updated_at||''].join('|');
+      if(epoch!==operatorEpoch||inProgress||!$('sri33-treatment')?.hidden)return false;
+      if(manual||fingerprint!==operatorFingerprint){
+        const loaded=await safeMine(loadTasks);
+        if(!loaded||epoch!==operatorEpoch)return false;
+        operatorFingerprint=fingerprint;
+        const stamp=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'});
+        stateMsg('sri33-mine-status',taskRows.length+' protocolo(s) na carteira · Última atualização: '+stamp,'success');
+      }
+      return true;
+    }catch(err){if(epoch===operatorEpoch&&manual)stateMsg('sri33-mine-status','Não foi possível atualizar a carteira. Tente novamente.','error');console.warn('[SRI carteira compartilhada]',err?.message||String(err));return false;}
+    finally{operatorChecking=false;if(button?.isConnected){button.disabled=false;button.classList.remove('ra-refreshing');button.setAttribute('aria-busy','false');button.querySelector('.ra-refresh-label').textContent='Atualizar carteira';}}
   }
-  window.sriOperatorRefreshNow=checkOperatorTaskRefresh;
+  async function checkOperatorTaskRefresh(){return refreshReturnWallet(false);}
+  window.sriOperatorRefreshNow=()=>refreshReturnWallet(true);
   function startOperatorTaskRefresh(){
     if(operatorRefreshTimer)return;
     operatorRefreshTimer=setInterval(()=>{void checkOperatorTaskRefresh()},15000);
@@ -8535,22 +8546,22 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
 <script defer src="/assets/sri-p03-reporting.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
-<script defer src="/assets/sri-operator-view.js?v=20261203-03"></script>
+<script defer src="/assets/sri-operator-view.js?v=20261204-equalizacao-r1"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
-<link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261204-distribution">
-<script defer src="/assets/sri-layout-clarity.js?v=20261204-prd-central-relatorios"></script>
+<link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261204-equalizacao-r1">
+<script defer src="/assets/sri-layout-clarity.js?v=20261204-equalizacao-r1"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
-<script defer src="/assets/sri-menu-help.js?v=20261203-v4"></script>
+<script defer src="/assets/sri-menu-help.js?v=20261204-equalizacao-r1"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise.css?v=20261202-05">
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261202-01">
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-hourly-control.js?v=20261204-02"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261204-hourly2"></script>
-<script defer src="/assets/sri-import-center.js?v=20261202-01"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261204-equalizacao-r1"></script>
+<script defer src="/assets/sri-import-center.js?v=20261204-equalizacao-r1"></script>
 <script id="sri-import-ticker-script">
 (function(){
 'use strict';
@@ -8591,7 +8602,7 @@ const observer=new MutationObserver(refresh);observer.observe(clock,{childList:t
 refresh();
 })();
 </script>
-<link rel="stylesheet" href="/assets/sri-design-system.css?v=20261203-03">
+<link rel="stylesheet" href="/assets/sri-design-system.css?v=20261204-equalizacao-r1">
 <script id="sri-ui-refinement-script">
 (()=>{'use strict';
 const init=()=>{
@@ -8619,7 +8630,7 @@ const init=()=>{
 })();
 </script>
 <script defer src="/assets/sri-standard-header.js?v=20261203-02"></script>
-<script defer src="/assets/sri-common-controls.js?v=20261203-v4"></script>
+<script defer src="/assets/sri-common-controls.js?v=20261204-equalizacao-r1"></script>
 <script defer src="/assets/sri-report-document.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-clean-shell.js?v=20261203-v5"></script>
 </body>
