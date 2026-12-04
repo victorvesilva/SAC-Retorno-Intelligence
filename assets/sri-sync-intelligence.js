@@ -27,7 +27,7 @@ function createCoordinator({clock=Date.now,schedule=setTimeout,cancel=clearTimeo
   item.inflight=task;return task;
  }
  function start(){return Promise.all([...items.keys()].map(id=>run(id)));}
- function retry(){return Promise.all([...items.values()].filter(x=>['retrying','error','waiting'].includes(x.state)).map(x=>run(x.id,{manual:true})));}
+ function retry(){return Promise.all([...items.values()].filter(x=>['retrying','error','waiting','stale'].includes(x.state)).map(x=>run(x.id,{manual:true})));}
  function note(id,ok,{empty=false}={}){
   const item=items.get(id);if(!item||item.inflight)return;
   if(ok){clearTimer(item);item.lastAt=clock();item.confirmed=true;item.attempt=0;record(item,empty?'empty':'ready');}
@@ -99,11 +99,11 @@ function render(){
  const l=combinedLocal(),connection=chip.dataset.connection||'checking',view=core.display(connection,rows,l);
  group.dataset.kind=view.kind;if(label.textContent!==view.text)label.textContent=view.text;
  if(info){const msg=(chip.title||'')+(l.staged?' Arquivos selecionados; aguardando processamento.':'');if(info.textContent!==msg)info.textContent=msg;}
- const startup=$('sri-startup-status');if(startup){startup.hidden=true;}
+ const startup=$('sri-startup-status');if(startup&&!startup.hidden){startup.hidden=true;}
  const panel=group.querySelector('.sri-system-status-panel');if(!panel)return;
  let box=$('sri-sync-modules');if(!box){box=el('div');box.id='sri-sync-modules';box.style.cssText='display:grid;gap:8px;border-top:1px solid #e1eaf5;padding-top:9px';panel.append(box);}
  box.hidden=!currentId;
- const sig=JSON.stringify([currentId,rows,history,l.pending,l.busy,l.staged,l.failed,view.text,[...simulation]]);if(sig===renderSignature)return;renderSignature=sig;box.replaceChildren();
+ const sig=JSON.stringify([currentId,rows,history,l.pending,l.busy,l.staged,l.failed,view.text,[...simulation]]);if(sig===renderSignature)return;renderSignature=sig;const opened=[...box.querySelectorAll('details')].map(x=>x.open);box.replaceChildren();
  if(!currentId)return;
  box.append(el('small',window.sriLocalDemoClient?'Homologação local · sem conexão ao Supabase':'Atualização por módulo'));
  const labels={loading:'Sincronizando',ready:'Atualizado',empty:'Aguardando primeira base',retrying:'Nova tentativa automática',error:'Não confirmado',waiting:'Aguardando conexão',stale:'Dados podem estar desatualizados'};
@@ -112,8 +112,8 @@ function render(){
  if(l.pending)box.append(el('small',l.failed?'Salvamento não confirmado. Dados locais preservados.':'Alterações aguardando salvamento confirmado.'));
  if(l.failed&&queue)box.append(button('Tentar salvar novamente',()=>queue.retry()));
  if(rows.some(x=>['retrying','error','waiting','stale'].includes(x.state)))box.append(button('Sincronizar módulos pendentes',()=>coordinator.retry()));
- const log=el('details');log.append(el('summary','Histórico técnico desta sessão'));for(const event of history.slice(-12).reverse())log.append(el('small',time(event.at)+' · '+(names[event.id]||event.id)+' · '+(labels[event.state]||event.state)));box.append(log);
- if(window.sriLocalDemoClient){const demo=el('details');demo.append(el('summary','Simular falhas (somente homologação)'));for(const r of rows){const line=el('div');line.style.cssText='display:flex;gap:4px;flex-wrap:wrap;margin:4px 0';line.append(el('small',r.label),button('Falhar 1 vez',()=>{simulation.set(r.id,1);return coordinator.run(r.id,{manual:true});}),button('Falha contínua',()=>{simulation.set(r.id,-1);return coordinator.run(r.id,{manual:true});}),button('Restabelecer',()=>{simulation.delete(r.id);return coordinator.run(r.id,{manual:true});}));demo.append(line);}box.append(demo);}
+ const log=el('details');log.open=!!opened[0];log.append(el('summary','Histórico técnico desta sessão'));for(const event of history.slice(-12).reverse())log.append(el('small',time(event.at)+' · '+(names[event.id]||event.id)+' · '+(labels[event.state]||event.state)));box.append(log);
+ if(window.sriLocalDemoClient){const demo=el('details');demo.open=!!opened[1];demo.append(el('summary','Simular falhas (somente homologação)'));for(const r of rows){const line=el('div');line.style.cssText='display:flex;gap:4px;flex-wrap:wrap;margin:4px 0';line.append(el('small',r.label),button('Falhar 1 vez',()=>{simulation.set(r.id,1);return coordinator.run(r.id,{manual:true});}),button('Falha contínua',()=>{simulation.set(r.id,-1);return coordinator.run(r.id,{manual:true});}),button('Restabelecer',()=>{simulation.delete(r.id);return coordinator.run(r.id,{manual:true});}));demo.append(line);}box.append(demo);}
  }finally{rendering=false;}
 }
 const coordinator=core.createCoordinator({canRun:()=>!document.hidden&&navigator.onLine!==false,notify:(r,h)=>{rows=r;history=h;gate();render();}});
@@ -125,7 +125,7 @@ function start(identity,defs){
  return coordinator.start();
 }
 function bindQueue(q){queue=q;render();}
-window.sriSync={start,reset,render,note:(id,ok,opts)=>{if(currentId)coordinator.note(id,ok,opts);},bindQueue,rows:()=>rows.slice(),retry:()=>coordinator.retry()};
+window.sriSync={start,reset,render,note:(id,ok,opts)=>{if(currentId&&!simulation.get(id))coordinator.note(id,ok,opts);},bindQueue,rows:()=>rows.slice(),retry:()=>coordinator.retry()};
 window.addEventListener('online',()=>{void coordinator.retry();});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&rows.some(x=>x.state==='waiting'))void coordinator.retry();});
 setInterval(render,1300);
 })();
