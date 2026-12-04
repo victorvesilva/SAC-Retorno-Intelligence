@@ -185,8 +185,8 @@ body[data-sri-operator-view=history] #sri-operator-reviews,body[data-sri-operato
 .sri-special-option input { width:20px;height:20px;accent-color:#164da2; }
 .sri-special-help { width:28px;height:28px;border:1px solid #c9d9ee;border-radius:50%;background:#f2f6fc;color:#164da2;cursor:help;font-weight:700; }
 .sri-special-tooltip { display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;max-width:460px;padding:12px 14px;border-radius:10px;background:#173858;color:#fff;font-size:12px;line-height:1.6;box-shadow:0 8px 24px #17385830; }
-.sri-special-field:hover .sri-special-tooltip,
-.sri-special-field:focus-within .sri-special-tooltip { display:block; }
+.sri-special-help:hover + .sri-special-tooltip,
+.sri-special-help:focus-visible + .sri-special-tooltip { display:block; }
 .sri-special-badge { display:inline-block;margin:4px;padding:5px 8px;border:1px solid #e1c686;border-radius:7px;background:#fff6df;color:#77530d;font-size:12px;font-weight:700;line-height:1.4; }
 .sri-treatment-details { width:min(560px,calc(100vw - 32px));max-height:90dvh;overflow:auto;padding:24px;border:1px solid #d3dfee;border-radius:16px;background:#fff;color:#173858;box-shadow:0 22px 70px #09234c55; }
 .sri-treatment-details::backdrop { background:rgba(7,26,58,.6); }
@@ -290,3 +290,30 @@ body:not([data-sri-module="reports"]) #v194-pdf { display:none!important; }
 #v20-mine #sri-pack-summary{margin:12px 0 18px}
 #v20-mine #sri-pack-summary .v20-stat{min-width:0}
 @media(prefers-reduced-motion:reduce){#v20-mine #sri33-mine-refresh .ra-refresh-icon{animation:none!important}}
+
+
+/* HML 10–13: uniform wallet metrics and deterministic collapsed filter state. */
+html body #v20-mine #sri-pack-carteira .sri-clarity-basic[data-sri-filter-collapsed],
+html body #v20-mine #sri-p03-advanced[data-sri-filter-collapsed]{display:none!important}
+html body #sri33-mine #sri-pack-summary.sri-pack-kpis{
+ display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important;grid-auto-rows:1fr;align-items:stretch!important;gap:12px!important
+}
+html body #sri33-mine #sri-pack-summary .v20-stat{
+ box-sizing:border-box;min-height:106px!important;height:100%;padding:15px 16px!important;display:flex!important;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;
+ border-radius:14px!important;background:var(--ds-surface,#fff)!important;border:1px solid var(--ds-border,#dce5ef)!important
+}
+html body #sri33-mine #sri-pack-summary .v20-stat > span{
+ display:block!important;font-size:13px!important;line-height:1.4!important;font-weight:500!important;color:var(--ds-text,#53687e)!important;padding:0!important;background:none!important;border:0!important
+}
+html body #sri33-mine #sri-pack-summary .v20-stat > :is(b,strong){
+ display:block!important;font-size:32px!important;line-height:1.1!important;font-weight:750!important;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:var(--ds-link,#0b45b7)!important;margin:0!important;padding:0!important
+}
+html body #sri33-treatment .sri-special-field .sri-special-tooltip{
+ display:none!important;pointer-events:none;position:absolute;left:0;top:calc(100% + 6px);z-index:10;max-width:min(460px,100%);background:#173858!important;color:#fff!important
+}
+html body #sri33-treatment .sri-special-help:is(:hover,:focus-visible) + .sri-special-tooltip{display:block!important}
+@media(max-width:700px){
+ html body #sri33-mine #sri-pack-summary.sri-pack-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ html body #sri33-mine #sri-pack-summary .v20-stat{min-height:100px!important;padding:12px!important}
+ html body #sri33-mine #sri-pack-summary .v20-stat > :is(b,strong){font-size:28px!important}
+}
