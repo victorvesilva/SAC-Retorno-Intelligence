@@ -64,7 +64,35 @@ function display(connection,start,local){
  if(local.busy||start.some(x=>x.state==='loading'))return {kind:'syncing',text:'Online · Sincronizando'};
  return {kind:'online',text:start.length?'Online · Sincronizado':'Online'};
 }
-root.sriSyncCore={createCoordinator,createSaveQueue,display};
+// A revisão precisa representar inclusões, alterações, exclusões e escopo de acesso.
+// Se não houver revisão confiável, a leitura completa continua sendo a fonte de verdade.
+function createIncrementalReader({manifest,read,apply,current=()=>true,clock=Date.now,fullEvery=300000}){
+ let generation=0,confirmed=null,fullAt=null,inflight=null;
+ const stats={checks:0,full:0,skipped:0,unstable:0,failures:0};
+ function reset(){generation++;confirmed=null;fullAt=null;inflight=null;for(const k of Object.keys(stats))stats[k]=0;}
+ function invalidate(){confirmed=null;fullAt=null;}
+ function run({force=false}={}){
+  if(inflight)return inflight;
+  const g=generation,valid=()=>g===generation&&current();
+  const probe=async()=>{stats.checks++;const result=await manifest();return typeof result==='string'&&result.length>0?result:null;};
+  const job=Promise.resolve().then(async()=>{
+   if(!valid())return {status:'cancelled'};
+   let before=await probe();if(!valid())return {status:'cancelled'};
+   if(!force&&before!==null&&before===confirmed&&fullAt!==null&&clock()-fullAt<fullEvery){stats.skipped++;return {status:'unchanged'};}
+   for(let attempt=0;attempt<2;attempt++){
+    stats.full++;const data=await read();if(!valid())return {status:'cancelled'};
+    const after=await probe();if(!valid())return {status:'cancelled'};
+    if(before!==null&&after!==null&&before!==after){stats.unstable++;before=after;continue;}
+    await apply(data);if(!valid())return {status:'cancelled'};
+    confirmed=before!==null&&after===before?after:null;fullAt=clock();return {status:'applied'};
+   }
+   invalidate();return {status:'unstable'};
+  }).catch(err=>{if(g===generation){stats.failures++;invalidate();}throw err;}).finally(()=>{if(g===generation)inflight=null;});
+  inflight=job;return job;
+ }
+ return {run,reset,invalidate,stats:()=>({...stats}),busy:()=>!!inflight};
+}
+root.sriSyncCore={createCoordinator,createSaveQueue,createIncrementalReader,display};
 })(typeof window==='undefined'?globalThis:window);
 
 (function(){
@@ -103,7 +131,7 @@ function render(){
  const panel=group.querySelector('.sri-system-status-panel');if(!panel)return;
  let box=$('sri-sync-modules');if(!box){box=el('div');box.id='sri-sync-modules';box.style.cssText='display:grid;gap:8px;border-top:1px solid #e1eaf5;padding-top:9px';panel.append(box);}
  box.hidden=!currentId;
- const sig=JSON.stringify([currentId,rows,history,l.pending,l.busy,l.staged,l.failed,view.text,[...simulation]]);if(sig===renderSignature)return;renderSignature=sig;const opened=[...box.querySelectorAll('details')].map(x=>x.open);box.replaceChildren();
+ const sig=JSON.stringify([currentId,rows,history,l.pending,l.busy,l.staged,l.failed,view.text,[...simulation],window.sriRaSyncStats?.()]);if(sig===renderSignature)return;renderSignature=sig;const opened=[...box.querySelectorAll('details')].map(x=>x.open);box.replaceChildren();
  if(!currentId)return;
  box.append(el('small',window.sriLocalDemoClient?'Homologação local · sem conexão ao Supabase':'Atualização por módulo'));
  const labels={loading:'Sincronizando',ready:'Atualizado',empty:'Aguardando primeira base',retrying:'Nova tentativa automática',error:'Não confirmado',waiting:'Aguardando conexão',stale:'Dados podem estar desatualizados'};
@@ -113,6 +141,7 @@ function render(){
  if(l.failed&&queue)box.append(button('Tentar salvar novamente',()=>queue.retry()));
  if(rows.some(x=>['retrying','error','waiting','stale'].includes(x.state)))box.append(button('Sincronizar módulos pendentes',()=>coordinator.retry()));
  const log=el('details');log.open=!!opened[0];log.append(el('summary','Histórico técnico desta sessão'));for(const event of history.slice(-12).reverse())log.append(el('small',time(event.at)+' · '+(names[event.id]||event.id)+' · '+(labels[event.state]||event.state)));box.append(log);
+ const stats=window.sriRaSyncStats?.();if(stats){const perf=el('small','Reanálise · verificações: '+stats.checks+' · leituras completas: '+stats.full+' · recargas evitadas: '+stats.skipped);box.append(perf);}
  if(window.sriLocalDemoClient){const demo=el('details');demo.open=!!opened[1];demo.append(el('summary','Simular falhas (somente homologação)'));for(const r of rows){const line=el('div');line.style.cssText='display:flex;gap:4px;flex-wrap:wrap;margin:4px 0';line.append(el('small',r.label),button('Falhar 1 vez',()=>{simulation.set(r.id,1);return coordinator.run(r.id,{manual:true});}),button('Falha contínua',()=>{simulation.set(r.id,-1);return coordinator.run(r.id,{manual:true});}),button('Restabelecer',()=>{simulation.delete(r.id);return coordinator.run(r.id,{manual:true});}));demo.append(line);}box.append(demo);}
  }finally{rendering=false;}
 }
