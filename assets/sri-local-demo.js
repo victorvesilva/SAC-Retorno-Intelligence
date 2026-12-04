@@ -28,8 +28,23 @@ const cacheKey='sri_demo_hourly_ra_v1';
 function cache(){const raw=localStorage.getItem(cacheKey);return raw?JSON.parse(raw):{protocols:tables.sri_ra_protocols,imports:[]};}
 function readTable(t){if(t==='sri_ra_protocols'){const rows=cache().protocols;return tables.profiles.find(x=>x.id===user.id)?.role==='operator_reanalise'?rows.filter(x=>x.assigned_to===user.id):rows;}if(t==='sri_ra_imports')return cache().imports;return tables[t]||[];}
 function localImport(args){try{const p=tables.profiles.find(x=>x.id===user.id);if(!logged||!['admin','manager','supervisor','assistant'].includes(p?.role)||!window.sriHourDemo?.hasLease('reanalise'))return failure();const old=cache(),by=new Map(old.protocols.map(x=>[x.protocol,x]));let added=0,updated=0;for(const row of args.p_rows||[]){const prev=by.get(row.protocol);if(prev)updated++;else added++;by.set(row.protocol,{...prev,...row,assigned_to:prev?.assigned_to||null});}const stamp=window.sriHourDemo.now().toISOString();const next={protocols:[...by.values()],imports:[...old.imports,{id:crypto.randomUUID(),imported_at:stamp,source_name:args.p_name,new_count:added,updated_count:updated,conflict_count:args.p_conflicts||0,incomplete:!!args.p_incomplete}]};localStorage.setItem(cacheKey,JSON.stringify(next));window.sriHourDemo.complete('reanalise');return ok({new:added,updated});}catch(e){return {data:null,error:{message:String(e.message||e)}};}}
+// Remoção de registros históricos: nunca modifica protocolos nem a política por hora.
+async function deleteOldRaImport(args){
+ const p=tables.profiles.find(x=>x.id===user.id);
+ if(!logged||!['admin','manager'].includes(p?.role))return {data:null,error:{message:'Exclusão de histórico exclusiva de Gestor ou Administrador.'}};
+ if(!navigator.locks)return {data:null,error:{message:'Use navegador com suporte a Web Locks.'}};
+ try{return await navigator.locks.request('sri_demo_hourly_v1_reanalise',{ifAvailable:true},lock=>{
+  if(!lock)throw Error('Importação em andamento. Tente novamente.');
+  if(!logged||user.id!==p.id)throw Error('Sessão alterada.');
+  const old=cache(),sorted=[...old.imports].sort((a,b)=>Date.parse(a.imported_at)-Date.parse(b.imported_at));
+  const target=sorted.find(x=>x.id===args?.p_id);
+  if(!target||target.id===sorted.at(-1)?.id)throw Error('A extração mais recente deve ser preservada.');
+  const next={...old,imports:old.imports.filter(x=>x.id!==target.id)};
+  localStorage.setItem(cacheKey,JSON.stringify(next));return ok({removed:1});
+ });}catch(e){return {data:null,error:{message:String(e.message||e)}};}
+}
 window.sriLocalDemoIdentity=()=>logged?tables.profiles.find(x=>x.id===user.id):null;
-const client={auth,from:t=>query(t),rpc:(name,args)=>name==='sri_ra_import'?Promise.resolve(localImport(args)):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
+const client={auth,from:t=>query(t),rpc:(name,args)=>name==='sri_ra_import'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
 window.sriLocalDemoClient=client;
 window.supabase={createClient:()=>client};
 })();
