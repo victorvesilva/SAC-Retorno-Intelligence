@@ -275,3 +275,18 @@ body:not([data-sri-module="reports"]) #v194-pdf { display:none!important; }
 
 /* Oculta somente a navegação de uma única aba ativa. */
 #distribution .dist-tabbar.sri-dist-single-tab{display:none!important}
+
+
+/* HML: mesma ação de atualização e campos do módulo SAC Reanálise. */
+#v20-mine #sri33-mine-refresh{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 14px;border:1px solid var(--ds-border,#d6e3f2);border-radius:9px;background:var(--ds-subtle,#f4f8ff);color:#0b45b7;font-size:12px;font-weight:700}
+#v20-mine #sri33-mine-refresh .ra-refresh-icon{display:inline-block;font-size:17px;line-height:1;color:#0b45b7}
+#v20-mine #sri33-mine-refresh.ra-refreshing .ra-refresh-icon{animation:raSpin .8s linear infinite}
+#v20-mine #sri33-mine-refresh:disabled{opacity:.65;cursor:wait}
+#v20-mine .sri-clarity-basic{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));align-items:end;gap:12px;padding:12px;background:var(--ds-surface,#fff);border:1px solid var(--ds-border,#dce5ef);border-radius:12px}
+#v20-mine .sri-clarity-basic.sri-filter-collapsed{display:none}
+#v20-mine .sri-clarity-basic .v20-field{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;min-width:0}
+#v20-mine .sri-clarity-basic input,#v20-mine .sri-clarity-basic select{width:100%;box-sizing:border-box;min-height:40px;padding:8px 10px;background:var(--ds-surface,#fff);color:var(--ds-text,#254b6f);border:1px solid var(--ds-border,#d6e3f2);border-radius:9px;font:inherit;font-weight:400}
+#v20-mine .sri-clarity-basic button{min-height:40px}
+#v20-mine #sri-pack-summary{margin:12px 0 18px}
+#v20-mine #sri-pack-summary .v20-stat{min-width:0}
+@media(prefers-reduced-motion:reduce){#v20-mine #sri33-mine-refresh .ra-refresh-icon{animation:none!important}}
