@@ -61,3 +61,25 @@ html body .v5-app #reports .ra-rpt-filters :is(input,select){
 html body .v5-app #reports .sri-rpt-catalog-tools input[type=search]::placeholder{color:var(--ds-muted,#52677f);font-weight:400;opacity:1}
 html body .v5-app #reports #ra-report-count{display:flex;align-items:center;min-height:var(--ds-control,40px);font-size:12px;color:var(--ds-muted,#52677f);white-space:nowrap}
 @media(max-width:530px){html body .v5-app #reports .sri-rpt-catalog-tools label{flex:1 1 100%}html body .v5-app #reports #ra-report-count{min-height:0}}
+
+/* Report UI and legacy Retorno printing: consistent executive treatment. */
+html body .v5-app #reports :is(.ra-rpt-intro,.ra-rpt-summary,.sri-report-ref-note){
+ border-radius:14px!important;padding:18px!important;border:1px solid #dbe5f2!important
+}
+html body .v5-app #reports .ra-rpt-summary{background:#0b45b7!important;color:white!important;border-bottom:4px solid #ff7700!important}
+html body .v5-app #reports .ra-rpt-summary :is(strong,small){color:white!important;overflow-wrap:anywhere}
+html body .v5-app #reports :is(.ra-rpt-section,.sri-p03-integrated-report){border:1px solid #dce5ef!important;border-radius:14px!important;padding:18px!important}
+html body .v5-app #reports :is(.ra-rpt-kpis>div,.sri-p03-preview-grid>div){background:#f5f8fd!important;border-left:3px solid #0b45b7!important;min-height:80px}
+html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) th{background:#0b45b7!important;color:#fff!important}
+html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) td{white-space:pre-wrap!important;overflow-wrap:anywhere!important;vertical-align:top!important}
+html body .v5-app #reports :is(.ra-rpt-table,.sri-p03-report-table) tr:nth-child(even) td{background:#f4f7fc}
+@media print{
+ body .v51-pdf-page .v51-pdf-header{background:#0b45b7!important;color:#fff!important;border-bottom:4px solid #ff7700!important;border-radius:3mm;padding:4mm 5mm!important}
+ body .v51-pdf-page .v51-pdf-header :is(.v51-pdf-title,.v51-pdf-caption){color:#fff!important}
+ body .v51-pdf-page .v51-pdf-header .v51-pdf-tag{background:#eaf1fc!important;color:#0b45b7!important}
+ body :is(.v51-pdf-page,.v194-print-page) th{background:#0b45b7!important;color:#fff!important}
+ body :is(.v51-pdf-page,.v194-print-page) td{white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
+ body :is(.v51-pdf-page,.v194-print-page) tbody tr:nth-child(even){background:#f4f7fc!important}
+ body .v194-print-page h1{background:#0b45b7!important;color:white!important;border-bottom:4px solid #ff7700;padding:4mm;border-radius:3mm}
+ body :is(.v51-pdf-page,.v194-print-page){print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
