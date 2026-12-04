@@ -23,7 +23,7 @@ function canManage(){return managers.has(state.profile?.role)}
 function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
 async function rpc(name,args={}){const {data,error}=await state.client.rpc(name,args);if(error)throw Error(error.message);return data}
-async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){const {data,error}=await state.client.from(table).select('*').order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
+async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){let query=state.client.from(table).select('*');if(table==='sri_ra_imports')query=query.is('archived_at',null);const {data,error}=await query.order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
 function clear(){window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
 function style(){if($('ra-style'))return;const s=document.createElement('style');s.id='ra-style';s.textContent='.ra-yellow{background:#fff3bf;color:#805900}.ra-dark-red{background:#791b25;color:white}.ra-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}.ra-filter-grid .v20-field select,.ra-filter-grid .v20-field input{width:100%;min-width:0}.ra-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0}.ra-kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;color:var(--ink);cursor:pointer}.ra-kpi b{display:block;font-size:23px;color:var(--navy);margin-top:6px}.ra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ra-fields dt{font-size:11px;color:var(--muted);margin-bottom:4px}.ra-fields dd{margin:0;overflow-wrap:anywhere}.ra-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:white}.ra-modal::backdrop{background:#10274999}.ra-modal textarea{min-height:110px;width:100%;box-sizing:border-box}.ra-modal select,.ra-modal input{width:100%;box-sizing:border-box}.ra-section .table-scroll{max-height:560px}.ra-section details{margin-top:12px}.ra-section select[multiple]{min-height:100px}.ra-empty{padding:16px;color:var(--muted)}.ra-section h3{margin-top:20px}';document.head.append(s)}
 window.sriRaImportHistory=()=>canManage()?state.imports.map(({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})=>({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})):null;
@@ -649,7 +649,30 @@ function openModal(id){
  };
 }
 
-function importHistory(){const root=$('ra-import-history');if(!root)return;const last=state.imports.at(-1),over=last&&Date.now()-Date.parse(last.imported_at)>3600000;root.innerHTML='<p>Última atualização: <b>'+esc(last?dateFmt(last.imported_at):'Nenhuma')+'</b> · '+(over?'Atualização atrasada':last?'Próxima prevista: '+esc(dateFmt(Date.parse(last.imported_at)+3600000)):'Aguardando extração')+'</p><details><summary>Histórico de importações</summary><div class="table-scroll"><table class="v20-table"><thead><tr><th>Horário</th><th>Arquivo</th><th>Novos</th><th>Atualizados</th><th>Aviso</th></tr></thead><tbody>'+state.imports.slice(-30).reverse().map(i=>'<tr><td>'+esc(dateFmt(i.imported_at))+'</td><td>'+esc(i.source_name)+'</td><td>'+fmt(i.new_count)+'</td><td>'+fmt(i.updated_count)+'</td><td>'+esc(i.incomplete?'Extração parcial':'')+' '+fmt(i.conflict_count)+' conflitos</td></tr>').join('')+'</tbody></table></div></details>';}
+function canDeleteOldImport(){return Boolean(['admin','manager'].includes(state.profile?.role));}
+async function deleteOldImport(id){
+ if(!canDeleteOldImport()||state.busy||state.refreshing||window.sriImportCenter?.isBusy())return;
+ const sorted=[...state.imports].sort((a,b)=>Date.parse(a.imported_at)-Date.parse(b.imported_at));
+ const item=sorted.find(i=>String(i.id)===String(id));
+ if(!item||String(id)===String(sorted.at(-1)?.id))return;
+ if(!confirm('Excluir somente o registro histórico de '+dateFmt(item.imported_at)+'? A carteira atual, os protocolos, as tratativas e o controle de importações por hora serão preservados.'))return;
+ const epoch=state.epoch;state.busy=true;renderImportFileState();importHistory();
+ try{
+  await rpc('sri_ra_archive_history',{p_id:id});
+  if(epoch!==state.epoch)return;
+  state.imports=state.imports.filter(i=>String(i.id)!==String(id));
+  importHistory();window.sriRefreshImportTicker?.();raNotice('Registro histórico excluído. Carteira preservada.','success');
+ }catch(e){if(epoch===state.epoch)reportError(e);}
+ finally{if(epoch===state.epoch){state.busy=false;renderImportFileState();importHistory();}}
+}
+function importHistory(){
+ const root=$('ra-import-history');if(!root)return;
+ const sorted=[...state.imports].sort((a,b)=>Date.parse(a.imported_at)-Date.parse(b.imported_at)),last=sorted.at(-1),over=last&&Date.now()-Date.parse(last.imported_at)>3600000;
+ const canDelete=canDeleteOldImport(),wasOpen=root.querySelector('details')?.open??false,disabled=state.busy||state.refreshing||window.sriImportCenter?.isBusy();
+ const entries=canDelete?sorted:sorted.slice(-30);
+ root.innerHTML='<p>Última atualização: <b>'+esc(last?dateFmt(last.imported_at):'Nenhuma')+'</b> · '+(over?'Atualização atrasada':last?'Próxima prevista: '+esc(dateFmt(Date.parse(last.imported_at)+3600000)):'Aguardando extração')+'</p><details '+(wasOpen?'open':'')+'><summary>Histórico de importações ('+fmt(sorted.length)+')</summary>'+(canDelete?'<p>Exclua registros antigos individualmente. A extração mais recente e a carteira atual são preservadas.</p>':'')+'<div class="table-scroll"><table class="v20-table"><thead><tr><th>Horário</th><th>Arquivo</th><th>Novos</th><th>Atualizados</th><th>Aviso</th>'+(canDelete?'<th>Ações</th>':'')+'</tr></thead><tbody>'+entries.reverse().map(i=>'<tr><td>'+esc(dateFmt(i.imported_at))+'</td><td>'+esc(i.source_name)+'</td><td>'+fmt(i.new_count)+'</td><td>'+fmt(i.updated_count)+'</td><td>'+esc(i.incomplete?'Extração parcial':'')+' '+fmt(i.conflict_count)+' conflitos</td>'+(canDelete?'<td>'+(i.id===last?.id?'<span class="mini-pill">Mais recente</span>':'<button type="button" class="delete-single-snapshot" data-ra-delete-history="'+esc(String(i.id))+'" '+(disabled?'disabled':'')+'>Excluir</button>')+'</td>':'')+'</tr>').join('')+(!entries.length?'<tr><td colspan="'+(canDelete?6:5)+'">Nenhuma importação registrada.</td></tr>':'')+'</tbody></table></div><p id="ra-history-action-message" role="status"></p></details>';
+ root.onclick=e=>{const b=e.target.closest('[data-ra-delete-history]');if(b&&!b.disabled)deleteOldImport(b.dataset.raDeleteHistory);};
+}
 function render(){if($('ra-title'))$('ra-title').textContent=own()?'Minha carteira — SAC Reanálise':'Distribuição SAC Reanálise';dashboard();renderControls();renderTable();importHistory();}
 window.sriReanaliseReset=clear;
 window.sriReanaliseAfterAuth=async(verified=null)=>{clear();const epoch=state.epoch;const c=await window.sriGetSupabaseClient();let profile=null;
