@@ -8,7 +8,7 @@ const val=v=>v===null||v===undefined||v===''?missing:String(v);
 const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 function validDay(day){return /^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day+'T00:00:00Z'))&&new Date(day+'T00:00:00Z').toISOString().slice(0,10)===day}
 function teamMatches(row,team){return team==='all'||norm(row.team)===norm(team)}
-const supported=new Set(['productivity','distribution_events','quality']);
+const supported=new Set(['productivity','distribution_events','quality','distribution']);
 async function session(){
  const c=await window.sriGetSupabaseClient?.();if(!c)throw Error('Conexão indisponível.');
  const u=await c.auth.getUser();if(u.error||!u.data?.user)throw Error('Sessão não autenticada.');
@@ -67,8 +67,15 @@ function build(type,day,team,raw,observations=new Map()){
  }else throw Error('Consulta ainda não migrada.');
  return result;
 }
+function distribution(context,team){
+ const rows=[...new Map(context.apured.filter(r=>['SAC RETORNO','WHATSSAC'].includes(r.where)).map(r=>[String(r.id),r])).values()];
+ const teamName=id=>context.teamNamesById.get(String(context.teamByProtocol.get(String(id))))||'';
+ const result=rows.filter(r=>team==='all'||norm(teamName(r.id))===norm(team)).map(r=>[val(r.id),context.owner(r.id)?.name||'Sem responsável',context.owner(r.id)?val(teamName(r.id)):'Sem equipe',context.status(r.id)||'Sem status',val(r.where),val(r.sla)]);
+ return {type:'distribution',d:context.snapshot.operationalDay,cols:['Protocolo','Responsável','Equipe','Status','Canal','SLA'],rows:result,source:'Supabase',loadedAt:context.loadedAt,note:'Carteira da última apuração publicada disponível, independentemente da data do filtro. Responsáveis e status consultados na revisão confirmada. Equipes não registradas não são inferidas.'};
+}
 async function load({type,day,team='all'},isCurrent=()=>true){
  if(!supported.has(type))throw Error('Consulta ainda não migrada.');
+ if(type==='distribution'){const context=await window.sriLoadOfficialReportDistribution?.();if(!isCurrent()||!context)throw Error('Consulta interrompida.');return distribution(context,team);}
  if(!validDay(day))throw Error('Selecione uma data válida.');
  const {c,actor}=await session();if(!isCurrent())throw Error('Consulta substituída.');
  const raw=await events(c,day,isCurrent),list=raw.filter(r=>teamMatches(r,team)&&r.kind==='treatment');
@@ -76,5 +83,5 @@ async function load({type,day,team='all'},isCurrent=()=>true){
  const auth=await c.auth.getUser();if(!isCurrent()||auth.error||auth.data?.user?.id!==actor)throw Error('Sessão alterada durante a consulta.');
  return build(type,day,team,raw,obs);
 }
-window.sriReportCloudCatalog=Object.freeze({supports:type=>supported.has(type),load,build});
+window.sriReportCloudCatalog=Object.freeze({supports:type=>supported.has(type),load,build,distribution});
 })();
