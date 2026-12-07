@@ -13,7 +13,7 @@ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUp
 const fmt=v=>new Intl.NumberFormat('pt-BR').format(v||0);
 const dateFmt=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const dayKey=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
-const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,showAllColumns:false,period:dayKey(Date.now()),epoch:0,busy:false,chartDrill:null,refreshing:false,lastUpdated:null};
+const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,showAllColumns:false,period:dayKey(Date.now()),operatorPeriod:dayKey(Date.now()),epoch:0,busy:false,chartDrill:null,refreshing:false,lastUpdated:null};
 function elapsed(row,now=Date.now()){if(row.treated_at&&row.treated_age_seconds!=null)return Number(row.treated_age_seconds)/3600;return Math.max(0,(+(row.treated_at?new Date(row.treated_at):new Date(now))-+new Date(row.opened_at))/3600000)}
 function critical(row,now){const h=elapsed(row,now);return h<=6?'Baixo':h<=12?'Médio':h<=18?'Alto':'Crítico'}
 function critHTML(row){const level=critical(row);return '<span class="status-badge '+({Baixo:'s-green','Médio':'ra-yellow',Alto:'s-danger','Crítico':'ra-dark-red'}[level])+'">'+level+'</span>'}
@@ -24,7 +24,7 @@ function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
 async function rpc(name,args={}){const {data,error}=await state.client.rpc(name,args);if(error)throw Error(error.message);return data}
 async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){const {data,error}=await state.client.from(table).select('*').order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
-function clear(){incrementalReader?.reset();incrementalReader=null;window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
+function clear(){incrementalReader?.reset();incrementalReader=null;window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.operatorPeriod=dayKey(Date.now());state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
 function style(){if($('ra-style'))return;const s=document.createElement('style');s.id='ra-style';s.textContent='.ra-yellow{background:#fff3bf;color:#805900}.ra-dark-red{background:#791b25;color:white}.ra-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}.ra-filter-grid .v20-field select,.ra-filter-grid .v20-field input{width:100%;min-width:0}.ra-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0}.ra-kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;color:var(--ink);cursor:pointer}.ra-kpi b{display:block;font-size:23px;color:var(--navy);margin-top:6px}.ra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ra-fields dt{font-size:11px;color:var(--muted);margin-bottom:4px}.ra-fields dd{margin:0;overflow-wrap:anywhere}.ra-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:white}.ra-modal::backdrop{background:#10274999}.ra-modal textarea{min-height:110px;width:100%;box-sizing:border-box}.ra-modal select,.ra-modal input{width:100%;box-sizing:border-box}.ra-section .table-scroll{max-height:560px}.ra-section details{margin-top:12px}.ra-section select[multiple]{min-height:100px}.ra-empty{padding:16px;color:var(--muted)}.ra-section h3{margin-top:20px}';document.head.append(s)}
 window.sriRaImportHistory=()=>canManage()?state.imports.map(({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})=>({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})):null;
 function renderImportFileState(){
@@ -208,16 +208,34 @@ function raBarChart(rows,kind,labels,limit=8,style=''){
  }).join('');
  return '<div class="ra-bars">'+bars+'</div>'+(rows.length>limit?'<p class="ra-graph-callout">Exibindo '+fmt(limit)+' de '+fmt(rows.length)+' categorias. Consulte a tabela para ver todas.</p>':'');
 }
-function raOperatorChart(rows,operators){
+// Daily activity is distinct from the opening date and from the current stock.
+// Credit the actual treatment author, including carry-over from prior days.
+function raActivityDay(value){
+ if(!value||!Number.isFinite(Date.parse(value)))return '';
+ return dayKey(value);
+}
+function raOperatorDayEntry(row,day){
+ const treatedDay=raActivityDay(row.treated_at);
+ if(treatedDay===day){
+  const actor=row.treated_by||row.assigned_to;
+  return actor?{key:String(actor),status:'treated'}:null;
+ }
+ if(!row.assigned_to||raActivityDay(row.assigned_at)!==day||(treatedDay&&treatedDay<day))return null;
+ let closedDay='';
+ if(row.source?.['Data Conclusão']){
+  try{closedDay=excelDate(row.source['Data Conclusão']).slice(0,10)}catch{}
+ }
+ const closedByDay=isClosed(row)&&(closedDay?closedDay<=day:day===dayKey(Date.now()));
+ return {key:String(row.assigned_to),status:closedByDay?'closed':'pending'};
+}
+function raOperatorChart(rows,operators,day){
  const all=new Map();
  for(const row of rows){
-  if(!row.assigned_to)continue;
-  const key=String(row.assigned_to);
+  const entry=raOperatorDayEntry(row,day);
+  if(!entry)continue;
+  const {key,status}=entry;
   if(!all.has(key))all.set(key,{key,total:0,treated:0,pending:0,closed:0});
-  const item=all.get(key);item.total++;
-  if(row.treated_at)item.treated++;
-  else if(isClosed(row))item.closed++;
-  else item.pending++;
+  const item=all.get(key);item.total++;item[status]++;
  }
  const data=[...all.values()].sort((a,b)=>b.treated-a.treated||b.total-a.total);
  if(!data.length)return raGraphEmpty();
@@ -295,7 +313,7 @@ function raGraphAction(kind,key){
  if(kind==='critical'){predicate=r=>pending(r)&&critical(r)===key;label='Criticidade: '+key;}
  else if(kind==='area'){predicate=r=>r.outcome==='Procedente'&&String(r.area_code||'Não informado')===key;label='Procedente · área: '+(state.areas.find(a=>a.code===key)?.name||key);}
  else if(kind==='operadora'){predicate=r=>String(r.source.Operadora||'Não informado')===key;label='Operadora: '+key;}
- else if(kind==='operator'){predicate=r=>String(r.assigned_to||'Não informado')===key;label='Operador: '+(state.candidates.find(o=>o.id===key)?.full_name||'Fora da lista de elegíveis');}
+ else if(kind==='operator'){const activityDay=state.operatorPeriod;predicate=r=>raOperatorDayEntry(r,activityDay)?.key===key;label='Operador: '+(state.candidates.find(o=>o.id===key)?.full_name||'Fora da lista de elegíveis')+' · '+activityDay.split('-').reverse().join('/');}
  else if(kind==='login'){predicate=r=>r.outcome==='Improcedente'&&String(r.origin_login||'Não informado')===key;label='Improcedência · login SIGO: '+key;}
  else if(kind==='hour'){
   const [type,h]=key.split(':');
@@ -328,8 +346,10 @@ function renderCharts(){
  const hourCard=raGraphCard('Aberturas x tratativas por hora','Selecione o dia para comparar dois movimentos distintos.', 
   '<div class="ra-graph-day"><label for="ra-graph-day">Dia da apuração</label><input type="date" id="ra-graph-day" value="'+esc(day)+'"></div>'+
   raHourChart(day,opened,treated));
- const opsCard=raGraphCard('Desempenho individual dos operadores','Volume distribuído, tratado e pendente por responsável; consulte a carteira de cada operador.',
-  raOperatorChart(rows,opLabels));
+ const opsDay=state.operatorPeriod;
+ const opsCard=raGraphCard('Desempenho individual dos operadores','Protocolos atribuídos ou tratados no dia selecionado. A tratativa é creditada ao operador que a registrou, mesmo que a demanda tenha sido recebida antes.',
+  '<div class="ra-graph-day"><label for="ra-operator-day">Dia de atuação</label><input type="date" id="ra-operator-day" max="'+esc(dayKey(Date.now()))+'" value="'+esc(opsDay)+'"></div>'+
+  raOperatorChart(rows,opLabels,opsDay)+'<p class="ra-graph-callout">O recorte usa a última atribuição e a tratativa registradas na carteira disponível. Pendências históricas são estimadas pelo estado conhecido ao final do dia; redistribuições anteriores não são reconstruídas.</p>');
  const loginCard=raGraphCard('Improcedências por login SIGO','Logins informados nas tratativas Improcedentes, para identificar concentração.',
   raBarChart(improc,'login'),raDetailTable(improc,'login'));
  root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+
@@ -338,7 +358,9 @@ function renderCharts(){
  root.onclick=e=>{const target=e.target.closest('[data-ra-chart-kind]');if(target&&root.contains(target))raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)};
  root.onkeydown=e=>{if(!['Enter',' '].includes(e.key))return;const target=e.target.closest('svg [data-ra-chart-kind]');if(target&&root.contains(target)){e.preventDefault();raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)}};
  $('ra-graph-day').onchange=e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){state.period=e.target.value;renderCharts()}};
+ $('ra-operator-day').onchange=e=>{const value=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value<=dayKey(Date.now())){state.operatorPeriod=value;renderCharts();$('ra-operator-day')?.focus()}else e.target.value=state.operatorPeriod;};
  $('ra-graph-to-distribution').onclick=()=>window.switchTab('v20-reanalise');
+
 }
 
 function dashboard(){
