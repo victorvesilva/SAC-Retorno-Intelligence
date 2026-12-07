@@ -4691,7 +4691,7 @@ async function v55LoadOfficial(){
   const payload=await v42Uncompress(snapshot.payload_gzip);v42ValidateData(payload);if(!valid())return;
   if(Number(payload.reference)!==Number(snapshot.reference_serial))throw Error('Referência da apuração incompatível.');
   const isolated={reference:payload.reference,source:payload.source};recalc(isolated);
-  let distributionError='',owner=()=>null,status=()=>'',teamByProtocol=new Map(),activeOperators=[];
+  let distributionError='',owner=()=>null,status=()=>'',teamByProtocol=new Map(),activeOperators=[],teamNamesById=new Map();
   try{
    const [d,pub]=await Promise.all([c.from('daily_result_distributions').select('state,revision').eq('snapshot_id',snapshot.id).maybeSingle(),c.rpc('sri_return_publication_state',{p_snapshot:snapshot.id})]);
    if(!valid())return;
@@ -4712,6 +4712,8 @@ async function v55LoadOfficial(){
    const check=await c.rpc('sri_return_publication_state',{p_snapshot:snapshot.id});if(!valid())return;
    if(check.error||check.data?.confirmed!==true||Number(check.data.revision)!==Number(d.data.revision))throw Error('A publicação mudou durante a consulta. Atualize os dados.');
    owner=id=>{const a=state.assignments[String(id)];return a?byOwner.get(String(a.opId))||null:null;};
+   const teamIds=[...new Set([...teamByProtocol.values()].filter(Boolean))];
+   for(let offset=0;offset<teamIds.length;offset+=100){const teams=await c.from('teams').select('id,name').in('id',teamIds.slice(offset,offset+100));if(!valid())return;if(teams.error)throw Error('Consulta de equipes indisponível.');for(const t of teams.data||[])teamNamesById.set(String(t.id),String(t.name||''));}
    const candidates=await c.rpc('sri_general_distribution_candidates');if(!valid())return;if(candidates.error)throw Error('Consulta de operadores ativos indisponível.');
    activeOperators=[...new Map((candidates.data||[]).filter(o=>o.user_id&&['Ativo','Promovido'].includes(o.operational_status)).map(o=>[o.user_id,o])).values()];
    status=id=>{const value=tasks.get(String(id))?.treatment_status;return value==='SEM STATUS'?'':value||'';};
@@ -4719,11 +4721,18 @@ async function v55LoadOfficial(){
   if(!valid())return;
   const again=await c.auth.getUser();if(!valid()||again.error||again.data?.user?.id!==auth.data.user.id)return;
   const summary={...v55CloudSummary(snapshot),timestamp:payload.importedAt||snapshot.created_at,reference:payload.reference,sacName:payload.quality?.sacName||'',ativoName:payload.quality?.ativoName||''};
-  v55Official={snapshot:summary,apured:isolated.apured,quality:payload.quality,owner,status,activeOperators,distributionError,teamByProtocol,actor:auth.data.user.id,loadedAt:new Date().toISOString()};
+  v55Official={snapshot:summary,apured:isolated.apured,quality:payload.quality,owner,status,activeOperators,distributionError,teamByProtocol,teamNamesById,actor:auth.data.user.id,loadedAt:new Date().toISOString()};
+  return v55Official;
  }catch(e){if(valid())v55OfficialError='Falha na consulta ao Supabase: '+e.message;}
  finally{if(valid()){v55OfficialLoading=false;v55RefreshView();}}
 }
 window.sriRefreshOfficialExtractionReport=()=>{void v55LoadCloudHistory();if(v55Elements.source.value==='current')void v55LoadOfficial();};
+window.sriLoadOfficialReportDistribution=async()=>{
+ const context=await v55LoadOfficial();
+ if(!context)throw Error(v55OfficialError||'Consulta da apuração interrompida.');
+ if(context.distributionError)throw Error(context.distributionError);
+ return context;
+};
 
 function v55CurrentSnapshot(){return v55Official?.snapshot||null;}
 function v55MetaFor(snapshot,isCurrent){
