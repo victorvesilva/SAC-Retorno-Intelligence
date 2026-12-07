@@ -142,7 +142,7 @@ const reportGroups=[
  ['qual','Qualidade',[['period:reconciliation','Conciliação e revisões · eventos'],['period:journey','Jornada do protocolo'],['period:audit','Auditoria operacional'],['pdf:qualidade','Base e qualidade · extração'],['catalog:quality','Conciliação e decisões · registros legados'],['catalog:access','Acessos por equipe']]]
 ];
 const reportChoices=reportGroups.flatMap(([g,,items])=>items.map(([key,label])=>({g,key,label})));
-let catalogActor=null;
+let catalogActor=null,lastReportPanel=null,lastReportChoice='',lastReportActor='';
 function reportSelection(root,key,apply=true){
  const item=reportChoices.find(x=>x.key===key);if(!item)return;
  root.dataset.reportGroup=item.g;root.dataset.reportChoice=key;root.dataset.layoutView=key.split(':')[0];if(apply)root.dataset.reportApply='true';
@@ -170,8 +170,8 @@ function reportCatalog(){
  if(select.dataset.signature!==signature){select.dataset.signature=signature;select.replaceChildren(...options.map(x=>{const o=new Option(x.label,x.key);o.disabled=!panels[x.key.split(':')[0]];return o;}));}
  if(select.value!==selected.key)select.value=selected.key;
  for(const [key,panel] of Object.entries(panels))if(panel)togglePanel(panel,key!==source);
- if(!root.classList.contains('active')||!window.sac20ActorId?.())return;
- if(selectedOp==='reanalise'){window.sriRaReportsMount?.(ra);return;}
+ if(!root.classList.contains('active')||!window.sac20ActorId?.()){lastReportPanel=null;lastReportChoice='';lastReportActor='';return;}
+ if(selectedOp==='reanalise'){const actor=window.sac20ActorId?.()||'';const refresh=lastReportPanel!==ra||lastReportActor!==actor;lastReportPanel=ra;lastReportChoice='reanalise';lastReportActor=actor;window.sriRaReportsMount?.(ra,{refresh});return;}
  if(source==='catalog'&&catalog){const actor=window.sac20ActorId?.()||'';if(catalogActor!==actor||!$('v20-report-type')){if(typeof window.sriUnifiedReportCatalog?.render==='function'){try{window.sriUnifiedReportCatalog.render();catalogActor=actor;}catch(e){catalog.textContent='Consulta indisponível para este perfil.';return;}}}}
  const control=source==='period'?$('sri-p03-report-kind'):source==='catalog'?$('v20-report-type'):null;
  if(root.dataset.reportApply==='true'&&panels[source]){
@@ -184,14 +184,19 @@ function reportCatalog(){
  if(source==='pdf'&&pdf){const selectedRadio=pdf.querySelector('[name="v55-kind"]:checked');if(selectedRadio&&!selectedRadio.disabled&&root.dataset.reportChoice!=='pdf:'+selectedRadio.value){reportSelection(root,'pdf:'+selectedRadio.value,false);if(reportChoices.find(x=>x.key===root.dataset.reportChoice)?.g===selected.g)select.value=root.dataset.reportChoice;}}if(source==='pdf'&&pdf&&!pdf.dataset.sriUnified){pdf.dataset.sriUnified='true';pdf.addEventListener('change',e=>{if(e.target.name==='v55-kind'){reportSelection(root,'pdf:'+e.target.value,false);reportCatalog();}});}
  if(source==='catalog'&&catalog&&$('v20-report-type')&&!$('sri-catalog-pdf')){const b=element('button','Visualizar PDF','v20-button secondary');b.id='sri-catalog-pdf';b.type='button';b.onclick=()=>{try{const r=window.sriUnifiedReportCatalog.rows();const title=$('v20-report-type').selectedOptions[0].textContent;window.sriReportDocument.print({operation:'SAC Retorno',title,context:(r.type==='distribution'?'Carteira atual':'Data: '+r.d)+' · Equipe: '+($('v20-report-team')?.selectedOptions[0]?.textContent||'Todas'),generated:new Date().toLocaleString('pt-BR'),scope:'Consulta de registros legados; mesma fonte e filtros do CSV.',sections:[{title,subtitle:'Registros da consulta',kpis:[['Registros',r.rows.length]],tables:[{name:title,headers:r.cols,rows:r.rows}]}]});}catch(e){v2Toast(e.message);}};const excel=element('button','Exportar Excel','v20-button secondary');excel.type='button';excel.onclick=()=>{try{const r=window.sriUnifiedReportCatalog.rows();const title=$('v20-report-type').selectedOptions[0].textContent;window.sriReportDocument.excel({operation:'SAC Retorno',title,context:(r.type==='distribution'?'Carteira atual':'Data: '+r.d)+' · Equipe: '+($('v20-report-team')?.selectedOptions[0]?.textContent||'Todas'),generated:new Date().toLocaleString('pt-BR'),scope:'Consulta de registros legados; mesma fonte e filtros do CSV.',sections:[{title,subtitle:'Registros da consulta',kpis:[['Registros',r.rows.length]],tables:[{name:title,headers:r.cols,rows:r.rows}]}]},'SAC_RETORNO_'+r.type+'_'+r.d+'.xlsx');}catch(e){v2Toast(e.message);}};catalog.querySelector('.v20-controls')?.append(b,excel);}
  if(window.sriReportsV2){
-  const descriptions={period:'Indicadores por eventos registrados',pdf:'Dados da extração selecionada',productivity:'Acompanhamento detalhado da operação',movements:'Movimentações registradas na auditoria',catalog:'Consulta aos registros legados'};
+  const descriptions={period:'Supabase · indicadores por eventos',pdf:'Apuração da sessão / histórico Supabase · fonte em revisão',productivity:'Supabase · produtividade detalhada',movements:'Supabase · auditoria de movimentações',catalog:'Registros legados · fonte em revisão'};
   const items=reportChoices.map(x=>({key:x.key,label:x.label,group:x.g,desc:descriptions[x.key.split(':')[0]],disabled:!panels[x.key.split(':')[0]]}));
-  const close=$('v194-from-reports');if(close)items.push({key:'closure:',label:'Fechamento Diário',group:'history',desc:'Consolidado por equipe e operador'});
+  const close=$('v194-from-reports');if(close)items.push({key:'closure:',label:'Fechamento Diário',group:'history',desc:'Histórico operacional legado · fonte em revisão'});
   window.sriReportsV2.retorno(retorno,items,root.dataset.reportChoice,key=>{if(key==='closure:'){close?.click();return}reportSelection(root,key);reportCatalog();},panels);
+ }
+ const panel=panels[source],actor=window.sac20ActorId?.()||'';
+ if(panel&&(lastReportPanel!==panel||lastReportChoice!==root.dataset.reportChoice||lastReportActor!==actor)){
+  lastReportPanel=panel;lastReportChoice=root.dataset.reportChoice;lastReportActor=actor;
+  if(['period','productivity','movements'].includes(source))panel.dispatchEvent(new Event('sri-report-activate'));
  }
 }
 window.sriShowReportSection=key=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';const current=key==='period'?$('sri-p03-report-kind')?.value:key==='pdf'?document.querySelector('[name="v55-kind"]:checked')?.value:'';const choice=reportChoices.find(x=>x.key===key+':'+current)||reportChoices.find(x=>x.key.startsWith(key+':'));if(choice)reportSelection(root,choice.key);reportCatalog();}};
-window.sriUnifiedReportsReset=()=>{catalogActor=null;$('v20-catalog-body')?.replaceChildren();const root=$('reports');if(root){delete root.dataset.reportOperation;delete root.dataset.reportChoice;delete root.dataset.reportGroup;delete root.dataset.reportApply;}window.sriReportDocument?.closePreview?.();};
+window.sriUnifiedReportsReset=()=>{catalogActor=null;lastReportPanel=null;lastReportChoice='';lastReportActor='';$('v20-catalog-body')?.replaceChildren();const root=$('reports');if(root){delete root.dataset.reportOperation;delete root.dataset.reportChoice;delete root.dataset.reportGroup;delete root.dataset.reportApply;}window.sriReportDocument?.closePreview?.();};
 window.sriOpenUnifiedCatalog=()=>{const root=$('reports');if(root){root.dataset.reportOperation='retorno';reportSelection(root,'catalog:productivity');reportCatalog();}};
 
 function headers(){
