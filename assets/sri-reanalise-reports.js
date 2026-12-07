@@ -14,7 +14,7 @@ const titles={gerencial:'Gerencial SAC Reanálise',produtividade:'Produtividade 
 const descriptions={gerencial:'Carteira, pendências, tratativas e percentual',produtividade:'Produção, carteira e tempo médio por operador',procedencias:'Áreas responsáveis e participação',improcedencias:'Logins SIGO e justificativas',criticidade:'Pendências por faixa e vencimento',horario:'Aberturas e tratativas por hora',distribuicao:'Atribuições e movimentações',importacoes:'Extrações, novos, atualizados e conflitos',fechamento:'Consolidado de atividade por dia',completo:'Todos os relatórios no mesmo documento'};
 const kinds=Object.keys(titles).filter(k=>k!=='completo');
 const allowed=new Set(['admin','manager','supervisor','assistant']);
-let model=null,data=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map();
+let model=null,data=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map(),loadTimer=null,loading=false;
 const reportViews=[['period','Gerencial',['gerencial','completo']],['productivity','Produtividade',['produtividade','horario']],['critical','SLA e criticidade',['criticidade']],['movements','Movimentações',['distribuicao','importacoes']],['quality','Qualidade',['procedencias','improcedencias']]];
 const viewSelections={period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias'};
 const inPeriod=(v,f)=>{const d=day(v);return !!d&&(!f.from||d>=f.from)&&(!f.to||d<=f.to)};
@@ -65,14 +65,14 @@ function buildReports(input,f,now=Date.now()){
 }
 function selectSections(m,k){return k==='completo'?m.sections:m.sections.filter(s=>s.id===k)}
 // Oculta somente a seção de fechamento nas escolhas e nos documentos gerados pela interface.
-function visibleSections(m,k){const sections=selectSections(m,k).filter(s=>s.id!=='fechamento');if(k!=='completo')return sections;return sections.map(s=>s.id!=='gerencial'?s:{...s,tables:s.tables.map(t=>t.name!=='Planilha complementar · classificações confirmadas'?t:{...t,name:'Planilha complementar · registros sem classificação (procedências e improcedências nas seções próprias)',rows:t.rows.filter(r=>r[3]!=='Procedente'&&r[3]!=='Improcedente')})});}
+function visibleSections(m,k){return selectSections(m,k).filter(s=>s.id!=='fechamento')}
 async function paged(c,table,cols,key){
  const result=[];for(let from=0;;from+=500){const r=await c.from(table).select(cols).order(key,{ascending:true}).range(from,from+499);if(r.error)throw Error('Não foi possível consultar '+table+': '+r.error.message);result.push(...(r.data||[]));if((r.data||[]).length<500)return result;}
 }
 function status(msg){const el=$('ra-report-message');if(el)el.textContent=msg}
 function setActions(ok){for(const id of ['ra-report-print','ra-report-xlsx'])if($(id))$(id).disabled=!ok}
 function reset(){
- epoch++;request++;model=null;data=null;
+ epoch++;request++;clearTimeout(loadTimer);loadTimer=null;loading=false;model=null;data=null;
  if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias'});pagesByTable.clear();
 }
 function fieldOptions(id,items,label){
@@ -100,58 +100,32 @@ function sectionHTML(s,preview=false){
  return '<section class="ra-rpt-section"><h3>'+esc(s.title)+'</h3><details class="sri-rpt-method"><summary>Metodologia e interpretação</summary><p>'+esc(s.subtitle)+'</p></details><div class="ra-rpt-kpis">'+s.kpis.map(([l,v])=>'<div><small>'+esc(l)+'</small><strong>'+esc(typeof v==='number'?fmt(v):v)+'</strong></div>').join('')+'</div>'+chart(s)+s.tables.map((t,i)=>htmlTable(t,preview,s.id+':'+i)).join('')+'</section>';
 }
 function exportModel(m,k){return {operation:'SAC Reanálise',title:titles[k],context:m.label||'',generated:local(m.generated),scope:m.scopeNote,sections:visibleSections(m,k)}}
-// The confirmed complementary file is a separate reporting source, not a completed Intelligence task.
-function readComplementary(){
- if(!window.sriLocalDemoClient)return [];
- const history=JSON.parse(localStorage.getItem('sri_demo_ra_daily_confirm_v2')||'{}');
- const result=[];
- for(const [period,batch] of Object.entries(history)){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(period))continue;
-  for(const [protocol,row] of Object.entries(batch.reporting||{})){
-   if(!Object.hasOwn(batch.protocols||{},protocol))continue;
-   result.push({period,protocol,...row,areas:batch.protocols[protocol]});
-  }
- }
- return result;
-}
-function appendComplementary(model,entries,f,catalog){
- if(!entries?.length)return model;
- const labels=new Map(catalog.map(a=>[a.code,a.name]));
- const area=v=>v?(labels.get(v)?v+' - '+labels.get(v):v):'—';
- const outcome=r=>norm(r.STATUS)==='PROCEDENTE'?'Procedente':norm(r.STATUS)==='IMPROCEDENTE'?'Improcedente':'Sem classificação';
- const matches=entries.filter(r=>(!f.from||r.period>=f.from)&&(!f.to||r.period<=f.to)&&(!f.operadora||r.Operadora===f.operadora)&&(!f.outcome||(f.outcome==='Sem tratativa'?outcome(r)==='Sem classificação':outcome(r)===f.outcome)));
- // Without a verified operator UUID or reliable opening timestamp, do not assign imported rows to these filters.
- const incompatible=!!(f.operator||f.supervisor||f.critical);
- const list=incompatible?[]:matches;
- const sections=model.sections;
- const desc='Importação complementar confirmada no navegador, por período de referência. Classificação da planilha não equivale a tratativa concluída no Intelligence. O mesmo protocolo pode constar em períodos distintos.';
- const columns=['Período de referência','Protocolo','Operadora','Classificação importada','Status de fechamento','Área que finalizou','Área anterior','Área enviada','Motivo de improcedência','Login SIGO','Observação da planilha'];
- const detail=r=>[r.period,r.protocol,r.Operadora||'—',outcome(r),r['Status Fechamento']||'—',area(r.areas?.['ÁREA QUE FINALIZOU A DEMANDA']),area(r.areas?.['AREA ANTERIOR A DEMANDA']),area(r.areas?.['ÁREA ENVIADA PARA TRATATIVAS']),r['MOTIVO DE IMPROCEDENCIA']||'—',r['LOGIN SIGO QUE FEZ ABERTURA SAC REANALISE']||'—',r['OBSERVAÇÃO']||'—'];
- const add=(id,subset,title,kpis)=>{const section=sections.find(x=>x.id===id);if(!section)return;section.kpis.push(...kpis);section.tables.push({name:title,headers:columns,rows:subset.map(detail)});section.subtitle+=' '+desc+(incompatible?' Recorte complementar indisponível com filtro de operador, supervisor ou criticidade.':'');};
- const proc=list.filter(r=>outcome(r)==='Procedente'),improc=list.filter(r=>outcome(r)==='Improcedente');
- add('gerencial',list,'Planilha complementar · classificações confirmadas',[['Registros da planilha por período',list.length],['Procedentes · planilha',proc.length],['Improcedentes · planilha',improc.length],['Sem classificação · planilha',list.length-proc.length-improc.length]]);
- add('procedencias',proc,'Procedências da planilha complementar',[['Procedentes · planilha',proc.length]]);
- add('improcedencias',improc,'Improcedências da planilha complementar',[['Improcedentes · planilha',improc.length]]);
- return model;
-}
-
 function paint(){
  if(!data)return;
  const f=readFilters();if(f.from&&f.to&&f.from>f.to){model=null;setActions(false);status('A data inicial deve ser anterior ou igual à final.');$('ra-report-preview').replaceChildren();return}
- model=appendComplementary(buildReports(data,f,Date.parse(data.loadedAt)),data.complementary,f,data.areas);model.label=filterLabel(f);
+ model=buildReports(data,f,Date.parse(data.loadedAt));model.label=filterLabel(f);
  const k=$('ra-report-kind').value;
  $('ra-report-preview').innerHTML='<div class="ra-rpt-summary"><strong>'+esc(titles[k])+'</strong><small>'+esc(model.label)+'</small><small>'+esc(model.scopeNote)+'</small></div>'+visibleSections(model,k).map(s=>sectionHTML(s,true)).join('');
  $('ra-report-preview').querySelectorAll('[data-rpt-page]').forEach(b=>b.onclick=()=>{pagesByTable.set(b.dataset.rptPage,Number(b.dataset.page));paint()});
- status('Prévia atualizada. Dados consultados em '+local(data.loadedAt)+'.');setActions(true);
+ status('Fonte: Supabase · Prévia atualizada em '+local(data.loadedAt)+'. '+(data.rows.length?'Consulta concluída; tabelas sem registros indicam ausência no recorte.':'Nenhum protocolo autorizado encontrado na base.'));setActions(true);
+}
+function queueLoad(delay=180){
+ clearTimeout(loadTimer);loadTimer=null;++request;loading=false;model=null;data=null;setActions(false);
+ $('ra-report-preview')?.replaceChildren();
+ const f=readFilters();
+ if(f.from&&f.to&&f.from>f.to){status('A data inicial deve ser anterior ou igual à final.');const b=$('ra-report-refresh');if(b)b.disabled=false;return;}
+ status('Consultando o Supabase…');const button=$('ra-report-refresh');if(button)button.disabled=true;
+ const session=epoch;loadTimer=setTimeout(()=>{loadTimer=null;if(session===epoch&&host?.isConnected)void load();},delay);
 }
 async function load(){
- const seq=++request,session=epoch;model=null;data=null;setActions(false);
+ clearTimeout(loadTimer);loadTimer=null;
+ const seq=++request,session=epoch;model=null;data=null;loading=true;setActions(false);
  const button=$('ra-report-refresh');if(button)button.disabled=true;
  $('ra-report-preview')?.replaceChildren();status('Consultando os dados autorizados…');
  try{
   const c=await window.sriGetSupabaseClient();const auth=await c.auth.getUser();if(auth.error||!auth.data?.user)throw Error('Sessão não autenticada.');
   const p=await c.from('profiles').select('id,role').eq('id',auth.data.user.id).single();
-  if(p.error||!allowed.has(p.data?.role))throw Error('Relatórios exclusivos dos perfis de gestão.');
+  if(p.error)throw Error('Não foi possível validar o perfil: '+p.error.message);if(!allowed.has(p.data?.role))throw Error('Relatórios exclusivos dos perfis de gestão.');
   const [rows,events,imports,areas,profiles]=await Promise.all([
    paged(c,'sri_ra_protocols','protocol,source,opened_at,deadline_at,assigned_to,assigned_at,treated_by,treated_at,treated_age_seconds,origin_login,outcome,area_code,observation','protocol'),
    paged(c,'sri_ra_events','id,protocol,actor,at,action,detail','id'),
@@ -163,14 +137,13 @@ async function load(){
   const assigned=new Set([...rows.flatMap(r=>[r.assigned_to,r.treated_by]),...events.map(e=>e.detail?.to)].filter(Boolean));
   const ops=profiles.filter(p=>assigned.has(p.id)||p.role==='operator_reanalise').sort((a,b)=>a.full_name.localeCompare(b.full_name,'pt-BR'));
   const supervisors=new Set(ops.map(p=>p.supervisor_id).filter(Boolean));
-  const complementary=readComplementary();
-  fieldOptions('ra-report-operadora',[...new Set([...rows.map(r=>text(r.source?.Operadora)),...complementary.map(r=>text(r.Operadora))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(x=>[x,x]),'Todas');
+  fieldOptions('ra-report-operadora',[...new Set(rows.map(r=>text(r.source?.Operadora)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(x=>[x,x]),'Todas');
   fieldOptions('ra-report-operator',ops.map(p=>[p.id,p.full_name]),'Todos');
   fieldOptions('ra-report-supervisor',profiles.filter(p=>supervisors.has(p.id)).sort((a,b)=>a.full_name.localeCompare(b.full_name,'pt-BR')).map(p=>[p.id,p.full_name]),'Todos');
-  data={rows,events,imports,areas,profiles,complementary,loadedAt:new Date().toISOString()};
+  data={rows,events,imports,areas,profiles,loadedAt:new Date().toISOString()};
   paint();
- }catch(e){if(seq===request&&session===epoch)status(String(e?.message||e))}
- finally{if(seq===request&&session===epoch&&button?.isConnected)button.disabled=false}
+ }catch(e){if(seq===request&&session===epoch){model=null;data=null;setActions(false);status('Falha na consulta ao Supabase. '+String(e?.message||e)+' Utilize Consultar dados atualizados para tentar novamente.')}}
+ finally{if(seq===request&&session===epoch){loading=false;if(button?.isConnected)button.disabled=false}}
 }
 function excel(){
  if(!model)return;try{window.sriReportDocument.excel(exportModel(model,$('ra-report-kind').value),'SAC_REANALISE_'+$('ra-report-kind').value+'_'+today()+'.xlsx')}catch(e){status('Erro na exportação: '+e.message)}
@@ -190,11 +163,12 @@ function setView(next){
  const chosen=allowedKinds.includes(viewSelections[next])?viewSelections[next]:allowedKinds[0];
  $('ra-report-kind').value=chosen;host.querySelectorAll('[name="ra-report-choice"]').forEach(b=>{b.checked=b.value===chosen;});
  host.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>{const active=b.dataset.reportView===next;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
- $('ra-report-search').value='';filterCatalog();pagesByTable.clear();paint();syncVisualLibrary();
+ $('ra-report-search').value='';filterCatalog();pagesByTable.clear();syncVisualLibrary();queueLoad();
 }
 function filterCatalog(){const allowed=reportViews.find(x=>x[0]===view)[2],query=norm($('ra-report-search')?.value);let count=0;for(const b of host.querySelectorAll('[name="ra-report-choice"]')){const label=b.closest('label');label.hidden=!allowed.includes(b.value)||!!query&&!norm(label.textContent).includes(query);if(!label.hidden)count++;}if($('ra-report-count'))$('ra-report-count').textContent=count+' opções';}
-function mount(root){
- if(!root)return;if(host===root&&root.querySelector('#ra-report-kind'))return;
+function mount(root,{refresh=false}={}){
+ if(!root)return;
+ if(host===root&&root.querySelector('#ra-report-kind')){if(refresh)queueLoad();return;}
  host=root;host.innerHTML='<nav id="sri-ra-report-tabs" class="sri-common-tabs" role="tablist" aria-label="Relatórios SAC Reanálise">'+reportViews.map(([k,l])=>'<button type="button" role="tab" data-report-view="'+k+'" aria-selected="false">'+esc(l)+'</button>').join('')+'</nav><div class="ra-rpt-intro"><div><span class="go-eyebrow">SAC REANÁLISE · ACOMPANHAMENTO E RESULTADOS</span><h3>Relatórios da Reanálise</h3><p>Escolha o relatório, consulte a prévia e exporte os resultados. A fonte operacional é o Intelligence.</p></div><button id="ra-report-refresh" type="button" class="btn btn-ghost">Consultar dados atualizados</button></div>'+
  '<div class="ra-rpt-config"><section><h4>1 · Escolha o relatório</h4><div class="sri-rpt-catalog-tools"><label>Pesquisar relatório<input id="ra-report-search" type="search" placeholder="Nome ou assunto"></label><span id="ra-report-count" role="status"></span></div><div class="ra-rpt-kinds" role="radiogroup" aria-label="Tipo de relatório">'+['completo',...kinds.filter(k=>k!=='fechamento')].map(k=>'<label class="ra-rpt-kind"><input type="radio" name="ra-report-choice" value="'+k+'" '+(k==='gerencial'?'checked':'')+'><span><b>'+esc(titles[k])+'</b><small>'+esc(descriptions[k])+'</small></span></label>').join('')+'</div><input type="hidden" id="ra-report-kind" value="gerencial"></section>'+
  '<section><h4>2 · Filtros e referência dos dados</h4><div class="ra-rpt-filters"><label>Data inicial<input type="date" id="ra-report-from" value="'+today()+'"></label><label>Data final<input type="date" id="ra-report-to" value="'+today()+'"></label>'+
@@ -203,17 +177,14 @@ function mount(root){
  '<label>Formato PDF<select id="ra-report-format"><option value="a4">A4 paisagem</option><option value="slides">Executivo 16:9</option></select></label></div>'+
  '<p class="ra-rpt-note">Aberturas usam a data de abertura; tratativas e distribuições usam a data do evento. Importações usam somente o período. Carteira e supervisão representam o estado atual.</p>'+
  '<div class="ra-rpt-actions"><button type="button" id="ra-report-all" class="btn btn-ghost">Limpar período</button><button type="button" id="ra-report-print" class="btn btn-primary" disabled>Visualizar PDF</button><button type="button" id="ra-report-xlsx" class="btn btn-ghost" disabled>Exportar Excel</button></div></section></div>'+
- '<p id="ra-report-message" class="ra-rpt-note" role="status">Carregando dados automaticamente…</p><div id="ra-report-preview"></div>';
- root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();paint();syncVisualLibrary()});
+ '<p id="ra-report-message" class="ra-rpt-note" role="status">Clique em Consultar dados atualizados.</p><div id="ra-report-preview"></div>';
+ root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();syncVisualLibrary();queueLoad()});
  root.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.reportView));
  $('sri-ra-report-tabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const bs=[...$('sri-ra-report-tabs').querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?bs.length-1:(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length;bs[n].click();bs[n].focus()};$('ra-report-search').oninput=filterCatalog;
- root.querySelectorAll('.ra-rpt-filters input,.ra-rpt-filters select').forEach(el=>el.onchange=()=>{pagesByTable.clear();paint()});
- $('ra-report-all').onclick=()=>{$('ra-report-from').value=$('ra-report-to').value='';paint()};
- $('ra-report-refresh').onclick=()=>{pagesByTable.clear();load()};$('ra-report-print').onclick=printPDF;$('ra-report-xlsx').onclick=excel;setView(view);void load();
+ root.querySelectorAll('.ra-rpt-filters input,.ra-rpt-filters select').forEach(el=>el.onchange=()=>{if(el.id==='ra-report-format')return;pagesByTable.clear();queueLoad()});
+ $('ra-report-all').onclick=()=>{$('ra-report-from').value=$('ra-report-to').value='';pagesByTable.clear();queueLoad()};
+ $('ra-report-refresh').onclick=()=>{pagesByTable.clear();load()};$('ra-report-print').onclick=printPDF;$('ra-report-xlsx').onclick=excel;setView(view);
 }
 window.sriRaReportsMount=mount;window.sriRaReportsReset=reset;
-window.sriRaReportsCore={buildReports,selectSections,exportModel,visibleSections,appendComplementary,readComplementary};
-window.addEventListener('sri-ra-base-imported',()=>{if(host?.isConnected&&host.querySelector('#ra-report-kind'))void load();});
-window.addEventListener('sri-ra-local-confirmed',()=>{if(host?.isConnected&&host.querySelector('#ra-report-kind'))void load();});
-window.addEventListener('storage',e=>{if(e.key==='sri_demo_ra_daily_confirm_v2'&&host?.isConnected&&host.querySelector('#ra-report-kind'))void load();});
+window.sriRaReportsCore={buildReports,selectSections,exportModel,visibleSections};
 })();
