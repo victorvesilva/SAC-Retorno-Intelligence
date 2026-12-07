@@ -7071,6 +7071,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .sri-auto-toast-message{flex:1;line-height:1.45}.sri-auto-toast-close{border:0;background:transparent;font-size:18px;line-height:1;color:#7186a1;padding:0 3px}
 @media(max-width:600px){#sri-auto-toast-root{top:12px;right:12px}}
 </style>
+<script src="/assets/sri-return-integrity.js?v=20261207-hotfix-r2"></script>
 <script id="sri-daily-result-cloud">
 /* SAC Retorno Intelligence 2.0: persistência de RESULTADO CONSOLIDADO, não de CSVs.
  * Os arquivos SAC e ATIVO são lidos somente no navegador pela rotina já existente.
@@ -7081,10 +7082,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const managerRoles = new Set(['admin','manager','supervisor','assistant']);
-  const ctx = {client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,initialized:false,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null};
-  window.sriResetCloudSnapshot=()=>{clearTimeout(ctx.saveTimer);clearInterval(ctx.cloudTimer);Object.assign(ctx,{client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null});clearSharedNotice();};
+  const ctx = {client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,initialized:false,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null,lastPublication:null,publicationError:'',saveDirty:false};
+  window.sriResetCloudSnapshot=()=>{clearTimeout(ctx.saveTimer);clearInterval(ctx.cloudTimer);Object.assign(ctx,{client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null,lastPublication:null,publicationError:'',saveDirty:false});clearSharedNotice();renderPublication();};
   function assertSnapshotIdentity(identity){if(identity!==window.sriLocalIdentity)throw Error('A sessão mudou. Consulte novamente os dados.');}
-  window.sriGetSavedDistributionContext=()=>({snapshotId:ctx.snapshotId,revision:ctx.revision,teamId:ctx.teamId});
+  window.sriGetSavedDistributionContext=()=>({snapshotId:ctx.snapshotId,revision:ctx.revision,teamId:ctx.teamId,publication:ctx.lastPublication});
+  function renderPublication(){
+    const host=$('dist-pane-protocols')||$('sri-daily-panel');if(!host)return;
+    let p=$('sri-return-publication-status');
+    if(!p){p=document.createElement('section');p.id='sri-return-publication-status';p.className='v20-panel';p.style.cssText='margin:12px 0;padding:12px;border-left:4px solid #0b45b7';const title=document.createElement('strong');title.textContent='Conciliação da publicação';const info=document.createElement('p');info.id='sri-return-publication-text';info.setAttribute('role','status');const retry=document.createElement('button');retry.id='sri-return-publication-retry';retry.type='button';retry.className='v20-button secondary';retry.textContent='Conferir e tentar publicação novamente';retry.onclick=()=>{if(!ctx.snapshotId||ctx.lastPublication?.closed||ctx.busy)return;void window.sriRetryDistributionPublication().catch(e=>{ctx.publicationError=e.message;renderPublication();});};p.append(title,info,retry);host.prepend(p);}
+    if(p.parentElement!==host)host.prepend(p);p.hidden=!ctx.snapshotId;
+    const info=$('sri-return-publication-text'),retry=$('sri-return-publication-retry'),state=ctx.lastPublication;
+    info.textContent=window.sriReturnIntegrity.format(state)+(ctx.saveDirty?' · Alterações locais ainda não confirmadas.':'')+(ctx.publicationError?' · '+ctx.publicationError:'');
+    p.style.borderLeftColor=state?.confirmed&&!ctx.publicationError&&!ctx.saveDirty?'#16803d':'#b45309';
+    retry.hidden=!!state?.closed||(!ctx.publicationError&&!ctx.saveDirty&&state?.confirmed===true);retry.disabled=ctx.busy||!ctx.snapshotId;
+  }
+  async function readPublication(client,snapshot,{render=true}={}){
+    const identity=window.sriLocalIdentity;const expected=ctx.revision;
+    const {data,error}=await client.rpc('sri_return_publication_state',{p_snapshot:snapshot});assertSnapshotIdentity(identity);
+    if(error)throw Error('Conciliação indisponível: '+error.message);
+    if(render&&ctx.snapshotId===snapshot&&ctx.revision===expected){ctx.lastPublication=data;renderPublication();}
+    return data;
+  }
+  window.sriRefreshReturnPublication=async()=>{if(!ctx.client||!ctx.snapshotId||ctx.busy||document.hidden)return null;const snapshot=ctx.snapshotId;try{return await readPublication(ctx.client,snapshot);}catch(e){if(ctx.snapshotId===snapshot){ctx.publicationError=e.message;renderPublication();}return null;}};
+  window.sriRetryDistributionPublication=async()=>{if(ctx.busy)throw Error('Aguarde a operação em andamento.');if(!ctx.snapshotId)throw Error('Carregue a apuração do dia.');if(ctx.lastPublication?.closed)throw Error('Dia encerrado: somente consulta.');const ok=await safe(ctx.localDataUnsaved?saveResult:async()=>{if(ctx.revision!==0)return saveDistribution();const acquired=!window.sriHourly.has('retorno');if(acquired)await window.sriHourly.acquire('retorno');try{return await saveDistribution();}finally{if(acquired)await window.sriHourly.release('retorno');}});if(!ok)throw Error(ctx.publicationError||'Publicação não confirmada. Confira a mensagem na apuração.');return ctx.lastPublication;};
   const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   function notify(message,kind='success'){
     if(window.sriPackNotify){window.sriPackNotify(message,kind);return;}
@@ -7108,7 +7128,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   // Elementos técnicos legados permanecem ocultos para compatibilidade dos módulos.
   function renderImportContext(){
     const el=$('sri-import-summary');if(!el)return;
-    el.textContent=ui.live?'Base geral disponível · atualização e distribuição sincronizadas':
+    el.textContent=ui.live?(ctx.lastPublication?.confirmed&&!ctx.publicationError?'Base geral disponível · distribuição confirmada':'Base geral disponível · publicação a conferir'):
       'Importação geral SAC + ATIVO · aguardando arquivos';
   }
   function revealRecovery(mode='save'){
@@ -7165,7 +7185,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
     async function safe(fn){if(ctx.busy)return;ctx.busy=true;for(const id of ['sri-daily-save','sri-daily-load','sri-daily-distribution','sri-daily-refresh'])if($(id))$(id).disabled=true;
     try{await fn();hideRecovery();return true;}catch(e){console.warn('[Resultado diário]',e);revealRecovery(ctx.localDataUnsaved&&ui.live?'save':ctx.operations.length?'load':'metadata');status('Não foi possível concluir: '+(e?.message||String(e)),'error');return false;}
-    finally{ctx.busy=false;for(const id of ['sri-daily-save','sri-daily-load','sri-daily-distribution','sri-daily-refresh'])if($(id))$(id).disabled=false;}
+    finally{ctx.busy=false;for(const id of ['sri-daily-save','sri-daily-load','sri-daily-distribution','sri-daily-refresh'])if($(id))$(id).disabled=false;renderPublication();}
   }
   async function auth(){
     const identity=window.sriLocalIdentity;
@@ -7299,7 +7319,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     for(const s of latest.data||[]){
       const d=await client.from('daily_result_distributions').select('state').eq('snapshot_id',s.id).maybeSingle();
       if(d.error)throw Error('Conferência da carteira anterior: '+d.error.message);
-      if(d.data?.state?.schema===1){previous=d.data.state;break;}
+      if(d.data?.state?.schema===1){const check=await readPublication(client,s.id,{render:false});if(check?.confirmed){previous=d.data.state;break;}}
     }
     if(previous){
       for(const field of [['assignments',distAssignments],['statuses',distStatuses],['criticities',distCriticities]]){
@@ -7325,7 +7345,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const team=null,{day,shift}=syncShift();
     if(!publishingContextValid())throw Error('A importação geral exige sessão de gestão ou supervisão.');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!shift)throw Error('Data operacional indisponível.');
-    await carryForwardDistribution(client,team,day,shift);
+    if(!ctx.pendingSnapshot)await carryForwardDistribution(client,team,day,shift);
     const payload=resultPayload(),indicator=summarize(),warnings=warningSummary();
     const digest=await hash(JSON.stringify({reference:payload.reference,source:payload.source,...(payload.presenceEvidence?{presenceEvidence:payload.presenceEvidence}:{})}));
     const key=['GERAL',day,shift,digest].join('|');
@@ -7350,7 +7370,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       }else snapshotId=data.id;
     }
     void window.sriPrepareImportIndex?.(client,snapshotId);
-    if(ctx.snapshotId!==snapshotId)ctx.revision=0;
+    if(ctx.snapshotId!==snapshotId){ctx.revision=0;ctx.lastPublication=null;ctx.publicationError='';}
     ctx.snapshotId=snapshotId;ctx.teamId=team;ctx.pendingSnapshot={key,id:snapshotId};
     // Quando outra sessão já publicou a mesma apuração, nunca substituir sua distribuição.
     if(alreadyPresent){
@@ -7361,14 +7381,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         await loadSnapshot({id:snapshotId});
         await reconcilePresence(client,snapshotId,payload.presenceEvidence);
         ctx.pendingSnapshot=null;
-        status('Apuração já publicada no Supabase. Resultado e distribuição atuais carregados sem duplicação.','success');
+        const confirmed=await readPublication(client,snapshotId);
+        status(confirmed?.confirmed?'Apuração já publicada. Resultado e distribuição carregados sem duplicação.':'Apuração encontrada, mas a entrega não foi confirmada. Utilize a conciliação.',confirmed?.confirmed?'success':'warning');
         return;
       }
     }
     status('Resultado consolidado gravado. Sincronizando a distribuição...','pending');
     await saveDistribution();
     await reconcilePresence(client,snapshotId,payload.presenceEvidence);
-    ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.pendingSnapshot=null;
+    ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.pendingSnapshot=null;if(ctx.saveDirty)queueDistributionSave();
     ctx.lastCycleKey=['GERAL',day,shift].join('|');
     try{localStorage.setItem('sri_last_operational_cycle_'+ctx.user.id,ctx.lastCycleKey);}catch(_){}
     markSharedDigest(digest);clearSharedNotice();
@@ -7390,33 +7411,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   async function saveDistribution(){
     if(ctx.restoring)return;
-    const client=await auth();if(!ctx.snapshotId)throw Error('Salve ou carregue primeiro a apuração do dia no Supabase.');
-    const state=distributionState();
-    if(ctx.revision===0){
-      const {data,error}=await client.from('daily_result_distributions').insert({snapshot_id:ctx.snapshotId,state,revision:1,updated_by:ctx.user.id,sri_hourly_token:window.sriHourly.token('retorno')}).select('revision').single();
-      if(error){if(error.code==='23505')throw Error('A distribuição já foi criada por outro usuário. Carregue o resultado salvo para sincronizar.');throw Error('Distribuição: '+error.message);}
-      ctx.revision=data.revision;
-    }else{
-      const {data,error}=await client.from('daily_result_distributions').update({state,revision:ctx.revision+1,updated_by:ctx.user.id})
-         .eq('snapshot_id',ctx.snapshotId).eq('revision',ctx.revision).select('revision').maybeSingle();
-      if(error)throw Error('Distribuição: '+error.message);
-      if(!data)throw Error('A distribuição mudou em outro navegador. Carregue a última versão antes de salvar suas alterações, para não sobrescrevê-las.');
-      ctx.revision=data.revision;
-    }
-    let assignmentMessage='';
-    try {
-      if(window.sriSyncOperatorTasks){
-        const published=await window.sriSyncOperatorTasks(ctx.snapshotId,ctx.revision);
-        assignmentMessage=` ${Number(published?.published)||0} tarefa(s) publicadas para operadores; ${Number(published?.unlinked)||0} sem vínculo.`;
-      }
-    }catch(err){
-      throw Error('Distribuição salva, mas a carteira dos operadores NÃO foi sincronizada: '+(err?.message||String(err)));
-    }
-    ctx.syncedDistributionState=JSON.stringify(state);
-    ctx.lastCloudSaveAt=new Date().toISOString();
-    if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')
-      window.dispatchEvent(new CustomEvent('sri-cloud-saved',{detail:{at:ctx.lastCloudSaveAt}}));
-    status('Distribuição do dia sincronizada no Supabase. Versão '+ctx.revision+'.'+assignmentMessage,'success');void window.sriCloudTreatmentRefresh?.();
+    const identity=window.sriLocalIdentity,client=await auth();if(!ctx.snapshotId)throw Error('Salve ou carregue primeiro a apuração do dia no Supabase.');
+    const snapshot=ctx.snapshotId,expected=ctx.revision,state=distributionState(),serialized=JSON.stringify(state);
+    ctx.publicationError='';renderPublication();
+    try{
+      if(typeof window.sriCommitOperatorTasks!=='function')throw Error('Módulo de publicação atômica indisponível.');
+      const published=await window.sriCommitOperatorTasks(snapshot,expected,state,window.sriHourly.token('retorno'),()=>identity===window.sriLocalIdentity&&snapshot===ctx.snapshotId);
+      assertSnapshotIdentity(identity);if(snapshot!==ctx.snapshotId)throw Error('A apuração mudou durante a publicação.');
+      ctx.revision=Number(published.revision);ctx.lastPublication=published;ctx.syncedDistributionState=serialized;ctx.lastCloudSaveAt=new Date().toISOString();ctx.publicationError='';ctx.saveDirty=false;renderPublication();renderImportContext();
+      if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('sri-cloud-saved',{detail:{at:ctx.lastCloudSaveAt}}));
+      status('Distribuição e carteiras confirmadas no Supabase. Revisão '+ctx.revision+'. '+published.delivered+' entregues; '+published.historical_completed+' encerrados anteriormente.','success');
+      void window.sriCloudTreatmentRefresh?.();
+      if(JSON.stringify(distributionState())!==serialized){ctx.saveDirty=true;renderPublication();queueDistributionSave();}
+      return published;
+    }catch(e){if(identity===window.sriLocalIdentity&&snapshot===ctx.snapshotId){ctx.publicationError='Falha na publicação: '+e.message+' Confira a última revisão válida.';ctx.saveDirty=true;renderPublication();}throw e;}
   }
   function setLoadedDistribution(loaded){
     if(!loaded||loaded.schema!==1)return;
@@ -7453,13 +7461,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       assertSnapshotIdentity(identity);
       ctx.revision=dist.data?.revision||0;
       if(dist.data?.state)setLoadedDistribution(dist.data.state);
-      ctx.snapshotId=data.id;ctx.teamId=data.team_id;void window.sriCloudTreatmentRefresh?.();
+      ctx.snapshotId=data.id;ctx.teamId=data.team_id;ctx.lastPublication=null;ctx.publicationError='';await readPublication(client,data.id);void window.sriCloudTreatmentRefresh?.();
       ctx.lastCycleKey=['GERAL',data.operational_day,data.shift_label].join('|');
       try{localStorage.setItem('sri_last_operational_cycle_'+ctx.user.id,ctx.lastCycleKey);}catch(_){}
       $('sri-daily-day').value=data.operational_day;$('sri-daily-shift').value=data.shift_label;
       $('sri-daily-result').textContent='Apuração geral recuperada. '+(Number(data.indicators?.protocolos_consolidados)||0)+' protocolos consolidados.';renderImportContext();
-      ctx.localDataUnsaved=false;ctx.fileStaged=false;markSharedDigest(data.payload_sha256);ctx.syncedDistributionState=JSON.stringify(distributionState());clearSharedNotice();
-      status('Indicadores e carteira de distribuição carregados do Supabase. Os arquivos SAC/ATIVO não são necessários neste navegador.','success');window.sriUnifiedAfterSnapshot?.();
+      ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.saveDirty=false;markSharedDigest(data.payload_sha256);renderPublication();ctx.syncedDistributionState=JSON.stringify(distributionState());clearSharedNotice();
+      status(ctx.lastPublication?.confirmed?'Indicadores e carteira confirmada carregados do Supabase.':'Apuração recuperada. Existem carteiras não confirmadas; confira a conciliação.',ctx.lastPublication?.confirmed?'success':'warning');window.sriUnifiedAfterSnapshot?.();
     }finally{ctx.restoring=false;}
   }
   async function loadLast({startup=false}={}){const identity=window.sriLocalIdentity;const client=await auth();
@@ -7470,7 +7478,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const latest=(data||[])[0];
     if(!latest){
       if(ui.live)resetLoadedData();
-      ctx.snapshotId=null;ctx.revision=0;ctx.syncedDistributionState=null;
+      ctx.snapshotId=null;ctx.revision=0;ctx.syncedDistributionState=null;ctx.lastPublication=null;ctx.publicationError='';ctx.saveDirty=false;renderPublication();
       $('sri-daily-result').textContent='Novo dia: 0 protocolos até a primeira importação SAC + ATIVO.';
       renderImportContext();
       throw Error('Nenhuma apuração do dia corrente. Aguardando primeira importação.');
@@ -7484,7 +7492,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function queueDistributionSave(){
     if(ctx.restoring||ctx.fileStaged||ctx.localDataUnsaved||!ctx.snapshotId||!ctx.profile||!managerRoles.has(ctx.profile.role))return;
     clearTimeout(ctx.saveTimer);
-    ctx.saveTimer=setTimeout(()=>{ctx.saveTimer=null;void safe(saveDistribution)},1200);
+    ctx.saveDirty=true;renderPublication();const identity=window.sriLocalIdentity,snapshot=ctx.snapshotId;
+    ctx.saveTimer=setTimeout(()=>{ctx.saveTimer=null;if(identity!==window.sriLocalIdentity||snapshot!==ctx.snapshotId)return;if(ctx.busy){queueDistributionSave();return;}void safe(saveDistribution);},1200);
   }
   window.sriQueueDistributionSave=queueDistributionSave;
 
@@ -7493,7 +7502,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function readSharedDigest(){try{return sriLocalGet(sharedDigestKey)||''}catch(_){return ''}}
   function markSharedDigest(digest){ctx.syncedPayloadHash=digest||'';try{if(digest)sriLocalSet(sharedDigestKey,digest)}catch(_){}}
   function hasLocalChanges(){
-    if(ctx.fileStaged||ctx.localDataUnsaved||ui.busy||ctx.saveTimer)return true;
+    if(ctx.fileStaged||ctx.localDataUnsaved||ui.busy||ctx.saveTimer||ctx.saveDirty)return true;
     if(ctx.syncedDistributionState===null)return false;
     try{return JSON.stringify(distributionState())!==ctx.syncedDistributionState}catch(_){return true}
   }
@@ -7509,13 +7518,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   // Indicador global: consulta somente estado de publicação, nunca conteúdo das bases.
   window.sriGetCloudSyncState=()=>({
     busy:Boolean(ctx.busy||ui.busy),
-    pending:Boolean(hasLocalChanges()),
+    pending:Boolean(hasLocalChanges()||ctx.saveDirty||ctx.publicationError||ctx.lastPublication?.confirmed===false),
     lastSaveAt:ctx.lastCloudSaveAt||null
   });
   window.sriMarkLocalUploadStaged=()=>{clearTimeout(ctx.saveTimer);ctx.saveTimer=null;ctx.fileStaged=true;status('Arquivos SAC/ATIVO selecionados para conferência. Nenhuma atualização externa substituirá esta seleção.','warning');};
   window.sriMarkLocalImportPending=()=>{
     clearTimeout(ctx.saveTimer);ctx.saveTimer=null;
-    ctx.localDataUnsaved=true;ctx.snapshotId=null;ctx.revision=0;ctx.pendingSnapshot=null;
+    ctx.localDataUnsaved=true;ctx.snapshotId=null;ctx.revision=0;ctx.pendingSnapshot=null;ctx.lastPublication=null;ctx.publicationError='';ctx.saveDirty=false;renderPublication();
     syncShift();status('Apuração processada. Salvando e compartilhando automaticamente...','pending');
   };
   window.sriShareProcessedResult=()=>{
@@ -7542,7 +7551,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         }
         if($('process-btn'))$('process-btn').disabled=true;
         ctx.snapshotId=null;ctx.revision=0;ctx.pendingSnapshot=null;
-        ctx.syncedDistributionState=null;ctx.localDataUnsaved=false;ctx.fileStaged=false;
+        ctx.syncedDistributionState=null;ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.lastPublication=null;ctx.publicationError='';ctx.saveDirty=false;renderPublication();
         clearSharedNotice();syncShift();renderImportContext();
         $('sri-daily-result').textContent='Indicadores zerados até a primeira importação do dia.';
         status('Dia '+today+' iniciado: aguardando primeira importação SAC + ATIVO.','normal');
@@ -7556,9 +7565,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const next=(data||[])[0];
       if(!next)return;
       // Somente um resultado com distribuição persistida é considerado pronto para consumo.
-      const {data:ready,error:readyError}=await ctx.client.from('daily_result_distributions')
-        .select('revision').eq('snapshot_id',next.id).maybeSingle();
-      if(readyError||!ready)return;
+      const ready=await readPublication(ctx.client,next.id,{render:next.id===ctx.snapshotId});
+      if(!ready?.confirmed){if(next.id!==ctx.snapshotId)showSharedNotice(next,'Nova apuração ainda sem confirmação de entrega. Confira antes de substituir a última carteira válida.');return;}
       if(next.id===ctx.snapshotId&&Number(ready.revision)<=Number(ctx.revision)){clearSharedNotice();return;}
       if(hasLocalChanges()){
         showSharedNotice(next,'Há uma versão mais recente na nuvem, mas seu navegador possui alterações ou uma edição em andamento. Salve/conclua o trabalho antes de atualizar, ou revise e confirme a substituição.');
@@ -7719,37 +7727,22 @@ body.sri33-modal-open{overflow:hidden}
     if(error)throw Error('Vinculação: '+error.message);
     await refreshLinks();stateMsg('sri33-link-status','Operador vinculado à conta do Supabase. Publique agora as carteiras.','success');
   }
-  async function publishCurrent(){
-    const ctx=window.sriGetSavedDistributionContext?.();
-    if(!ctx?.snapshotId||!ctx?.revision)throw Error('Carregue um resultado com distribuição salva antes de publicar.');
-    await publishTasks(ctx.snapshotId,ctx.revision);
-  }
-  async function publishTasks(snapshotId,revision){
+  async function publishCurrent(){await window.sriRetryDistributionPublication();}
+  async function commitTasks(snapshotId,expected,state,token,current){
     const {client,profile}=await session();
     if(!['manager','admin','supervisor','assistant'].includes(profile.role))throw Error('Publicação restrita à gestão/supervisão.');
-    if(!snapshotId||!revision)throw Error('A distribuição precisa estar salva primeiro.');
-    // Conta existente recebe protocolos diretamente. O banco resolve equipe apenas
-    // se existir vínculo único e válido, sem segundo cadastro de operador.
+    if(!snapshotId||!state||!current())throw Error('Apuração ou sessão indisponível.');
     const details=window.sriGetDistributionDetails?.()||{};
-    // Metadados da apuração persistida, vinculados exclusivamente ao snapshot publicado.
     const snap=await client.from('daily_result_snapshots').select('payload_gzip').eq('id',snapshotId).single();
-    if(snap.error||!snap.data?.payload_gzip)throw Error('Não foi possível conferir os metadados da apuração publicada.');
-    const payload=await v42Uncompress(snap.data.payload_gzip);
+    if(snap.error||!snap.data?.payload_gzip)throw Error('Não foi possível conferir os metadados da apuração.');
+    const payload=await v42Uncompress(snap.data.payload_gzip);if(!current())throw Error('A sessão ou apuração mudou.');
     const metadata=new Map();
-    for(const row of payload.source||[]){const id=String(row.id||'');if(!id)continue;const base=String(row.bko||'').trim(),area=String(row.area||'').trim();const old=metadata.get(id);if(!old)metadata.set(id,{base,area});else {if(old.base&&base&&old.base!==base)old.baseConflict=true;if(old.area&&area&&old.area!==area)old.areaConflict=true;if(!old.base)old.base=base;if(!old.area)old.area=area;}}
-    const dist=await client.from('daily_result_distributions').select('state,revision').eq('snapshot_id',snapshotId).single();
-    if(dist.error||Number(dist.data?.revision)!==Number(revision))throw Error('Distribuição mudou durante a conferência dos metadados.');
-    let missing=0;
-    for(const id of Object.keys(dist.data?.state?.assignments||{})){const m=metadata.get(id);const d=details[id]||{};details[id]={...d,base:m&&!m.baseConflict?m.base||null:null,area:m&&!m.areaConflict?m.area||null:null};if(!details[id].base||!details[id].area)missing++;}
-    if(missing)window.sriMonitorEvent?.('WARN','MISSING_METADATA','Carteira');
-    const {data,error}=await client.rpc('publish_general_operator_tasks',{p_snapshot:snapshotId,p_revision:revision,p_details:details});
-    if(error){window.sriMonitorEvent?.('ERROR','PUBLISH_ERROR','Distribuição');throw Error('Publicação das carteiras: '+error.message+'. Confira se o SQL da Etapa 3.3 foi executado.');} window.sriMonitorEvent?.('SUCCESS','PUBLISH_OK','Distribuição');
-    if(Number(data?.unlinked)>0)throw Error(`${Number(data.unlinked)} atribuição(ões) sem carteira publicada. Verifique os vínculos de operadores legados antes de prosseguir.`);
-    const info=`${Number(data?.published)||0} protocolo(s) publicados; ${Number(data?.unlinked)||0} aguardando vínculo de operador.`+(missing?' '+missing+' protocolo(s) com Base ou Área ausente ou conflitante. Confira os campos na carteira e na extração de origem.':'');
-    stateMsg('sri33-link-status',info+(data?.unlinked_names?.length?' Operadores pendentes: '+data.unlinked_names.join(', '):''),data?.unlinked||missing?'warning':'success');
-    return data;
+    for(const row of payload.source||[]){const id=String(row.id||'');if(!id)continue;const base=String(row.bko||'').trim(),area=String(row.area||'').trim();const old=metadata.get(id);if(!old)metadata.set(id,{base,area});else{if(old.base&&base&&old.base!==base)old.baseConflict=true;if(old.area&&area&&old.area!==area)old.areaConflict=true;if(!old.base)old.base=base;if(!old.area)old.area=area;}}
+    const selected={};for(const id of Object.keys(state.assignments||{})){const m=metadata.get(id);selected[id]={...(details[id]||{}),base:m&&!m.baseConflict?m.base||null:null,area:m&&!m.areaConflict?m.area||null:null};}
+    try{const result=await window.sriReturnIntegrity.commit(client,{p_snapshot:snapshotId,p_expected:expected,p_state:state,p_details:selected,p_hourly_token:token||null},{current,notify:n=>stateMsg('sri33-link-status','Conexão instável. Conferindo publicação novamente ('+n+'/2)…','warning')});window.sriMonitorEvent?.('SUCCESS','PUBLISH_OK','Distribuição');stateMsg('sri33-link-status',window.sriReturnIntegrity.format(result),'success');return result;}catch(e){window.sriMonitorEvent?.('ERROR','PUBLISH_ERROR','Distribuição');stateMsg('sri33-link-status','Publicação não confirmada: '+e.message,'error');throw e;}
   }
-  window.sriSyncOperatorTasks=publishTasks;window.sri33LegacyRefresh=refreshLinks;
+  window.sriCommitOperatorTasks=commitTasks;
+  window.sriSyncOperatorTasks=()=>window.sriRetryDistributionPublication();window.sri33LegacyRefresh=refreshLinks;
 
   function operatorPanel(){
     if($('sri33-mine'))return;
@@ -8073,7 +8066,7 @@ body.sri33-modal-open{overflow:hidden}
 
   // Ao publicar uma nova distribuição, o operador recebe sua carteira atualizada
   // sem reiniciar a sessão, mas nenhuma tratativa em edição é descartada.
-  let operatorRefreshTimer=null,operatorFingerprint='',operatorChecking=false;
+  let operatorRefreshTimer=null,operatorFingerprint='',operatorChecking=false,operatorLastFullAt=0;
   async function refreshReturnWallet(manual=false){
     if(operatorChecking||inProgress||(!manual&&document.hidden)||!document.body.classList.contains('sri33-operator-cloud'))return false;
     if($('sri33-treatment')&&!$('sri33-treatment').hidden)return false;
@@ -8089,10 +8082,10 @@ body.sri33-modal-open{overflow:hidden}
       if(error)throw Error(error.message);
       const fingerprint=[day,count||0,data?.[0]?.id||'',data?.[0]?.updated_at||''].join('|');
       if(epoch!==operatorEpoch||inProgress||!$('sri33-treatment')?.hidden)return false;
-      if(manual||fingerprint!==operatorFingerprint){
+      if(manual||fingerprint!==operatorFingerprint||Date.now()-operatorLastFullAt>=60000){
         const loaded=await safeMine(loadTasks);
-        if(!loaded||epoch!==operatorEpoch)return false;
-        operatorFingerprint=fingerprint;
+        if(!loaded||epoch!==operatorEpoch){operatorFingerprint='';return false;}
+        operatorFingerprint=fingerprint;operatorLastFullAt=Date.now();
         const stamp=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'});
         stateMsg('sri33-mine-status',taskRows.length+' protocolo(s) na carteira · Última atualização: '+stamp,'success');
       }
@@ -8327,12 +8320,12 @@ function installPublishButton(){
   const label=$('sri-unified-publish-status');
   try{
     const ctx=window.sriGetSavedDistributionContext?.();
-    if(!ctx?.snapshotId||!ctx?.revision)throw Error('Carregue e salve a distribuição antes de publicar.');
+    if(!ctx?.snapshotId)throw Error('Carregue a apuração antes de publicar.');
     if(!confirm('Publicar a distribuição salva nas carteiras das contas Supabase? Operadores sem equipe ou com registros legados não conciliados ficarão pendentes.'))return;
     label.textContent='Publicando carteiras no Supabase...';
     const result=await window.sriSyncOperatorTasks?.(ctx.snapshotId,ctx.revision);
     if(!result)throw Error('Módulo de distribuição não disponível.');
-    label.textContent=`Carteiras publicadas: ${Number(result.published)||0} protocolos. Pendentes de conciliação: ${Number(result.unlinked)||0}.`;
+    label.textContent=window.sriReturnIntegrity.format(result);
   }catch(e){label.textContent='Falha na publicação: '+(e?.message||String(e));}
  });
 }
@@ -8540,7 +8533,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-connection-status.js?v=20261123"></script>
 <script defer src="/assets/sri-mobile-navigation.js?v=20261202-12"></script>
 <script defer src="/assets/sri-integrated-improvements.js?v=20261130-01"></script>
-<script src="/assets/sri-cloud-treatments.js?v=20261202-09"></script>
+<script src="/assets/sri-cloud-treatments.js?v=20261207-hotfix-r2"></script>
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261125-03"></script>
 <script defer src="/assets/sri-pacote03.js?v=20261203-v4b"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">

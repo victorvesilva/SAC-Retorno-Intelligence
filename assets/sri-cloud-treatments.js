@@ -8,7 +8,7 @@ window.sriCloudTreatment=(id)=>{const snapshot=window.sriGetSavedDistributionCon
 window.sriCloudTreatmentReset=()=>{epoch++;refreshQueued=false;map.clear();scope='';actor=null;actorRole=null;client=null;request=null;reviewRows=[];$('sri-reconcile-panel')?.remove();$('sri-cloud-treatment-toolbar')?.remove();$('sri-treatment-details')?.remove();};
 async function auth(){const c=await window.sriGetSupabaseClient?.();if(!c)return null;const {data,error}=await c.auth.getUser();if(error||!data?.user)return null;const p=await c.from('profiles').select('role').eq('id',data.user.id).single();if(p.error||!roles.includes(p.data?.role))return null;return {client:c,id:data.user.id,role:p.data.role}}
 window.sriTreatmentDetailsCell=id=>{
- const task=window.sriCloudTreatment(id);if(!task)return '—';
+ const task=window.sriCloudTreatment(id);if(!task){const c=window.sriGetSavedDistributionContext?.();return c?.snapshotId&&!c.publication?.confirmed?'Publicação a conferir':'—';}
  if(!task.is_special&&(!task.treatment_status||task.treatment_status==='SEM STATUS'))return 'Sem tratativa';
  return '<button type="button" class="v20-button secondary sri-treatment-details-button" data-sri-treatment-details="'+h(id)+'">'+(task.is_special?'<span class="sri-special-badge">Caso sensível</span>':'Ver observação')+'</button>';
 };
@@ -62,7 +62,7 @@ async function refresh(){
  try{
   const rows=[];
   for(let from=0;;from+=500){
-   const q=await queryClient.from('daily_operator_tasks').select('id,protocol_number,treatment_status,updated_at,operator_user_id,source_status,is_special').eq('snapshot_id',snapshot).eq('active',true).order('id').range(from,from+499);
+   const q=await queryClient.from('daily_operator_tasks').select('id,protocol_number,treatment_status,updated_at,operator_user_id,source_status,is_special').eq('snapshot_id',snapshot).or('active.eq.true,work_status.eq.completed_in_tool').order('id').range(from,from+499);
    if(!current()){refreshQueued=Boolean(actor);return;}
    if(q.error)throw Error(q.error.message);
    rows.push(...(q.data||[]));if((q.data||[]).length<500)break;
@@ -74,7 +74,7 @@ async function refresh(){
   const dialog=$('sri-treatment-details'),protocol=dialog?.open?dialog.dataset.protocol:null;
   const detailsChanged=protocol&&JSON.stringify(map.get(protocol))!==JSON.stringify(next.get(protocol));
   map=next;scope=snapshot;
-  if(changed)window.sriRefreshStatusViews?.();
+  if(changed)window.sriRefreshStatusViews?.();void window.sriRefreshReturnPublication?.();
   if(detailsChanged){if(next.has(protocol))void showDetails(protocol,true);else dialog.close();}
   const info=$('sri-cloud-treatment-info');if(info)info.textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'})+' · atualização automática a cada 15 s';
  }catch(e){
