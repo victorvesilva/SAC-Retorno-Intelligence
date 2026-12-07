@@ -1,0 +1,141 @@
+/* Central de Relatórios 2.0: isolated responsive UI; never styles exported documents. */
+@media screen {
+html body .v5-app #reports.sri-reports-v2{container-type:inline-size;--r2-ink:var(--ds-text,#183456);--r2-muted:var(--ds-muted,#637994);--r2-line:var(--ds-border,#dbe5f0);--r2-surface:var(--ds-surface,#fff);--r2-soft:var(--ds-subtle,#f4f7fc);--r2-blue:#0b45b7}
+html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs{margin:0 0 20px!important;gap:10px!important}
+html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button{min-height:46px!important;border-radius:10px!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-operation:not(.sri-layout-panel-hidden){display:grid!important;grid-template-columns:minmax(235px,27%) minmax(0,1fr);align-items:start;gap:16px;min-width:0}
+html body .v5-app #reports.sri-reports-v2 :is(#sri-report-tabs,#sri-report-unified-choice,#sri-ra-report-tabs,.sri-r2-native-picker){display:none!important}
+#reports.sri-reports-v2 .sri-r2-library{grid-column:1;grid-row:1;min-width:0;border:1px solid var(--r2-line);border-radius:14px;padding:15px;background:var(--r2-surface);box-shadow:0 4px 16px #0b326a08}
+#reports.sri-reports-v2 .sri-r2-library-head,#reports.sri-reports-v2 .sri-r2-panel-heading{display:flex;align-items:center;gap:8px;min-width:0;margin:0 0 10px}
+#reports.sri-reports-v2 :is(.sri-r2-library-head,.sri-r2-panel-heading) h3{font-size:15px!important;line-height:1.25;margin:0!important;color:var(--r2-ink)!important;font-weight:750}
+#reports.sri-reports-v2 .sri-r2-step{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;background:#eaf1fd;color:#154ca4;border-radius:8px;font-size:11px;font-weight:800}
+#reports.sri-reports-v2 .sri-r2-sub{font-size:12px;line-height:1.5;margin:0 0 14px;color:var(--r2-muted)}
+#reports.sri-reports-v2 .sri-r2-search{display:block;width:100%;min-width:0;min-height:42px;box-sizing:border-box;border:1px solid var(--r2-line);border-radius:9px;padding:9px 11px;background:var(--r2-surface);color:var(--r2-ink);font-size:12px}
+#reports.sri-reports-v2 .sri-r2-library-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;margin:10px 0}
+#reports.sri-reports-v2 .sri-r2-count{font-size:11px;color:var(--r2-muted)}
+#reports.sri-reports-v2 :is(.sri-r2-fav-toggle,.sri-r2-chip){border:1px solid var(--r2-line);background:var(--r2-surface);color:var(--r2-ink);padding:6px 9px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:650;line-height:1.35}
+#reports.sri-reports-v2 :is(.sri-r2-fav-toggle,.sri-r2-chip)[aria-pressed=true]{background:#e9f1fe;color:#12499d;border-color:#b7cff1}
+#reports.sri-reports-v2 .sri-r2-groups{display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--r2-line);padding:0 0 12px;margin:0 0 12px}
+#reports.sri-reports-v2 .sri-r2-cards{display:grid;grid-template-columns:1fr;gap:7px;max-height:650px;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding:2px 4px 2px 2px}
+#reports.sri-reports-v2 .sri-r2-card{display:flex;align-items:center;gap:2px;min-width:0;border:1px solid var(--r2-line);border-radius:10px;background:var(--r2-surface);transition:background .15s,border-color .15s}
+#reports.sri-reports-v2 .sri-r2-card:hover{border-color:#a4bde4;background:var(--r2-soft)}
+#reports.sri-reports-v2 .sri-r2-card.sri-r2-selected{border-color:#0b45b7;box-shadow:inset 3px 0 #0b45b7;background:#edf4ff}
+#reports.sri-reports-v2 .sri-r2-pick{display:flex;align-items:center;gap:9px;flex:1;min-width:0;padding:10px 6px 10px 10px;border:0;background:transparent;color:var(--r2-ink);cursor:pointer;text-align:left}
+#reports.sri-reports-v2 .sri-r2-icon{display:flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;background:#e8f0fd;border-radius:8px;color:#154ca4}
+#reports.sri-reports-v2 .sri-r2-icon svg{width:18px;height:18px}
+#reports.sri-reports-v2 .sri-r2-card-label{min-width:0;display:flex;flex-direction:column;gap:3px}
+#reports.sri-reports-v2 .sri-r2-card-label strong{font-size:12px;font-weight:750;color:var(--r2-ink);line-height:1.35;overflow-wrap:anywhere}
+#reports.sri-reports-v2 .sri-r2-card-label small{font-size:10.5px;color:var(--r2-muted);line-height:1.35;overflow-wrap:anywhere}
+#reports.sri-reports-v2 .sri-r2-star{flex:0 0 26px;min-width:26px;height:32px;margin:0 4px 0 0;border:0;background:transparent;color:var(--r2-muted);font-size:18px;cursor:pointer}
+#reports.sri-reports-v2 .sri-r2-star[aria-pressed=true]{color:#b37b0c}
+#reports.sri-reports-v2 .sri-r2-disabled{opacity:.55}
+#reports.sri-reports-v2 .sri-r2-disabled button{cursor:not-allowed}
+#reports.sri-reports-v2 .sri-r2-empty{padding:12px;font-size:12px;color:var(--r2-muted)}
+#reports.sri-reports-v2 :is(.sri-r2-workspace,.sri-r2-reanalise>.sri-r2-split){grid-column:2;grid-row:1;min-width:0}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-native:not(.sri-p03-presenting){padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+#reports.sri-reports-v2 .sri-r2-split{display:grid;grid-template-columns:minmax(210px,34%) minmax(0,1fr);gap:14px;align-items:start;min-width:0}
+#reports.sri-reports-v2 :is(.sri-r2-config,.sri-r2-preview){min-width:0;background:var(--r2-surface);border:1px solid var(--r2-line);border-radius:14px;padding:15px;box-sizing:border-box;box-shadow:0 4px 16px #0b326a08}
+#reports.sri-reports-v2 .sri-r2-config{display:flex;flex-direction:column;gap:12px}
+#reports.sri-reports-v2 .sri-r2-config>.sri-r2-panel-heading{margin-bottom:0}
+#reports.sri-reports-v2 .sri-r2-selected-title{display:grid;gap:5px;background:var(--r2-soft);border:1px solid var(--r2-line);border-radius:9px;padding:12px}
+#reports.sri-reports-v2 .sri-r2-selected-title :is(small,span){font-size:11px;line-height:1.4;color:var(--r2-muted)}
+#reports.sri-reports-v2 .sri-r2-selected-title strong{font-size:14px;color:var(--r2-ink);line-height:1.4;overflow-wrap:anywhere}
+#reports.sri-reports-v2 .sri-r2-native-context{font-size:11px!important;color:var(--r2-muted)!important;margin:0!important}
+#reports.sri-reports-v2 h3.sri-r2-native-context{display:none!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-config :is(.sri-pack-controls,.ra-rpt-filters,.sri-report-reference-grid){display:grid!important;grid-template-columns:1fr!important;gap:9px!important;margin:0!important;min-width:0}
+#reports.sri-reports-v2 .sri-r2-config :is(label,input,select,button){min-width:0;max-width:100%}
+#reports.sri-reports-v2 .sri-r2-config :is(input,select){width:100%;box-sizing:border-box}
+#reports.sri-reports-v2 .sri-r2-config :is(.v55-right-panel,.ra-rpt-config>section){margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+#reports.sri-reports-v2 .sri-r2-config :is(.v55-section-title,section>h4:first-child){display:none!important}
+#reports.sri-reports-v2 .sri-r2-config .v55-runbar{display:flex!important;flex-direction:column;align-items:stretch;gap:8px;margin:0!important}
+#reports.sri-reports-v2 .sri-r2-config :is(.v55-runbar p,.ra-rpt-note,.v55-note){font-size:11px!important;line-height:1.55;color:var(--r2-muted)!important}
+#reports.sri-reports-v2 .sri-r2-export-actions{display:grid;gap:8px}
+#reports.sri-reports-v2 .sri-r2-export-actions>.sri-p03-report-tools{display:grid!important;gap:7px;margin:0!important}
+#reports.sri-reports-v2 .sri-r2-config .ra-rpt-actions{display:grid;grid-template-columns:1fr;gap:7px}
+#reports.sri-reports-v2 .sri-r2-config button{white-space:normal;line-height:1.4}
+#reports.sri-reports-v2 .sri-r2-advanced{border:1px solid var(--r2-line);border-radius:9px;padding:10px;background:var(--r2-soft)}
+#reports.sri-reports-v2 .sri-r2-advanced>summary{font-size:12px;cursor:pointer;font-weight:700;color:var(--r2-ink)}
+#reports.sri-reports-v2 .sri-r2-advanced[open]>summary{margin-bottom:12px}
+#reports.sri-reports-v2 .sri-r2-preview{min-height:240px;overflow:hidden}
+#reports.sri-reports-v2 .sri-r2-preview :is(.ra-rpt-kpis,.v20-grid,.sri-p03-preview-grid){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr))!important;gap:8px!important}
+#reports.sri-reports-v2 .sri-r2-preview :is(.ra-rpt-section,.ra-rpt-summary){margin:10px 0!important;padding:12px!important}
+#reports.sri-reports-v2 .sri-r2-preview :is(.ra-rpt-table,.sri-p03-report-table){max-width:100%;overflow:auto}
+#reports.sri-reports-v2 .sri-r2-preview :is(.sri-clarity-results,.sri-pack-controls){display:flex;flex-wrap:wrap;gap:7px}
+#reports.sri-reports-v2 .sri-r2-preview [role=status]{overflow-wrap:anywhere}
+#reports.sri-reports-v2 :is(button,input,select,summary):focus-visible{outline:2px solid #1d6bca;outline-offset:2px}
+html[data-sri-theme=dark] #reports.sri-reports-v2 .sri-r2-card.sri-r2-selected{background:#233c63}
+html[data-sri-theme=dark] #reports.sri-reports-v2 :is(.sri-r2-chip,.sri-r2-fav-toggle)[aria-pressed=true]{background:#233c63;color:#dbeaff}
+@container (max-width:1000px){#reports.sri-reports-v2 .sri-r2-split{grid-template-columns:minmax(0,1fr)}#reports.sri-reports-v2 .sri-r2-config :is(.sri-pack-controls,.ra-rpt-filters,.sri-report-reference-grid){grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important}}
+@container (max-width:700px){html body .v5-app #reports.sri-reports-v2 .sri-r2-operation:not(.sri-layout-panel-hidden){grid-template-columns:minmax(0,1fr)}#reports.sri-reports-v2 :is(.sri-r2-workspace,.sri-r2-reanalise>.sri-r2-split){grid-column:1;grid-row:2}#reports.sri-reports-v2 .sri-r2-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));max-height:340px}#reports.sri-reports-v2 .sri-r2-split{grid-template-columns:1fr}}
+@media(max-width:650px){html body .v5-app #reports.sri-reports-v2 .sri-r2-operation:not(.sri-layout-panel-hidden){grid-template-columns:1fr!important}#reports.sri-reports-v2 :is(.sri-r2-workspace,.sri-r2-reanalise>.sri-r2-split){grid-column:1;grid-row:2}#reports.sri-reports-v2 .sri-r2-split{grid-template-columns:1fr!important}}
+@media(prefers-reduced-motion:reduce){#reports.sri-reports-v2 .sri-r2-card{transition:none}}
+}
+
+/* Refinamento do cabeçalho conforme o protótipo aprovado. */
+@media screen{
+html body .v5-app #reports.sri-reports-v2>.v20-module-tabs{display:none!important;visibility:hidden!important}
+html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:4px!important;gap:6px!important;
+ margin:0 0 12px!important;border:1px solid var(--r2-line)!important;border-radius:10px!important;background:var(--r2-surface)!important;box-shadow:none!important
+}
+html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button{
+ min-height:38px!important;min-width:0!important;padding:8px 12px!important;border:0!important;border-radius:7px!important;
+ font-size:13px!important;font-weight:650!important;box-shadow:none!important;background:transparent!important;color:var(--r2-ink)!important
+}
+html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button[aria-selected=true]{
+ background:#0b45b7!important;color:white!important;box-shadow:none!important;font-weight:750!important
+}
+#reports.sri-reports-v2 .sri-r2-overview{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0}
+#reports.sri-reports-v2 .sri-r2-overview-card{display:flex;align-items:center;gap:12px;min-width:0;background:var(--r2-surface);border:1px solid var(--r2-line);border-radius:11px;padding:13px 15px}
+#reports.sri-reports-v2 .sri-r2-overview-icon{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;background:#e8f0fd;color:#1755aa;border-radius:9px}
+#reports.sri-reports-v2 .sri-r2-overview-icon svg{width:20px;height:20px}
+#reports.sri-reports-v2 .sri-r2-overview-icon.sri-r2-overview-star{color:#b37b0c;background:#fff4dc;font-size:26px}
+#reports.sri-reports-v2 .sri-r2-overview-copy{display:grid;gap:4px;min-width:0}
+#reports.sri-reports-v2 .sri-r2-overview-copy small{font-size:12px;color:var(--r2-muted);line-height:1.3}
+#reports.sri-reports-v2 .sri-r2-overview-copy strong{font-size:21px;font-weight:750;line-height:1.2;color:var(--r2-ink);overflow-wrap:anywhere}
+#reports.sri-reports-v2 .sri-r2-overview-card:last-child strong{font-size:14px}
+#reports.sri-reports-v2 .sri-r2-library{grid-row:2}
+#reports.sri-reports-v2 :is(.sri-r2-workspace,.sri-r2-reanalise>.sri-r2-split){grid-row:2}
+@container (max-width:700px){
+ #reports.sri-reports-v2 .sri-r2-overview{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #reports.sri-reports-v2 .sri-r2-overview-card{display:grid;gap:6px;padding:10px}
+ #reports.sri-reports-v2 :is(.sri-r2-workspace,.sri-r2-reanalise>.sri-r2-split){grid-row:3}
+}
+@media(max-width:650px){
+ #reports.sri-reports-v2 .sri-r2-overview{gap:5px}
+ #reports.sri-reports-v2 .sri-r2-overview-copy small{font-size:10px}
+ #reports.sri-reports-v2 .sri-r2-overview-card:last-child strong{font-size:12px}
+ #reports.sri-reports-v2 :is(.sri-r2-workspace,.sri-r2-reanalise>.sri-r2-split){grid-row:3}
+}
+}
+
+/* R3 — respect the shared filter state and the application's design-system tokens. */
+@media screen{
+/* The common toggle already maintains state; these rules must win over forced grid layouts. */
+html body .v5-app #reports.sri-reports-v2 :is(.ra-rpt-filters,.sri-pack-controls,.sri-p03-report-tools,.v20-controls,.sri-report-reference-grid):is(.sri-filter-collapsed,[data-sri-filter-collapsed]),
+html body .v5-app #reports.sri-reports-v2 .sri-r2-config :is(.ra-rpt-filters,.sri-pack-controls,.sri-report-reference-grid):is(.sri-filter-collapsed,[data-sri-filter-collapsed]){display:none!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-config .ra-rpt-filters:not(.sri-r2-extra-filters)[data-sri-filter-collapsed]+.sri-r2-advanced{display:none!important}
+html body .v5-app #reports.sri-reports-v2{--r2-blue:var(--ds-brand);--r2-ink:var(--ds-text);--r2-muted:var(--ds-muted);--r2-line:var(--ds-border);--r2-surface:var(--ds-surface);--r2-soft:var(--ds-subtle)}
+html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs{gap:8px!important;padding:8px!important;border-radius:var(--ds-radius)!important}
+html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button{min-height:var(--ds-control)!important;background:var(--ds-subtle)!important;color:var(--ds-link)!important;border:1px solid var(--ds-border)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)!important}
+html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button[aria-selected=true]{background:var(--ds-brand)!important;color:var(--ds-on-brand)!important;border-color:var(--ds-brand)!important;box-shadow:inset 0 -3px var(--ds-accent)!important}
+html body .v5-app #reports.sri-reports-v2 :is(.sri-r2-chip,.sri-r2-fav-toggle,.sri-filter-toggle){min-height:32px;border:1px solid var(--ds-border)!important;border-radius:var(--ds-radius-sm)!important;background:var(--ds-surface)!important;color:var(--ds-link)!important;font-size:var(--ds-text-xs)!important;font-weight:600!important;padding:6px 9px!important;box-shadow:none!important}
+html body .v5-app #reports.sri-reports-v2 :is(.sri-r2-chip,.sri-r2-fav-toggle)[aria-pressed=true]{background:var(--ds-selected)!important;border-color:var(--ds-link)!important;color:var(--ds-link)!important}
+html body .v5-app #reports.sri-reports-v2 :is(.sri-r2-chip,.sri-r2-fav-toggle,.sri-filter-toggle):hover:not(:disabled){background:var(--ds-selected)!important}
+html body .v5-app #reports.sri-reports-v2 :is(.sri-r2-library,.sri-r2-config,.sri-r2-preview,.sri-r2-overview-card){border-radius:var(--ds-radius)!important;background:var(--ds-surface)!important;border-color:var(--ds-border)!important;box-shadow:var(--ds-shadow)!important}
+html body .v5-app #reports.sri-reports-v2 :is(.sri-r2-card,.sri-r2-selected-title,.sri-r2-advanced,.sri-r2-search){border-radius:var(--ds-radius-sm)!important;border-color:var(--ds-border)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-card.sri-r2-selected{background:var(--ds-selected)!important;border-color:var(--ds-link)!important;box-shadow:inset 3px 0 var(--ds-brand)!important}
+html body .v5-app #reports.sri-reports-v2 :is(.sri-r2-step,.sri-r2-icon,.sri-r2-overview-icon){background:var(--ds-selected)!important;color:var(--ds-link)!important;border-radius:var(--ds-radius-sm)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-overview-icon.sri-r2-overview-star{background:var(--ds-medium-bg)!important;color:var(--ds-medium)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-star[aria-pressed=true]{color:var(--ds-medium)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-search{min-height:var(--ds-control)!important;font-size:var(--ds-text-sm)!important;background:var(--ds-surface)!important;color:var(--ds-text)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-config :is(button.btn-primary,#v55-generate,#ra-report-print):not(:disabled){background:var(--ds-brand)!important;color:var(--ds-on-brand)!important;border-color:var(--ds-brand)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-config :is(button.btn-ghost,button.v20-button.secondary):not(:disabled){background:var(--ds-surface)!important;color:var(--ds-link)!important;border:1px solid var(--ds-border)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-config :is(button.btn-ghost,button.v20-button.secondary):hover:not(:disabled){background:var(--ds-selected)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-config :is(button.btn,button.v20-button){min-height:var(--ds-control)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)!important;font-weight:600!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-config :is(button.btn,button.v20-button):disabled{background:var(--ds-disabled)!important;color:var(--ds-disabled-text)!important;border-color:var(--ds-border)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-preview .ra-rpt-summary{background:var(--ds-brand)!important;color:var(--ds-on-brand)!important;border-bottom:3px solid var(--ds-accent)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-preview :is(.ra-rpt-kpis>div,.sri-p03-preview-grid>div){background:var(--ds-subtle)!important;border-color:var(--ds-border)!important;border-left-color:var(--ds-brand)!important;border-radius:var(--ds-radius-sm)!important}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-preview :is(.ra-rpt-kpis strong,.v20-stat b){color:var(--ds-link)!important}
+html body .v5-app #reports.sri-reports-v2 :is(button,input,select,summary):focus-visible{outline:2px solid var(--ds-focus)!important;outline-offset:2px}
+}
