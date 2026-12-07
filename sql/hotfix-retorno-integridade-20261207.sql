@@ -41,7 +41,7 @@ BEGIN
   NEW.area_name:=coalesce(nullif(btrim(NEW.area_name),''),prior.area_name);
  END IF;
  RETURN NEW;
-END $function$
+END; $function$;
 
 CREATE OR REPLACE FUNCTION private.sri_p03_preserve_open_tasks(p_snapshot uuid, p_day date, p_shift text, p_scope_team uuid, p_revision bigint)
  RETURNS integer
@@ -102,7 +102,7 @@ BEGIN
     jsonb_build_object('day',p_day,'shift',p_shift,'carried',v_count,'revision',p_revision));
  END IF;
  RETURN v_count;
-END $function$
+END; $function$;
 
 CREATE OR REPLACE FUNCTION public.publish_general_operator_tasks(p_snapshot uuid, p_revision bigint, p_details jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
@@ -221,7 +221,7 @@ BEGIN
   jsonb_build_object('revision',v_revision,'published',v_published,'prior_revision_removed',v_changed));
  RETURN jsonb_build_object('published',v_published,'unlinked',0,'revision',v_revision);
 END;
-$function$
+$function$;
 
 -- Somente agregados do snapshot autorizado, sem expor dados de outros operadores.
 CREATE OR REPLACE FUNCTION private.sri_return_publication_state(p_snapshot uuid)
