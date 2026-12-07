@@ -171,7 +171,7 @@ function reportCatalog(){
  if(select.value!==selected.key)select.value=selected.key;
  for(const [key,panel] of Object.entries(panels))if(panel)togglePanel(panel,key!==source);
  if(!root.classList.contains('active')||!window.sac20ActorId?.()){lastReportPanel=null;lastReportChoice='';lastReportActor='';return;}
- if(selectedOp==='reanalise'){lastReportPanel=null;lastReportChoice='';lastReportActor='';window.sriRaReportsMount?.(ra);return;}
+ if(selectedOp==='reanalise'){const actor=window.sac20ActorId?.()||'';const refresh=lastReportPanel!==ra||lastReportActor!==actor;lastReportPanel=ra;lastReportChoice='reanalise';lastReportActor=actor;window.sriRaReportsMount?.(ra,{refresh});return;}
  if(source==='catalog'&&catalog){const actor=window.sac20ActorId?.()||'';if(catalogActor!==actor||!$('v20-report-type')){if(typeof window.sriUnifiedReportCatalog?.render==='function'){try{window.sriUnifiedReportCatalog.render();catalogActor=actor;}catch(e){catalog.textContent='Consulta indisponível para este perfil.';return;}}}}
  const control=source==='period'?$('sri-p03-report-kind'):source==='catalog'?$('v20-report-type'):null;
  if(root.dataset.reportApply==='true'&&panels[source]){
