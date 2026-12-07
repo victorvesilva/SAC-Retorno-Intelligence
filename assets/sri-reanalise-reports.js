@@ -14,7 +14,7 @@ const titles={gerencial:'Gerencial SAC Reanálise',produtividade:'Produtividade 
 const descriptions={gerencial:'Carteira, pendências, tratativas e percentual',produtividade:'Produção, carteira e tempo médio por operador',procedencias:'Áreas responsáveis e participação',improcedencias:'Logins SIGO e justificativas',criticidade:'Pendências por faixa e vencimento',horario:'Aberturas e tratativas por hora',distribuicao:'Atribuições e movimentações',importacoes:'Extrações, novos, atualizados e conflitos',fechamento:'Consolidado de atividade por dia',completo:'Todos os relatórios no mesmo documento'};
 const kinds=Object.keys(titles).filter(k=>k!=='completo');
 const allowed=new Set(['admin','manager','supervisor','assistant']);
-let model=null,data=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map();
+let model=null,data=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map(),loadTimer=null,loading=false;
 const reportViews=[['period','Gerencial',['gerencial','completo']],['productivity','Produtividade',['produtividade','horario']],['critical','SLA e criticidade',['criticidade']],['movements','Movimentações',['distribuicao','importacoes']],['quality','Qualidade',['procedencias','improcedencias']]];
 const viewSelections={period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias'};
 const inPeriod=(v,f)=>{const d=day(v);return !!d&&(!f.from||d>=f.from)&&(!f.to||d<=f.to)};
@@ -72,7 +72,7 @@ async function paged(c,table,cols,key){
 function status(msg){const el=$('ra-report-message');if(el)el.textContent=msg}
 function setActions(ok){for(const id of ['ra-report-print','ra-report-xlsx'])if($(id))$(id).disabled=!ok}
 function reset(){
- epoch++;request++;model=null;data=null;
+ epoch++;request++;clearTimeout(loadTimer);loadTimer=null;loading=false;model=null;data=null;
  if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias'});pagesByTable.clear();
 }
 function fieldOptions(id,items,label){
@@ -107,16 +107,25 @@ function paint(){
  const k=$('ra-report-kind').value;
  $('ra-report-preview').innerHTML='<div class="ra-rpt-summary"><strong>'+esc(titles[k])+'</strong><small>'+esc(model.label)+'</small><small>'+esc(model.scopeNote)+'</small></div>'+visibleSections(model,k).map(s=>sectionHTML(s,true)).join('');
  $('ra-report-preview').querySelectorAll('[data-rpt-page]').forEach(b=>b.onclick=()=>{pagesByTable.set(b.dataset.rptPage,Number(b.dataset.page));paint()});
- status('Prévia atualizada. Dados consultados em '+local(data.loadedAt)+'.');setActions(true);
+ status('Fonte: Supabase · Prévia atualizada em '+local(data.loadedAt)+'. '+(data.rows.length?'Consulta concluída; tabelas sem registros indicam ausência no recorte.':'Nenhum protocolo autorizado encontrado na base.'));setActions(true);
+}
+function queueLoad(delay=180){
+ clearTimeout(loadTimer);loadTimer=null;++request;loading=false;model=null;data=null;setActions(false);
+ $('ra-report-preview')?.replaceChildren();
+ const f=readFilters();
+ if(f.from&&f.to&&f.from>f.to){status('A data inicial deve ser anterior ou igual à final.');const b=$('ra-report-refresh');if(b)b.disabled=false;return;}
+ status('Consultando o Supabase…');const button=$('ra-report-refresh');if(button)button.disabled=true;
+ const session=epoch;loadTimer=setTimeout(()=>{loadTimer=null;if(session===epoch&&host?.isConnected)void load();},delay);
 }
 async function load(){
- const seq=++request,session=epoch;model=null;data=null;setActions(false);
+ clearTimeout(loadTimer);loadTimer=null;
+ const seq=++request,session=epoch;model=null;data=null;loading=true;setActions(false);
  const button=$('ra-report-refresh');if(button)button.disabled=true;
  $('ra-report-preview')?.replaceChildren();status('Consultando os dados autorizados…');
  try{
   const c=await window.sriGetSupabaseClient();const auth=await c.auth.getUser();if(auth.error||!auth.data?.user)throw Error('Sessão não autenticada.');
   const p=await c.from('profiles').select('id,role').eq('id',auth.data.user.id).single();
-  if(p.error||!allowed.has(p.data?.role))throw Error('Relatórios exclusivos dos perfis de gestão.');
+  if(p.error)throw Error('Não foi possível validar o perfil: '+p.error.message);if(!allowed.has(p.data?.role))throw Error('Relatórios exclusivos dos perfis de gestão.');
   const [rows,events,imports,areas,profiles]=await Promise.all([
    paged(c,'sri_ra_protocols','protocol,source,opened_at,deadline_at,assigned_to,assigned_at,treated_by,treated_at,treated_age_seconds,origin_login,outcome,area_code,observation','protocol'),
    paged(c,'sri_ra_events','id,protocol,actor,at,action,detail','id'),
@@ -133,8 +142,8 @@ async function load(){
   fieldOptions('ra-report-supervisor',profiles.filter(p=>supervisors.has(p.id)).sort((a,b)=>a.full_name.localeCompare(b.full_name,'pt-BR')).map(p=>[p.id,p.full_name]),'Todos');
   data={rows,events,imports,areas,profiles,loadedAt:new Date().toISOString()};
   paint();
- }catch(e){if(seq===request&&session===epoch)status(String(e?.message||e))}
- finally{if(seq===request&&session===epoch&&button?.isConnected)button.disabled=false}
+ }catch(e){if(seq===request&&session===epoch){model=null;data=null;setActions(false);status('Falha na consulta ao Supabase. '+String(e?.message||e)+' Utilize Consultar dados atualizados para tentar novamente.')}}
+ finally{if(seq===request&&session===epoch){loading=false;if(button?.isConnected)button.disabled=false}}
 }
 function excel(){
  if(!model)return;try{window.sriReportDocument.excel(exportModel(model,$('ra-report-kind').value),'SAC_REANALISE_'+$('ra-report-kind').value+'_'+today()+'.xlsx')}catch(e){status('Erro na exportação: '+e.message)}
@@ -154,7 +163,7 @@ function setView(next){
  const chosen=allowedKinds.includes(viewSelections[next])?viewSelections[next]:allowedKinds[0];
  $('ra-report-kind').value=chosen;host.querySelectorAll('[name="ra-report-choice"]').forEach(b=>{b.checked=b.value===chosen;});
  host.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>{const active=b.dataset.reportView===next;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
- $('ra-report-search').value='';filterCatalog();pagesByTable.clear();paint();syncVisualLibrary();
+ $('ra-report-search').value='';filterCatalog();pagesByTable.clear();syncVisualLibrary();queueLoad();
 }
 function filterCatalog(){const allowed=reportViews.find(x=>x[0]===view)[2],query=norm($('ra-report-search')?.value);let count=0;for(const b of host.querySelectorAll('[name="ra-report-choice"]')){const label=b.closest('label');label.hidden=!allowed.includes(b.value)||!!query&&!norm(label.textContent).includes(query);if(!label.hidden)count++;}if($('ra-report-count'))$('ra-report-count').textContent=count+' opções';}
 function mount(root){
@@ -168,11 +177,11 @@ function mount(root){
  '<p class="ra-rpt-note">Aberturas usam a data de abertura; tratativas e distribuições usam a data do evento. Importações usam somente o período. Carteira e supervisão representam o estado atual.</p>'+
  '<div class="ra-rpt-actions"><button type="button" id="ra-report-all" class="btn btn-ghost">Limpar período</button><button type="button" id="ra-report-print" class="btn btn-primary" disabled>Visualizar PDF</button><button type="button" id="ra-report-xlsx" class="btn btn-ghost" disabled>Exportar Excel</button></div></section></div>'+
  '<p id="ra-report-message" class="ra-rpt-note" role="status">Clique em Consultar dados atualizados.</p><div id="ra-report-preview"></div>';
- root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();paint();syncVisualLibrary()});
+ root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();syncVisualLibrary();queueLoad()});
  root.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.reportView));
  $('sri-ra-report-tabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const bs=[...$('sri-ra-report-tabs').querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?bs.length-1:(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length;bs[n].click();bs[n].focus()};$('ra-report-search').oninput=filterCatalog;
- root.querySelectorAll('.ra-rpt-filters input,.ra-rpt-filters select').forEach(el=>el.onchange=()=>{pagesByTable.clear();paint()});
- $('ra-report-all').onclick=()=>{$('ra-report-from').value=$('ra-report-to').value='';paint()};
+ root.querySelectorAll('.ra-rpt-filters input,.ra-rpt-filters select').forEach(el=>el.onchange=()=>{if(el.id==='ra-report-format')return;pagesByTable.clear();queueLoad()});
+ $('ra-report-all').onclick=()=>{$('ra-report-from').value=$('ra-report-to').value='';pagesByTable.clear();queueLoad()};
  $('ra-report-refresh').onclick=()=>{pagesByTable.clear();load()};$('ra-report-print').onclick=printPDF;$('ra-report-xlsx').onclick=excel;setView(view);
 }
 window.sriRaReportsMount=mount;window.sriRaReportsReset=reset;
