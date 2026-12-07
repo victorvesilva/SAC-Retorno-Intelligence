@@ -1,8 +1,6 @@
 /* Central de Relatórios 2.0: isolated responsive UI; never styles exported documents. */
 @media screen {
 html body .v5-app #reports.sri-reports-v2{container-type:inline-size;--r2-ink:var(--ds-text,#183456);--r2-muted:var(--ds-muted,#637994);--r2-line:var(--ds-border,#dbe5f0);--r2-surface:var(--ds-surface,#fff);--r2-soft:var(--ds-subtle,#f4f7fc);--r2-blue:#0b45b7}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header{background:linear-gradient(110deg,#133b79,#0d50b2)!important;border:0!important;border-radius:14px!important;padding:20px 24px!important;margin-bottom:18px!important}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header :is(h1,h2,h3,strong,p,small,span){color:#fff!important}
 html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs{margin:0 0 20px!important;gap:10px!important}
 html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button{min-height:46px!important;border-radius:10px!important}
 html body .v5-app #reports.sri-reports-v2 .sri-r2-operation:not(.sri-layout-panel-hidden){display:grid!important;grid-template-columns:minmax(235px,27%) minmax(0,1fr);align-items:start;gap:16px;min-width:0}
@@ -75,21 +73,6 @@ html[data-sri-theme=dark] #reports.sri-reports-v2 :is(.sri-r2-chip,.sri-r2-fav-t
 
 /* Refinamento do cabeçalho conforme o protótipo aprovado. */
 @media screen{
-html body .v5-app #reports.sri-reports-v2>.sri-module-header.sri-standard-header{
- display:grid!important;grid-template-columns:40px minmax(0,1fr)!important;align-items:center!important;gap:14px!important;
- padding:16px 20px!important;min-height:0!important;height:auto!important;margin:0 0 12px!important;
- background:#103a79!important;border:0!important;border-radius:12px!important;box-shadow:none!important
-}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header.sri-standard-header>.sri-standard-icon{
- background:transparent!important;color:#fff!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:40px!important;border-radius:0!important
-}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header.sri-standard-header>.sri-standard-icon svg{width:32px!important;height:32px!important;color:#fff!important}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header .sri-standard-intro{display:grid!important;gap:4px!important}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header .sri-standard-category{color:#c3d8fa!important;font-size:10px!important;letter-spacing:.08em!important;line-height:1.3!important;margin:0!important}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header .sri-standard-intro :is(h2,h3){font-size:24px!important;font-weight:750!important;line-height:1.2!important;letter-spacing:-.3px!important;color:#fff!important;margin:0!important}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header .sri-standard-intro p{font-size:13px!important;color:#d4e2f7!important;line-height:1.4!important;margin:0!important}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header .sri-menu-help-button{background:#ffffff20!important;border:1px solid #ffffff55!important;color:white!important;min-height:24px!important;height:24px!important;width:24px!important}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header .sri-menu-help-button :is(svg,span){color:#fff!important}
 html body .v5-app #reports.sri-reports-v2>.v20-module-tabs{display:none!important;visibility:hidden!important}
 html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs{
  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:4px!important;gap:6px!important;
@@ -119,8 +102,6 @@ html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button[aria
  #reports.sri-reports-v2 :is(.sri-r2-workspace,.sri-r2-reanalise>.sri-r2-split){grid-row:3}
 }
 @media(max-width:650px){
- html body .v5-app #reports.sri-reports-v2>.sri-module-header.sri-standard-header{padding:12px!important;gap:8px!important}
- html body .v5-app #reports.sri-reports-v2>.sri-module-header .sri-standard-intro :is(h2,h3){font-size:20px!important}
  #reports.sri-reports-v2 .sri-r2-overview{gap:5px}
  #reports.sri-reports-v2 .sri-r2-overview-copy small{font-size:10px}
  #reports.sri-reports-v2 .sri-r2-overview-card:last-child strong{font-size:12px}
@@ -135,7 +116,6 @@ html body .v5-app #reports.sri-reports-v2 :is(.ra-rpt-filters,.sri-pack-controls
 html body .v5-app #reports.sri-reports-v2 .sri-r2-config :is(.ra-rpt-filters,.sri-pack-controls,.sri-report-reference-grid):is(.sri-filter-collapsed,[data-sri-filter-collapsed]){display:none!important}
 html body .v5-app #reports.sri-reports-v2 .sri-r2-config .ra-rpt-filters:not(.sri-r2-extra-filters)[data-sri-filter-collapsed]+.sri-r2-advanced{display:none!important}
 html body .v5-app #reports.sri-reports-v2{--r2-blue:var(--ds-brand);--r2-ink:var(--ds-text);--r2-muted:var(--ds-muted);--r2-line:var(--ds-border);--r2-surface:var(--ds-surface);--r2-soft:var(--ds-subtle)}
-html body .v5-app #reports.sri-reports-v2>.sri-module-header.sri-standard-header{background:var(--ds-brand-deep)!important;color:var(--ds-on-brand)!important;border-radius:var(--ds-radius)!important}
 html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs{gap:8px!important;padding:8px!important;border-radius:var(--ds-radius)!important}
 html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button{min-height:var(--ds-control)!important;background:var(--ds-subtle)!important;color:var(--ds-link)!important;border:1px solid var(--ds-border)!important;border-radius:var(--ds-radius-sm)!important;font-size:var(--ds-text-sm)!important}
 html body .v5-app #reports.sri-reports-v2 #sri-report-operation-tabs>button[aria-selected=true]{background:var(--ds-brand)!important;color:var(--ds-on-brand)!important;border-color:var(--ds-brand)!important;box-shadow:inset 0 -3px var(--ds-accent)!important}
