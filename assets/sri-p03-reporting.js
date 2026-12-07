@@ -124,7 +124,7 @@ function makeReports(root){
  window.sriP03OpenAudit=async item=>{if(!item?.audit_id||!item.audit_at)return;from.value=to.value=new Date(item.audit_at).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});kind.value='audit';team.value=operator.value=base.value=area.value=protocol.value='';compareFrom.value=compareTo.value='';selectedDay=selectedStatus='';linkedAudit=item.audit_id;window.switchTab?.('reports');window.sriShowReportSection?.('period');await load();panel.scrollIntoView({behavior:'smooth'});};
  const invalidate=()=>{linkedAudit=null;++request;rows=[];other=[];loaded=false;selectedDay=selectedStatus='';page=0;render();};
  const queueLoad=()=>{clearTimeout(loadTimer);invalidate();status.textContent='Consultando Supabase…';const session=epoch;loadTimer=setTimeout(()=>{loadTimer=null;if(session===epoch&&panel.isConnected)void load();},180);};
- panel.addEventListener('sri-report-activate',queueLoad);
+ panel.addEventListener('sri-report-activate',()=>{if(!linkedAudit)queueLoad();});
  for(const input of [from,to,compareFrom,compareTo])input.onchange=queueLoad;
  for(const input of [team,operator,base,area,protocol])input.oninput=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();};kind.onchange=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();readFavorite();};
  for(const format of ['csv','xlsx','pdf'])button(paging,format==='pdf'?'Visualizar PDF':'Exportar '+(format==='xlsx'?'Excel':format.toUpperCase()),async()=>{
