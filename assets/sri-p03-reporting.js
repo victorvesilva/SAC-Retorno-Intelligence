@@ -73,13 +73,15 @@ function makeReports(root){
  node('p','Protocolos trabalhados: protocolos distintos com tratativa registrada no período. Concluídos: última tratativa concluída na ferramenta, descontando reabertura posterior no recorte. Meta diária: concluídos ÷ protocolos distintos trabalhados no mesmo dia × 100. Eventos contam cada atuação. Atribuídos contam protocolos distintos das carteiras publicadas. Importações, revisões e reaberturas contam seus próprios registros. Números por equipe/operador podem se sobrepor e não devem ser somados como protocolos globais. Dados sem contexto histórico aparecem como não registrados.',explanation);
  const graph=node('div',null,panel);graph.className='sri-p03-report-chart';graph.setAttribute('aria-label','Evolução e composição do recorte');
  const output=node('div',null,panel);output.className='sri-p03-report-table';const paging=node('div',null,panel);paging.className='sri-pack-controls';
- let rows=[],other=[],goals=[],request=0,page=0,exportRows=[],columns=[],loaded=false,selectedDay='',selectedStatus='',favoriteScope='',linkedAudit=null;
+ let rows=[],other=[],goals=[],request=0,page=0,exportRows=[],columns=[],loaded=false,selectedDay='',selectedStatus='',favoriteScope='',linkedAudit=null,loadTimer=null,queryMessage='Aguardando consulta ao Supabase.',loadedAt=null;const exportButtons=[];
  const criteria=()=>({team:team.value.trim(),operator:operator.value.trim(),base:base.value.trim(),area:area.value.trim(),protocol:protocol.value.trim()});
  const scoped=raw=>filter(raw,criteria()).filter(r=>(!selectedDay||r.day===selectedDay)&&(!selectedStatus||r.status===selectedStatus)&&(!linkedAudit||r.kind==='movement'&&String(r.id)===String(linkedAudit)));
  function card(label,value){const el=node('div',null,stats);el.className='v20-stat';node('span',label,el);node('b',String(value),el);}
  function render(){
   goalScope.closest('label').hidden=kind.value!=='goals';
   const list=scoped(rows),totals=summary(list);stats.replaceChildren();comparison.replaceChildren();graph.replaceChildren();output.replaceChildren();
+  for(const b of exportButtons)b.disabled=!loaded;
+  if(!loaded){exportRows=[];columns=[];prev.disabled=next.disabled=true;status.textContent=queryMessage;return;}
   card('Protocolos atribuídos',totals.assigned);card('Protocolos trabalhados',totals.treated);card('Concluídos na ferramenta',totals.conclusions);card('Eventos de tratativa',totals.events);card('Conciliações',totals.reconciliations);card('Reaberturas',totals.reopens);
   if(other.length&&!selectedDay&&!selectedStatus){const prior=summary(filter(other,criteria()));table(comparison,[['label','Indicador'],['a','Período principal'],['b','Comparativo'],['delta','Variação absoluta']],
    [['Atribuídos','assigned'],['Trabalhados','treated'],['Concluídos','conclusions'],['Reaberturas','reopens']].map(([label,key])=>({label,a:totals[key],b:prior[key],delta:totals[key]-prior[key]})));node('p','Comparação usa os mesmos critérios. Períodos podem ter durações diferentes, informadas nas datas; valores são absolutos.',comparison);}
@@ -99,7 +101,7 @@ function makeReports(root){
     [['at','Data/hora'],['protocol','Protocolo'],['kind','Tipo de registro'],['team','Equipe'],['operator','Responsável'],['base','Base'],['area','Área'],['action','Ação'],['previous','Anterior'],['status','Status/novo valor'],['source_status','Status SIGO observado'],['decision','Decisão'],['justification','Justificativa']];
   }
   const pages=Math.max(1,Math.ceil(exportRows.length/100));page=Math.min(page,pages-1);prev.disabled=page===0;next.disabled=page>=pages-1;
-  table(output,columns,exportRows.slice(page*100,page*100+100));status.textContent=loaded?(exportRows.length?exportRows.length+' linhas · página '+(page+1)+'/'+pages:'Não há registros armazenados para este recorte.'):'Selecione o período e clique em Consultar.';
+  table(output,columns,exportRows.slice(page*100,page*100+100));status.textContent='Fonte: Supabase · '+(loadedAt?'Atualizado em '+new Date(loadedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' · ':'')+(list.length?exportRows.length+' linhas · página '+(page+1)+'/'+pages:'Não há eventos armazenados para este recorte.');
   node('h4','Trabalho e conclusões por dia',graph);const series=daily(list);const max=Math.max(1,...series.map(r=>r.treated));
   for(const row of series){const line=button(graph,row.day+' · '+row.treated+' trabalhados / '+row.conclusions+' concluídos',()=>{selectedDay=row.day;page=0;render();});line.className='sri-p03-series-row';line.setAttribute('aria-label','Detalhar '+row.day);
    for(const [value,type] of [[row.treated,'worked'],[row.conclusions,'completed']]){const bar=node('span',null,line);bar.className='sri-p03-series-bar '+type;bar.style.width=(100*value/max)+'%';}}
@@ -113,27 +115,29 @@ function makeReports(root){
    if(seq!==request||session!==epoch||!panel.isConnected)return null;if(error)throw Error('Não foi possível consultar os relatórios.');
    const batch=data||[];all.push(...batch);if(batch.length<400)return unique(all);const next=batch.at(-1).cursor;if(!next||next===cursor)throw Error('A consulta não avançou. Tente novamente.');cursor=next;
   }}
- async function load(){const seq=++request,session=epoch;rows=[];other=[];loaded=false;render();status.textContent='Consultando eventos e metas…';
+ async function load(){clearTimeout(loadTimer);loadTimer=null;const seq=++request,session=epoch;rows=[];other=[];loaded=false;queryMessage='Consultando eventos e metas no Supabase…';render();
   try{const a=await auth();if(seq!==request||session!==epoch)return;const current=await fetchPeriod(a.c,from.value,to.value,seq,session);if(current===null)return;
    const previous=compareFrom.value||compareTo.value?await fetchPeriod(a.c,compareFrom.value,compareTo.value,seq,session):[];if(previous===null)return;
    const result=await a.c.rpc('sri_p03_goals');if(seq!==request||session!==epoch||!panel.isConnected)return;if(result.error)throw Error('Não foi possível carregar as metas.');
-   goals=result.data||[];rows=current;other=previous;page=0;loaded=true;render();
-  }catch(error){if(seq===request&&session===epoch){rows=[];other=[];render();status.textContent=error.message;}}}
+   goals=result.data||[];rows=current;other=previous;page=0;loadedAt=Date.now();loaded=true;render();
+  }catch(error){if(seq===request&&session===epoch){rows=[];other=[];loaded=false;queryMessage='Falha na consulta ao Supabase: '+error.message;render();}}}
  button(controls,'Consultar',load);const prev=button(paging,'Anterior',()=>{page--;render();}),next=button(paging,'Próxima',()=>{page++;render();});prev.disabled=next.disabled=true;
  const goalScope=choose(controls,'Metas por',[['team','Equipe'],['operator','Operador']]);goalScope.onchange=()=>{page=0;render();};
  window.sriP03OpenAudit=async item=>{if(!item?.audit_id||!item.audit_at)return;from.value=to.value=new Date(item.audit_at).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});kind.value='audit';team.value=operator.value=base.value=area.value=protocol.value='';compareFrom.value=compareTo.value='';selectedDay=selectedStatus='';linkedAudit=item.audit_id;window.switchTab?.('reports');window.sriShowReportSection?.('period');await load();panel.scrollIntoView({behavior:'smooth'});};
  const invalidate=()=>{linkedAudit=null;++request;rows=[];other=[];loaded=false;selectedDay=selectedStatus='';page=0;render();};
- for(const input of [from,to,compareFrom,compareTo])input.onchange=invalidate;
+ const queueLoad=()=>{clearTimeout(loadTimer);queryMessage='Consultando Supabase…';invalidate();const session=epoch;loadTimer=setTimeout(()=>{loadTimer=null;if(session===epoch&&panel.isConnected)void load();},180);};
+ panel.addEventListener('sri-report-activate',()=>{if(!linkedAudit)queueLoad();});
+ for(const input of [from,to,compareFrom,compareTo])input.onchange=queueLoad;
  for(const input of [team,operator,base,area,protocol])input.oninput=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();};kind.onchange=()=>{linkedAudit=null;selectedDay=selectedStatus='';page=0;render();readFavorite();};
- for(const format of ['csv','xlsx','pdf'])button(paging,format==='pdf'?'Visualizar PDF':'Exportar '+(format==='xlsx'?'Excel':format.toUpperCase()),async()=>{
-  const session=epoch;let popup=null,success=false;try{if(!loaded||!exportRows.length)throw Error('Consulte um recorte com registros antes de exportar.');if(format==='pdf'&&!window.sriReportDocument)throw Error('Prévia PDF indisponível.');const a=await auth();if(session!==epoch||a.p.id!==actor||!panel.isConnected)return;
+ for(const format of ['csv','xlsx','pdf'])exportButtons.push(button(paging,format==='pdf'?'Visualizar PDF':'Exportar '+(format==='xlsx'?'Excel':format.toUpperCase()),async()=>{
+  const session=epoch;try{const a=await auth();if(session!==epoch||a.p.id!==actor||!panel.isConnected)return;if(!loaded||!exportRows.length)throw Error('Consulte um recorte com registros antes de exportar.');
    const context=from.value+' a '+to.value+' · filtros '+JSON.stringify(criteria())+(selectedDay?' · dia '+selectedDay:'')+(selectedStatus?' · status '+selectedStatus:'')+(linkedAudit?' · auditoria '+linkedAudit:'');
    if(format==='csv'){const esc=value=>'"'+String(value??'').replace(/^[\s]*[=+@-]/,x=>"'"+x).replace(/"/g,'""')+'"';
     const csv=[columns.map(([,label])=>esc(label)).join(';'),...exportRows.map(row=>columns.map(([field])=>esc(row[field])).join(';'))].join('\r\n');
     const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='SAC_'+kind.value+'_'+from.value+'_'+to.value+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-   }else window.sriP03ExportReport(labels[kind.value],columns,exportRows,context,format,popup);success=true;
-  }catch(error){status.textContent=error.message;}finally{if(popup&&!success)popup.close();}
- });
+   }else window.sriP03ExportReport(labels[kind.value],columns,exportRows,context,format);
+  }catch(error){status.textContent=error.message;}
+ }));
  const exitPresentation=button(panel,'Sair da apresentação',()=>{panel.classList.remove('sri-p03-presenting');exitPresentation.hidden=true;});exitPresentation.hidden=true;exitPresentation.classList.add('sri-p03-presentation-exit');
  button(paging,'Modo apresentação',()=>{panel.classList.toggle('sri-p03-presenting');exitPresentation.hidden=!panel.classList.contains('sri-p03-presenting');});
  panel.addEventListener('keydown',event=>{if(event.key==='Escape'){panel.classList.remove('sri-p03-presenting');exitPresentation.hidden=true;}});
