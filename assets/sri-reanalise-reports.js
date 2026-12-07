@@ -142,13 +142,19 @@ function excel(){
 function printPDF(){
  if(!model)return;try{window.sriReportDocument.print(exportModel(model,$('ra-report-kind').value),$('ra-report-format').value==='slides')}catch(e){status(e.message)}
 }
+function syncVisualLibrary(){
+ if(!host||!window.sriReportsV2)return;
+ const groups={period:'ger',productivity:'prod',critical:'crit',movements:'mov',quality:'qual'};
+ const items=reportViews.flatMap(([key,,choices])=>choices.map(k=>({key:k,label:titles[k],desc:descriptions[k],group:groups[key]})));
+ window.sriReportsV2.reanalise(host,items,$('ra-report-kind').value,k=>{const next=reportViews.find(x=>x[2].includes(k));if(next){viewSelections[next[0]]=k;setView(next[0])}});
+}
 function setView(next){
  const current=reportViews.find(x=>x[0]===next);if(!current||!host)return;
  view=next;host.dataset.reportView=next;const allowedKinds=current[2];
  const chosen=allowedKinds.includes(viewSelections[next])?viewSelections[next]:allowedKinds[0];
  $('ra-report-kind').value=chosen;host.querySelectorAll('[name="ra-report-choice"]').forEach(b=>{b.checked=b.value===chosen;});
  host.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>{const active=b.dataset.reportView===next;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
- $('ra-report-search').value='';filterCatalog();pagesByTable.clear();paint();
+ $('ra-report-search').value='';filterCatalog();pagesByTable.clear();paint();syncVisualLibrary();
 }
 function filterCatalog(){const allowed=reportViews.find(x=>x[0]===view)[2],query=norm($('ra-report-search')?.value);let count=0;for(const b of host.querySelectorAll('[name="ra-report-choice"]')){const label=b.closest('label');label.hidden=!allowed.includes(b.value)||!!query&&!norm(label.textContent).includes(query);if(!label.hidden)count++;}if($('ra-report-count'))$('ra-report-count').textContent=count+' opções';}
 function mount(root){
@@ -162,7 +168,7 @@ function mount(root){
  '<p class="ra-rpt-note">Aberturas usam a data de abertura; tratativas e distribuições usam a data do evento. Importações usam somente o período. Carteira e supervisão representam o estado atual.</p>'+
  '<div class="ra-rpt-actions"><button type="button" id="ra-report-all" class="btn btn-ghost">Limpar período</button><button type="button" id="ra-report-print" class="btn btn-primary" disabled>Visualizar PDF</button><button type="button" id="ra-report-xlsx" class="btn btn-ghost" disabled>Exportar Excel</button></div></section></div>'+
  '<p id="ra-report-message" class="ra-rpt-note" role="status">Clique em Consultar dados atualizados.</p><div id="ra-report-preview"></div>';
- root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();paint()});
+ root.querySelectorAll('[name="ra-report-choice"]').forEach(b=>b.onchange=()=>{$('ra-report-kind').value=b.value;viewSelections[view]=b.value;pagesByTable.clear();paint();syncVisualLibrary()});
  root.querySelectorAll('#sri-ra-report-tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.reportView));
  $('sri-ra-report-tabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const bs=[...$('sri-ra-report-tabs').querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?bs.length-1:(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length;bs[n].click();bs[n].focus()};$('ra-report-search').oninput=filterCatalog;
  root.querySelectorAll('.ra-rpt-filters input,.ra-rpt-filters select').forEach(el=>el.onchange=()=>{pagesByTable.clear();paint()});
