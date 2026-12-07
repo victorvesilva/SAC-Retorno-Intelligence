@@ -182,6 +182,7 @@ BEGIN
   IF jsonb_typeof(v_detail)<>'object' THEN v_detail:='{}'::jsonb;END IF;
   v_criticality:=COALESCE(NULLIF(v_state->'criticities'->v_protocol->>'value',''),
      NULLIF(v_detail->>'criticality',''));
+  BEGIN
   INSERT INTO public.daily_operator_tasks
   (snapshot_id,team_id,operational_day,shift_label,protocol_number,operator_user_id,
    criticality,due_situation,sla_band,channel,source_status,distribution_revision,active,priority_reason,due_date,base_name,area_name)
@@ -198,6 +199,9 @@ BEGIN
    distribution_revision=EXCLUDED.distribution_revision,
    updated_at=CASE WHEN ROW(daily_operator_tasks.operator_user_id,daily_operator_tasks.team_id,daily_operator_tasks.criticality,daily_operator_tasks.priority_reason,daily_operator_tasks.due_date,daily_operator_tasks.due_situation,daily_operator_tasks.sla_band,daily_operator_tasks.channel,daily_operator_tasks.source_status,daily_operator_tasks.base_name,daily_operator_tasks.area_name,daily_operator_tasks.active) IS DISTINCT FROM ROW(EXCLUDED.operator_user_id,EXCLUDED.team_id,EXCLUDED.criticality,EXCLUDED.priority_reason,EXCLUDED.due_date,EXCLUDED.due_situation,EXCLUDED.sla_band,EXCLUDED.channel,COALESCE(EXCLUDED.source_status,daily_operator_tasks.source_status),COALESCE(EXCLUDED.base_name,daily_operator_tasks.base_name),COALESCE(EXCLUDED.area_name,daily_operator_tasks.area_name),CASE WHEN daily_operator_tasks.work_status='completed_in_tool' AND daily_operator_tasks.completed_operational_day<daily_operator_tasks.operational_day THEN false ELSE EXCLUDED.active END) THEN clock_timestamp() ELSE daily_operator_tasks.updated_at END,
    work_status=public.daily_operator_tasks.work_status;
+  EXCEPTION WHEN raise_exception THEN
+   RAISE EXCEPTION 'Protocolo %: %',v_protocol,SQLERRM;
+  END;
   v_published:=v_published+1;
  END LOOP;
  PERFORM private.sri_p03_preserve_open_tasks(p_snapshot,v_day,v_shift,NULL::uuid,v_revision);

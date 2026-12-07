@@ -31,3 +31,19 @@ Verificações executadas no modelo JS e inspeção estática (não são testes 
 - PASS — recarregamento completo periódico
 - PASS — confirmação explícita de publicação
 - PASS — publicações manuais usam o mesmo fluxo
+
+Modelo de regressão isolado: `hotfix-retorno-test.html`. 14/14 cenários executados com dados fictícios, usando o cliente real de retentativa e um servidor simulado. Não comprova execução de SQL, RLS ou integridade transacional real.
+- PASS — 1. Distribuição inicial: 10 entregues
+- PASS — 2. Cinco tratativas registradas
+- PASS — 3. Nova extração preserva cinco encerramentos
+- PASS — 4. Observações, responsável e protocolo especial preservados
+- PASS — 5. Histórico não duplicado na extração
+- PASS — 6. Falha mostra motivo da rejeição
+- PASS — 7. Falha não altera distribuição nem carteira
+- PASS — 8. Segunda distribuição: 20 protocolos, sem duplicidade
+- PASS — 9. Cinco tratados e quinze pendentes
+- PASS — 10. Resposta perdida: retentativa idempotente
+- PASS — 11. Transferência de tratado exige revisão
+- PASS — 12. Conflito não modifica nenhuma tarefa
+- PASS — 13. Dia encerrado bloqueia novas atribuições
+- PASS — 14. Histórico preservado depois do fechamento

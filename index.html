@@ -7071,7 +7071,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .sri-auto-toast-message{flex:1;line-height:1.45}.sri-auto-toast-close{border:0;background:transparent;font-size:18px;line-height:1;color:#7186a1;padding:0 3px}
 @media(max-width:600px){#sri-auto-toast-root{top:12px;right:12px}}
 </style>
-<script src="/assets/sri-return-integrity.js?v=20261207-hotfix-r1"></script>
+<script src="/assets/sri-return-integrity.js?v=20261207-hotfix-r2"></script>
 <script id="sri-daily-result-cloud">
 /* SAC Retorno Intelligence 2.0: persistência de RESULTADO CONSOLIDADO, não de CSVs.
  * Os arquivos SAC e ATIVO são lidos somente no navegador pela rotina já existente.
@@ -7092,9 +7092,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(!p){p=document.createElement('section');p.id='sri-return-publication-status';p.className='v20-panel';p.style.cssText='margin:12px 0;padding:12px;border-left:4px solid #0b45b7';const title=document.createElement('strong');title.textContent='Conciliação da publicação';const info=document.createElement('p');info.id='sri-return-publication-text';info.setAttribute('role','status');const retry=document.createElement('button');retry.id='sri-return-publication-retry';retry.type='button';retry.className='v20-button secondary';retry.textContent='Conferir e tentar publicação novamente';retry.onclick=()=>{if(!ctx.snapshotId||ctx.lastPublication?.closed||ctx.busy)return;void window.sriRetryDistributionPublication().catch(e=>{ctx.publicationError=e.message;renderPublication();});};p.append(title,info,retry);host.prepend(p);}
     if(p.parentElement!==host)host.prepend(p);p.hidden=!ctx.snapshotId;
     const info=$('sri-return-publication-text'),retry=$('sri-return-publication-retry'),state=ctx.lastPublication;
-    info.textContent=window.sriReturnIntegrity.format(state)+(ctx.publicationError?' · '+ctx.publicationError:'');
-    p.style.borderLeftColor=state?.confirmed&&!ctx.publicationError?'#16803d':'#b45309';
-    retry.hidden=!!state?.closed||(!ctx.publicationError&&state?.confirmed===true);retry.disabled=ctx.busy||!ctx.snapshotId;
+    info.textContent=window.sriReturnIntegrity.format(state)+(ctx.saveDirty?' · Alterações locais ainda não confirmadas.':'')+(ctx.publicationError?' · '+ctx.publicationError:'');
+    p.style.borderLeftColor=state?.confirmed&&!ctx.publicationError&&!ctx.saveDirty?'#16803d':'#b45309';
+    retry.hidden=!!state?.closed||(!ctx.publicationError&&!ctx.saveDirty&&state?.confirmed===true);retry.disabled=ctx.busy||!ctx.snapshotId;
   }
   async function readPublication(client,snapshot,{render=true}={}){
     const identity=window.sriLocalIdentity;const expected=ctx.revision;
@@ -7104,7 +7104,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     return data;
   }
   window.sriRefreshReturnPublication=async()=>{if(!ctx.client||!ctx.snapshotId||ctx.busy||document.hidden)return null;const snapshot=ctx.snapshotId;try{return await readPublication(ctx.client,snapshot);}catch(e){if(ctx.snapshotId===snapshot){ctx.publicationError=e.message;renderPublication();}return null;}};
-  window.sriRetryDistributionPublication=async()=>{if(ctx.busy)throw Error('Aguarde a operação em andamento.');if(!ctx.snapshotId)throw Error('Carregue a apuração do dia.');if(ctx.lastPublication?.closed)throw Error('Dia encerrado: somente consulta.');const ok=await safe(ctx.localDataUnsaved?saveResult:saveDistribution);if(!ok)throw Error(ctx.publicationError||'Publicação não confirmada. Confira a mensagem na apuração.');return ctx.lastPublication;};
+  window.sriRetryDistributionPublication=async()=>{if(ctx.busy)throw Error('Aguarde a operação em andamento.');if(!ctx.snapshotId)throw Error('Carregue a apuração do dia.');if(ctx.lastPublication?.closed)throw Error('Dia encerrado: somente consulta.');const ok=await safe(ctx.localDataUnsaved?saveResult:async()=>{if(ctx.revision!==0)return saveDistribution();const acquired=!window.sriHourly.has('retorno');if(acquired)await window.sriHourly.acquire('retorno');try{return await saveDistribution();}finally{if(acquired)await window.sriHourly.release('retorno');}});if(!ok)throw Error(ctx.publicationError||'Publicação não confirmada. Confira a mensagem na apuração.');return ctx.lastPublication;};
   const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   function notify(message,kind='success'){
     if(window.sriPackNotify){window.sriPackNotify(message,kind);return;}
@@ -7389,7 +7389,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     status('Resultado consolidado gravado. Sincronizando a distribuição...','pending');
     await saveDistribution();
     await reconcilePresence(client,snapshotId,payload.presenceEvidence);
-    ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.pendingSnapshot=null;
+    ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.pendingSnapshot=null;if(ctx.saveDirty)queueDistributionSave();
     ctx.lastCycleKey=['GERAL',day,shift].join('|');
     try{localStorage.setItem('sri_last_operational_cycle_'+ctx.user.id,ctx.lastCycleKey);}catch(_){}
     markSharedDigest(digest);clearSharedNotice();
@@ -7422,7 +7422,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('sri-cloud-saved',{detail:{at:ctx.lastCloudSaveAt}}));
       status('Distribuição e carteiras confirmadas no Supabase. Revisão '+ctx.revision+'. '+published.delivered+' entregues; '+published.historical_completed+' encerrados anteriormente.','success');
       void window.sriCloudTreatmentRefresh?.();
-      if(JSON.stringify(distributionState())!==serialized){ctx.saveDirty=true;queueDistributionSave();}
+      if(JSON.stringify(distributionState())!==serialized){ctx.saveDirty=true;renderPublication();queueDistributionSave();}
       return published;
     }catch(e){if(identity===window.sriLocalIdentity&&snapshot===ctx.snapshotId){ctx.publicationError='Falha na publicação: '+e.message+' Confira a última revisão válida.';ctx.saveDirty=true;renderPublication();}throw e;}
   }
@@ -7466,7 +7466,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       try{localStorage.setItem('sri_last_operational_cycle_'+ctx.user.id,ctx.lastCycleKey);}catch(_){}
       $('sri-daily-day').value=data.operational_day;$('sri-daily-shift').value=data.shift_label;
       $('sri-daily-result').textContent='Apuração geral recuperada. '+(Number(data.indicators?.protocolos_consolidados)||0)+' protocolos consolidados.';renderImportContext();
-      ctx.localDataUnsaved=false;ctx.fileStaged=false;markSharedDigest(data.payload_sha256);ctx.syncedDistributionState=JSON.stringify(distributionState());clearSharedNotice();
+      ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.saveDirty=false;markSharedDigest(data.payload_sha256);renderPublication();ctx.syncedDistributionState=JSON.stringify(distributionState());clearSharedNotice();
       status(ctx.lastPublication?.confirmed?'Indicadores e carteira confirmada carregados do Supabase.':'Apuração recuperada. Existem carteiras não confirmadas; confira a conciliação.',ctx.lastPublication?.confirmed?'success':'warning');window.sriUnifiedAfterSnapshot?.();
     }finally{ctx.restoring=false;}
   }
@@ -7492,8 +7492,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function queueDistributionSave(){
     if(ctx.restoring||ctx.fileStaged||ctx.localDataUnsaved||!ctx.snapshotId||!ctx.profile||!managerRoles.has(ctx.profile.role))return;
     clearTimeout(ctx.saveTimer);
-    ctx.saveDirty=true;const identity=window.sriLocalIdentity,snapshot=ctx.snapshotId;
-    ctx.saveTimer=setTimeout(()=>{ctx.saveTimer=null;if(identity!==window.sriLocalIdentity||snapshot!==ctx.snapshotId)return;if(ctx.busy){queueDistributionSave();return;}ctx.saveDirty=false;void safe(saveDistribution);},1200);
+    ctx.saveDirty=true;renderPublication();const identity=window.sriLocalIdentity,snapshot=ctx.snapshotId;
+    ctx.saveTimer=setTimeout(()=>{ctx.saveTimer=null;if(identity!==window.sriLocalIdentity||snapshot!==ctx.snapshotId)return;if(ctx.busy){queueDistributionSave();return;}void safe(saveDistribution);},1200);
   }
   window.sriQueueDistributionSave=queueDistributionSave;
 
@@ -7502,7 +7502,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function readSharedDigest(){try{return sriLocalGet(sharedDigestKey)||''}catch(_){return ''}}
   function markSharedDigest(digest){ctx.syncedPayloadHash=digest||'';try{if(digest)sriLocalSet(sharedDigestKey,digest)}catch(_){}}
   function hasLocalChanges(){
-    if(ctx.fileStaged||ctx.localDataUnsaved||ui.busy||ctx.saveTimer)return true;
+    if(ctx.fileStaged||ctx.localDataUnsaved||ui.busy||ctx.saveTimer||ctx.saveDirty)return true;
     if(ctx.syncedDistributionState===null)return false;
     try{return JSON.stringify(distributionState())!==ctx.syncedDistributionState}catch(_){return true}
   }
@@ -7551,7 +7551,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         }
         if($('process-btn'))$('process-btn').disabled=true;
         ctx.snapshotId=null;ctx.revision=0;ctx.pendingSnapshot=null;
-        ctx.syncedDistributionState=null;ctx.localDataUnsaved=false;ctx.fileStaged=false;
+        ctx.syncedDistributionState=null;ctx.localDataUnsaved=false;ctx.fileStaged=false;ctx.lastPublication=null;ctx.publicationError='';ctx.saveDirty=false;renderPublication();
         clearSharedNotice();syncShift();renderImportContext();
         $('sri-daily-result').textContent='Indicadores zerados até a primeira importação do dia.';
         status('Dia '+today+' iniciado: aguardando primeira importação SAC + ATIVO.','normal');
@@ -8533,7 +8533,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-connection-status.js?v=20261123"></script>
 <script defer src="/assets/sri-mobile-navigation.js?v=20261202-12"></script>
 <script defer src="/assets/sri-integrated-improvements.js?v=20261130-01"></script>
-<script src="/assets/sri-cloud-treatments.js?v=20261207-hotfix-r1"></script>
+<script src="/assets/sri-cloud-treatments.js?v=20261207-hotfix-r2"></script>
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261125-03"></script>
 <script defer src="/assets/sri-pacote03.js?v=20261203-v4b"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
