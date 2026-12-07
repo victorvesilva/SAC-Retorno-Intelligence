@@ -29,7 +29,23 @@ function makeLibrary(parent,scope,items,selected,choose){
  if(p.signature!==sig){p.signature=sig;paintLibrary(root,p)}
  return root;
 }
+function renderOverview(root,p){
+ const parent=root.parentElement;if(!parent)return;
+ let overview=parent.querySelector(':scope > .sri-r2-overview');
+ if(!overview){
+  overview=el('div','sri-r2-overview');overview.setAttribute('aria-label','Resumo da biblioteca');
+  for(const [group,title] of [['ger','Relatórios disponíveis'],['prod','Meus favoritos'],['mov','Exportação']]){
+   const tile=el('div','sri-r2-overview-card'),symbol=el('span','sri-r2-overview-icon'),copy=el('div','sri-r2-overview-copy');
+   if(title==='Meus favoritos'){symbol.textContent='☆';symbol.classList.add('sri-r2-overview-star')}else symbol.append(icon(group));
+   copy.append(el('small','',title),el('strong'));tile.append(symbol,copy);overview.append(tile);
+  }
+  parent.insertBefore(overview,root);
+ }
+ const available=p.items.filter(x=>!x.disabled),values=[String(available.length),String(available.filter(x=>p.favorites.has(x.key)).length),p.scope==='retorno'?'PDF · Excel · CSV':'PDF · Excel'];
+ [...overview.querySelectorAll('strong')].forEach((node,i)=>{if(node.textContent!==values[i])node.textContent=values[i]});
+}
 function paintLibrary(root,p){
+ renderOverview(root,p);
  const groupKeys=['all',...new Set(p.items.map(x=>x.group))];if(!groupKeys.includes(p.group))p.group='all';
  p.groups.replaceChildren(...groupKeys.map(g=>{const b=button(g==='all'?'Todos':groupLabels[g]||g,'sri-r2-chip',()=>{p.group=g;paintLibrary(root,p)});b.setAttribute('aria-pressed',String(g===p.group));return b}));
  const available=p.items.filter(x=>!x.disabled),items=p.items.filter(x=>(p.group==='all'||p.group===x.group)&&(!p.only||p.favorites.has(x.key))&&normalize(x.label+' '+x.desc+' '+(groupLabels[x.group]||'')).includes(normalize(p.query)));
