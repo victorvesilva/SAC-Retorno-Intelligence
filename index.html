@@ -6565,9 +6565,9 @@ function setupImportGuard(){const btn=$('process-btn');if(!btn)return;
  // Estado local de importações utilizado apenas em homologação offline.
 }
 // Catálogo de relatórios: fonte única; outros relatórios legados preservados.
-function renderCatalog(){requireRole(true);$('v20-catalog-body').innerHTML=`<div class="v20-panel"><div class="v20-controls"><label class="v20-field">Tipo de relatório<select id="v20-report-type"><option value="productivity">Produtividade e tratativas</option><option value="distribution">Distribuição e responsáveis</option><option value="distribution_events">Movimentações de distribuição (histórico)</option><option value="hourly">Evolução por horário</option><option value="quality">Conciliação e decisões</option><option value="access">Acessos por equipe</option></select></label><label class="v20-field">Data<input type="date" id="v20-report-day" value="${dayKey()}"></label><label class="v20-field">Equipe<select id="v20-report-team" ${role()==='supervisor'?'disabled':''}>${teamFilter()}</select></label>${action('Consultar prévia','previewReport')}${action('Exportar CSV','exportReport',true)}</div></div><div class="v20-saneamento-hint">A consulta <b>Distribuição e responsáveis</b> representa a carteira <b>atual</b>, independentemente da data. Para consultar o período, selecione <b>Movimentações de distribuição (histórico)</b>. Os indicadores por equipe dependem da identificação do responsável na origem.</div><div id="v20-report-preview"></div>${note('Consultas e exportações complementam os relatórios especializados no mesmo módulo, utilizando as mesmas fontes de dados.')}`;const t=$('v20-report-team');if(role()==='supervisor')t.value=current.team;else t.value='all';previewReport()}
+function renderCatalog(){requireRole(true);$('v20-catalog-body').innerHTML=`<div class="v20-panel"><div class="v20-controls"><label class="v20-field">Tipo de relatório<select id="v20-report-type"><option value="productivity">Produtividade e tratativas</option><option value="distribution">Distribuição e responsáveis</option><option value="distribution_events">Movimentações de distribuição (histórico)</option><option value="hourly">Evolução por horário</option><option value="quality">Conciliação e decisões</option><option value="access">Acessos por equipe</option></select></label><label class="v20-field">Data<input type="date" id="v20-report-day" value="${dayKey()}"></label><label class="v20-field">Equipe<select id="v20-report-team" ${role()==='supervisor'?'disabled':''}>${teamFilter()}</select></label>${action('Consultar prévia','previewReport')}${action('Exportar CSV','exportReport',true)}</div></div><div class="v20-saneamento-hint">A consulta <b>Distribuição e responsáveis</b> representa a carteira <b>atual</b>, independentemente da data. Para consultar o período, selecione <b>Movimentações de distribuição (histórico)</b>. Os indicadores por equipe dependem da identificação do responsável na origem.</div><div id="v20-report-preview"></div>${note('Consultas e exportações complementam os relatórios especializados no mesmo módulo, utilizando as mesmas fontes de dados.')}`;const t=$('v20-report-team');if(role()==='supervisor')t.value=current.team;else t.value='all';for(const id of ['v20-report-day','v20-report-team'])$(id)?.addEventListener('change',()=>void previewReport());previewReport()}
 window.sriUnifiedReportCatalog={render:()=>{requireRole(true);renderCatalog();},preview:()=>{requireRole(true);previewReport();},rows:()=>{requireRole(true);return reportRows();}};
-function exportReport(){requireRole(true);const r=reportRows();exportData([r.cols,...r.rows],`SAC_Relatorio_${r.type}_${r.d}.csv`)}
+function exportReport(){requireRole(true);try{const r=reportRows();exportData([r.cols,...r.rows],`SAC_Relatorio_${r.type}_${r.d}.csv`)}catch(e){msg(e.message)}}
 // Amostra sintética apenas para homologar o fluxo sem expor bases pessoais.
 function loadSample(){requireRole(true);if(location.protocol==='https:')throw Error('Carga fictícia desabilitada no ambiente publicado. Importe os arquivos SAC e ATIVO pelo módulo de Importação.');if(ui.live&&!confirm('Já existe uma carteira carregada neste navegador. Substituir apenas para demonstração?'))return;
  const d=new Date(),serial=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);
@@ -6747,7 +6747,7 @@ function generateClosure(){const day=$('v20-cl-date').value,team=$('v20-cl-team'
  const snapshot={id:mkid(),day,team,teamId:team==='all'?null:v20FindTeam(team)?.id,user:current.id,at:time(),version:1+Math.max(0,...previous.map(c=>c.version||1)),revision,rounds:s.rounds.length,finalized:s.finalized,changes:s.changes,new12:s.new12,treated:s.treated,complete:s.complete,protocolIds:[...s.unique],sourceTimes:s.rounds.map(x=>x.fromLabel+' → '+x.toLabel)};
  data.closures.push(snapshot);audit('fechamento_gerado',day+' / '+team+' · versão '+snapshot.version);msg('Fechamento gerado e registrado sem duplicidade.');renderClosing();
 }
-function reportRows(){const day=$('v20-report-day').value||dayKey(),type=$('v20-report-type').value,team=role()==='supervisor'?current.team:($('v20-report-team')?.value||'all');let cols=[],rows=[];
+function legacyReportRows(){const day=$('v20-report-day').value||dayKey(),type=$('v20-report-type').value,team=role()==='supervisor'?current.team:($('v20-report-team')?.value||'all');let cols=[],rows=[];
  if(type==='productivity'){cols=['Protocolo','Operador','Equipe','Anterior','Status válido','Observação','Data / hora'];rows=filteredTreat(day,team).map(x=>[x.pid,userName(x.user),(x.teamAtAction||data.users.find(u=>u.id===x.user)?.team),x.from,x.to,x.note,pretty(x.at)])}
  if(type==='distribution'){cols=['Protocolo','Responsável','Equipe','Status','Canal','SLA'];rows=distState.rows.filter(p=>team==='all'||ownerLink(distOwner(p.id)?.id)?.team===team).map(p=>[p.id,distOwner(p.id)?.name,ownerLink(distOwner(p.id)?.id)?.team,distStatus(p.id),p.where,p.sla])}
  if(type==='distribution_events'){cols=['Data / hora','Protocolo','Movimentação','De','Para','Responsável pela ação'];rows=(v194Events||[]).filter(e=>dayKey(e.at)===day&&['atribuicao','redistribuicao','liberacao'].includes(e.type)&& (team==='all'||ownerLink(e.toId)?.team===team||ownerLink(e.fromId)?.team===team)).map(e=>[pretty(e.at),e.protocol,({atribuicao:'Atribuição',redistribuicao:'Redistribuição',liberacao:'Liberação'})[e.type],v194Op(e.fromId)?.name||'—',v194Op(e.toId)?.name||'—',e.actorId?userName(e.actorId):'Não identificado (legado)']);}
@@ -6757,7 +6757,30 @@ function reportRows(){const day=$('v20-report-day').value||dayKey(),type=$('v20-
  if(type==='access'){cols=['Data','Usuário','Evento'];rows=scopeEvents(data.access).filter(x=>dayKey(x.at)===day&&(team==='all'||data.users.find(u=>u.id===x.user)?.team===team)).map(x=>[pretty(x.at),x.name,x.type])}
  return {cols,rows,type,d:day};
 }
-function previewReport(){const r=reportRows();$('v20-report-preview').innerHTML=`<div class="v20-grid">${stat('Registros',r.rows.length)}${stat('Colunas',r.cols.length)}${stat('Referência',r.d)}</div><div class="v20-panel"><h3>Prévia dos resultados</h3>${table(r.cols,r.rows.slice(0,60).map(row=>'<tr>'+row.map(v=>`<td>${esc(v??'')}</td>`).join('')+'</tr>'))}<p class="v20-muted">Amostra de até 60 registros. A exportação utiliza todos os registros autorizados.</p></div>`}
+let officialReportCache=null,officialReportRequest=0;
+function officialReportFilters(){return {type:$('v20-report-type')?.value||'',day:$('v20-report-day')?.value||dayKey(),team:role()==='supervisor'?current.team:($('v20-report-team')?.value||'all')}}
+function officialReportKey(){return JSON.stringify([current?.id||'',officialReportFilters()])}
+function reportRows(){
+ const filters=officialReportFilters();
+ if(!window.sriReportCloudCatalog?.supports(filters.type))return {...legacyReportRows(),source:'Registros legados',note:'Fonte local em revisão; não representa consulta oficial ao Supabase.'};
+ if(!officialReportCache||officialReportCache.key!==officialReportKey())throw Error('Aguarde a consulta oficial antes de exportar.');
+ return officialReportCache.model;
+}
+async function previewReport(){
+ requireRole(true);const root=$('v20-report-preview');if(!root)return;
+ const filters=officialReportFilters(),key=officialReportKey(),seq=++officialReportRequest;officialReportCache=null;
+ const isCurrent=()=>seq===officialReportRequest&&root.isConnected&&key===officialReportKey()&&!!current;
+ const official=window.sriReportCloudCatalog?.supports(filters.type);
+ const buttons=[...($('v20-catalog-body')?.querySelectorAll('button')||[])].filter(b=>/^(Exportar CSV|Exportar Excel|Visualizar PDF)$/.test(b.textContent.trim()));
+ if(official){buttons.forEach(b=>b.disabled=true);root.textContent='Consultando dados autorizados no Supabase…';}
+ try{
+  const model=official?await window.sriReportCloudCatalog.load(filters,isCurrent):reportRows();
+  if(!isCurrent())return;
+  if(official)officialReportCache={key,model};
+  root.innerHTML='<div class="v20-grid">'+stat('Registros',model.rows.length)+stat('Colunas',model.cols.length)+stat('Referência',model.d)+'</div><div class="v20-panel"><h3>Prévia dos resultados</h3><p class="v20-muted">'+esc('Fonte: '+model.source+(model.loadedAt?' · Atualizado em '+new Date(model.loadedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):''))+'</p>'+table(model.cols,model.rows.slice(0,60).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v??'')+'</td>').join('')+'</tr>'))+'<p class="v20-muted">'+esc((model.rows.length?'Amostra de até 60 registros. A exportação utiliza todos os registros autorizados.':'Nenhum registro autorizado encontrado no recorte.')+' '+(model.note||''))+'</p></div>';
+  buttons.forEach(b=>b.disabled=false);
+ }catch(error){if(isCurrent()){officialReportCache=null;root.textContent='Falha na consulta: '+error.message;buttons.forEach(b=>b.disabled=true);}}
+}
 
 
 // SANEAMENTO 02 — Registro central de equipes (sem segundo cadastro de operador).
@@ -8543,6 +8566,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261204-equalizacao-r1">
 <script defer src="/assets/sri-reports-v2.js?v=20261207-prd-r4"></script>
+<script defer src="/assets/sri-report-cloud-catalog.js?v=20261207-report-source-r2"></script>
 <script defer src="/assets/sri-layout-clarity.js?v=20261207-report-source-r1"></script>
 <script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
