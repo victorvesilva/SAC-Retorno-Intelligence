@@ -2,6 +2,8 @@
 
 <html lang="pt-BR">
 <head>
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
+<style>#sri-local-hom-banner{padding:10px 14px;margin:0 0 12px;background:#fff5e6;color:#774400;border:1px solid #e8c28a;border-radius:9px;font:600 12px/1.5 Arial,sans-serif}#sri-auth-switch{display:none!important}</style>
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="#0B45B7" name="theme-color"/>
@@ -2195,7 +2197,7 @@ body.sri-session-checking #sri-session-check{position:fixed;inset:0;z-index:2147
     <label class="v20-field sri-login-field">Senha<input autocomplete="current-password" id="v20-pass" placeholder="Digite sua senha" required type="password" /></label>
     <label class="sri-login-show"><input id="v20-show-pass" type="checkbox" /> Mostrar senha</label>
     <div id="sri-signup-fields" hidden><label class="v20-field sri-login-field">Nome completo<input id="sri-register-name" type="text" autocomplete="name" maxlength="120" placeholder="Seu nome" /></label><label class="v20-field sri-login-field">Confirmar senha<input id="sri-register-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Digite a senha novamente" /></label><p class="sri-login-signup-note">Novas contas recebem inicialmente o perfil Operador. A carteira depende de autorização e vínculo com a equipe.</p></div>
-    <div class="v20-login-error" id="v20-login-error" role="alert"></div><div id="sri-auth-info" class="sri-login-info" role="status"></div>
+    <p id="sri-local-hom-banner">HOMOLOGAÇÃO LOCAL · Utilize apenas planilhas fictícias ou anonimizadas. Sem conexão com produção. Administrador: adm@adm.com · Senha: 123.</p><div class="v20-login-error" id="v20-login-error" role="alert"></div><div id="sri-auth-info" class="sri-login-info" role="status"></div>
     <button class="v20-button sri-login-submit" type="submit" id="sri-auth-submit">Entrar no sistema</button>
     <button class="v20-button secondary sri-login-register" type="button" id="sri-auth-switch">Criar minha conta</button>
    </form>
@@ -5998,7 +6000,7 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 })();
 
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
+<script src="/assets/sri-local-demo.js?v=20261208-base-tratativa-hml-r2"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -6145,7 +6147,7 @@ switchTab=function(tab){
 };
 function visibleNavigation(){buildNav();
  $('v20-user-name').textContent=`${current.name} · ${role()==='admin'?'Gestor/ADM':current.serverRole==='assistant'?'Assistente':current.serverRole==='operator_reanalise'?'Operador - SAC Reanálise':role()==='supervisor'?'Supervisor':'Operador'}`;
- const h=document.querySelector('.hero-copy p');if(h)h.textContent='Acesso pelo Supabase · apuração e carteiras sincronizadas conforme módulos integrados.';
+ const h=document.querySelector('.hero-copy p');if(h)h.textContent='HOMOLOGAÇÃO LOCAL · Dados fictícios · Nenhuma conexão com produção.';
 }
 /* Navigation preferences only, per browser tab and validated identity.
    Never stores credentials, protocol details, or operational records. */
@@ -6196,19 +6198,7 @@ function sriApplyNavigation(nav,fallback){
 }
 let sriAuthClientPromise=null;
 let sriRegisterMode=false;
-async function sriClient(){
-
- if(sriAuthClientPromise)return sriAuthClientPromise;
- sriAuthClientPromise=(async()=>{
-  if(!window.supabase?.createClient)throw Error('Biblioteca Supabase indisponível. Verifique a conexão de internet.');
-  const r=await fetch('/api/supabase-config',{cache:'no-store'});
-  if(!r.ok)throw Error('Configuração Supabase indisponível na Vercel (API /api/supabase-config).');
-  const cfg=await r.json();
-  if(!/^https:\/\//.test(cfg.url||'')||!cfg.publishableKey)throw Error('URL ou chave pública do Supabase não configurada.');
-  return window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- })().catch(e=>{sriAuthClientPromise=null;throw e});
- return sriAuthClientPromise;
-}
+async function sriClient(){if(!window.sriLocalDemoClient)throw Error('Adaptador de homologação indisponível.');return window.sriLocalDemoClient;}
 window.sriGetSupabaseClient = sriClient;
 function sriAuthMessage(err){const message=String(err?.message||err||'Falha de autenticação');
  if(/invalid login credentials/i.test(message))return 'E-mail ou senha incorretos.';
