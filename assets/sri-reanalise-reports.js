@@ -11,6 +11,13 @@ const local=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-
 const today=()=>day(new Date().toISOString());
 const hour=v=>new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(new Date(v));
 const baseHeaders=Object.freeze(["Nº do Registro","Status Fechamento","Setor","Motivo","Assunto","SubAssunto","Data Abertura","Data Hora Abertura","Data Limite Conclusão","Data Conclusão","Código Usuário","Operadora","UF","Cidade Endereço","AUDITOR ","LOGIN SIGO QUE FEZ ABERTURA SAC REANALISE","STATUS","ÁREA QUE FINALIZOU A DEMANDA","ÁREA ENVIADA PARA TRATATIVAS","MOTIVO DE IMPROCEDENCIA"]);
+// Datas operacionais em São Paulo, sem aplicar deslocamento duas vezes no Excel.
+function treatmentDate(r){
+ const d=new Date(r.treated_at||'');
+ if(!Number.isFinite(d.getTime()))return '';
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));
+ return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute+':'+p.second;
+}
 function buildConsolidated(input,f,now=Date.now()){
  const profiles=new Map(input.profiles.map(p=>[p.id,p]));
  const areas=new Map(input.areas.map(a=>[a.code,a.name]));
@@ -27,9 +34,9 @@ function buildConsolidated(input,f,now=Date.now()){
   unique.set(id,r);
  }
  const records=[...unique.values()].sort((a,b)=>String(a.opened_at).localeCompare(String(b.opened_at))||String(a.protocol).localeCompare(String(b.protocol)));
- const rows=records.map(r=>[String(r.protocol),...baseHeaders.slice(1,14).map(k=>String(r.source?.[k]??'')),profiles.get(r.treated_by)?.full_name||'',r.origin_login||'',norm(r.outcome),'',areas.get(r.area_code)||r.area_code||'',norm(r.outcome)==='IMPROCEDENTE'?r.observation||'':'']);
+ const rows=records.map(r=>[String(r.protocol),...baseHeaders.slice(1,14).map(k=>k==='Data Conclusão'?treatmentDate(r):String(r.source?.[k]??'')),profiles.get(r.treated_by)?.full_name||'',r.origin_login||'',norm(r.outcome),'',areas.get(r.area_code)||r.area_code||'',norm(r.outcome)==='IMPROCEDENTE'?r.observation||'':'']);
  const proc=records.filter(r=>norm(r.outcome)==='PROCEDENTE').length,improc=records.filter(r=>norm(r.outcome)==='IMPROCEDENTE').length;
- return {id:'base',title:'Base Consolidada — SAC Reanálise',subtitle:'Uma linha por protocolo aberto no período, com os dados atuais autorizados. Campos de origem preservados; área que finalizou a demanda permanece em branco. Auditor = autor da tratativa.',kpis:[['Protocolos únicos',rows.length],['Procedentes',proc],['Improcedentes',improc],['Sem classificação',rows.length-proc-improc]],tables:[{name:'BASE',headers:baseHeaders.slice(),rows}]};
+ return {id:'base',title:'Base Consolidada — SAC Reanálise',subtitle:'Uma linha por protocolo aberto no período, com os dados atuais autorizados. Data Conclusão = data e hora da tratativa no Intelligence (horário de Brasília); sem tratativa, fica em branco. Demais campos SIGO preservados; área que finalizou a demanda permanece em branco. Auditor = autor da tratativa.',kpis:[['Protocolos únicos',rows.length],['Procedentes',proc],['Improcedentes',improc],['Sem classificação',rows.length-proc-improc]],tables:[{name:'BASE',headers:baseHeaders.slice(),rows}]};
 }
 const titles={base:'Base Consolidada — SAC Reanálise',gerencial:'Gerencial SAC Reanálise',produtividade:'Produtividade dos operadores',procedencias:'Procedências por área',improcedencias:'Improcedências por login SIGO',criticidade:'Criticidade e prazos',horario:'Produção por horário',distribuicao:'Distribuição e redistribuições',importacoes:'Histórico de importações',fechamento:'Fechamento diário',completo:'Relatório completo'};
 const descriptions={base:'Base analítica em Excel, uma única aba e uma linha por protocolo',gerencial:'Carteira, pendências, tratativas e percentual',produtividade:'Produção, carteira e tempo médio por operador',procedencias:'Áreas responsáveis e participação',improcedencias:'Logins SIGO e justificativas',criticidade:'Pendências por faixa e vencimento',horario:'Aberturas e tratativas por hora',distribuicao:'Atribuições e movimentações',importacoes:'Extrações, novos, atualizados e conflitos',fechamento:'Consolidado de atividade por dia',completo:'Todos os relatórios no mesmo documento'};
@@ -97,10 +104,11 @@ function reset(){
  if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias',base:'base'});pagesByTable.clear();
 }
 function fieldOptions(id,items,label){
- const el=$(id);if(!el)return;const prior=el.value;
+ const el=$(id);if(!el)return;const prior=el.value,priorLabel=el.selectedOptions?.[0]?.textContent||prior;
  el.replaceChildren(new Option(label,''));
  for(const [value,name]of items)el.append(new Option(name,value));
- if([...el.options].some(o=>o.value===prior))el.value=prior;
+ if(prior&&!Array.from(el.options).some(o=>o.value===prior))el.append(new Option(priorLabel+' (sem registros na consulta)',prior));
+ el.value=prior;
 }
 function readFilters(){return {from:$('ra-report-from').value,to:$('ra-report-to').value,operadora:$('ra-report-operadora').value,supervisor:$('ra-report-supervisor').value,operator:$('ra-report-operator').value,critical:$('ra-report-critical').value,outcome:$('ra-report-outcome').value,area:$('ra-report-kind').value==='base'?$('ra-report-area').value:''}}
 function filterLabel(f){
@@ -159,15 +167,19 @@ async function load(){
   fieldOptions('ra-report-supervisor',profiles.filter(p=>supervisors.has(p.id)).sort((a,b)=>a.full_name.localeCompare(b.full_name,'pt-BR')).map(p=>[p.id,p.full_name]),'Todos');
   fieldOptions('ra-report-area',areas.map(a=>[a.code,a.name]).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')),'Todas');
   data={rows,events,imports,areas,profiles,loadedAt:new Date().toISOString()};
-  paint();
- }catch(e){if(seq===request&&session===epoch)status(String(e?.message||e))}
+  paint();return !!model;
+ }catch(e){if(seq===request&&session===epoch)status(String(e?.message||e));return false;}
  finally{if(seq===request&&session===epoch&&button?.isConnected)button.disabled=false}
 }
-function excel(){
- if(!model)return;try{if($('ra-report-kind').value==='base'){const t=model.sections[0].tables[0];if(typeof v195MakeXlsx!=='function')throw Error('Exportador Excel indisponível.');v195MakeXlsx([['BASE',[t.headers,...t.rows]]],'SAC_REANALISE_BASE_'+today()+'.xlsx',{baseConsolidada:true});return;}window.sriReportDocument.excel(exportModel(model,$('ra-report-kind').value),'SAC_REANALISE_'+$('ra-report-kind').value+'_'+today()+'.xlsx')}catch(e){status('Erro na exportação: '+e.message)}
+async function excel(){
+ if(!model)return;const kind=$('ra-report-kind').value,session=epoch;
+ if(!await load()||session!==epoch||!host?.isConnected||$('ra-report-kind')?.value!==kind||!model)return;
+ try{if($('ra-report-kind').value==='base'){const t=model.sections[0].tables[0];if(typeof v195MakeXlsx!=='function')throw Error('Exportador Excel indisponível.');v195MakeXlsx([['BASE',[t.headers,...t.rows]]],'SAC_REANALISE_BASE_'+today()+'.xlsx',{baseConsolidada:true});return;}window.sriReportDocument.excel(exportModel(model,$('ra-report-kind').value),'SAC_REANALISE_'+$('ra-report-kind').value+'_'+today()+'.xlsx')}catch(e){status('Erro na exportação: '+e.message)}
 }
-function printPDF(){
- if(!model||$('ra-report-kind').value==='base')return;try{window.sriReportDocument.print(exportModel(model,$('ra-report-kind').value),$('ra-report-format').value==='slides')}catch(e){status(e.message)}
+async function printPDF(){
+ if(!model||$('ra-report-kind').value==='base')return;const kind=$('ra-report-kind').value,session=epoch;
+ if(!await load()||session!==epoch||!host?.isConnected||$('ra-report-kind')?.value!==kind||!model)return;
+ try{window.sriReportDocument.print(exportModel(model,$('ra-report-kind').value),$('ra-report-format').value==='slides')}catch(e){status(e.message)}
 }
 function syncVisualLibrary(){
  if(!host||!window.sriReportsV2)return;
@@ -203,5 +215,5 @@ function mount(root){
  $('ra-report-refresh').onclick=()=>{pagesByTable.clear();load()};$('ra-report-print').onclick=printPDF;$('ra-report-xlsx').onclick=excel;setView(view);
 }
 window.sriRaReportsMount=mount;window.sriRaReportsReset=reset;
-window.sriRaReportsCore={buildReports,buildConsolidated,baseHeaders,selectSections,exportModel,visibleSections};
+window.sriRaReportsCore={buildReports,buildConsolidated,treatmentDate,baseHeaders,selectSections,exportModel,visibleSections};
 })();
