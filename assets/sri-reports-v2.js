@@ -80,12 +80,16 @@ function periodPanel(panel,label){
   const children=[...panel.children],controls=children.find(x=>x.classList.contains('sri-pack-controls')&&x.querySelector('#sri-p03-report-kind')),filters=children.find(x=>x.classList.contains('sri-pack-controls')&&x.querySelector('#sri-p03-report-team')),compare=children.find(x=>x.tagName==='DETAILS'&&x.querySelector('#sri-p03-report-compareFrom'));
   if(!controls||!filters)return;
   const {config,preview}=areas(panel);
-  config.append(controls,advanced('Filtros avançados',[filters]));
+  moveNative(controls,config);
+  const extra=advanced('Filtros avançados',[]);moveNative(filters,extra);config.append(extra);
   if(compare)config.append(compare);
   for(const child of children)if(child.parentElement===panel&&child!==controls&&child!==filters&&child!==compare){
    if(child.tagName==='H3'||child.tagName==='P'&&!child.hasAttribute('role')){config.append(child);child.classList.add('sri-r2-native-context')}
    else preview.append(child);
   }
+  const exportActions=el('div','sri-r2-retorno-actions');
+  for(const b of preview.querySelectorAll(':scope > .sri-pack-controls > button'))if(/^(visualizar pdf|exportar )/.test(normalize(b.textContent).trim()))exportActions.append(b);
+  if(exportActions.childElementCount)config.append(exportActions);
   panel.classList.add('sri-r2-native');
   work=panel.querySelector(':scope > .sri-r2-split');
  }
@@ -127,6 +131,50 @@ function reanalisePanel(host,items,selected,choose){
  }
  const item=items.find(x=>x.key===selected);selectedTitle(work.querySelector('.sri-r2-config'),item?.label||'Relatório gerencial','SAC Reanálise');
 }
+function moveNative(node,destination){
+ if(!node||!destination)return;
+ const bar=node.previousElementSibling;
+ if(bar?.classList.contains('sri-filter-tools'))destination.append(bar);
+ destination.append(node);
+}
+function splitNativeActions(controls,config,preview){
+ const actions=el('div','sri-r2-retorno-actions'),paging=el('div','sri-r2-retorno-paging');
+ for(const child of [...controls.children]){
+  if(child.tagName!=='BUTTON')continue;
+  const name=normalize(child.textContent).trim();
+  if(/^(anterior|proxima|carregar mais)$/.test(name))paging.append(child);
+  else if(/^(consultar|exportar |gerar pdf|visualizar pdf|copiar diagnostico)/.test(name))actions.append(child);
+ }
+ if(actions.childElementCount)config.append(actions);
+ if(paging.childElementCount)preview.append(paging);
+}
+function legacyPanel(panel,label,source){
+ let work=panel.querySelector(':scope > .sri-r2-split');
+ if(!work){
+  const children=[...panel.children];
+  const catalog=source==='catalog';
+  const controls=catalog?panel.querySelector('#v20-report-type')?.closest('.v20-controls'):panel.querySelector(':scope > .v20-row');
+  if(!controls)return;
+  const wrapper=catalog?controls.closest('.v20-panel'):null;
+  const controlRoot=wrapper?.parentElement===panel?wrapper:controls;
+  const {config,preview}=areas(panel);
+  controls.classList.add('sri-r2-retorno-controls');
+  moveNative(controlRoot,config);
+  for(const child of children){
+   if(child.parentElement!==panel||child===controlRoot)continue;
+   if(child.tagName==='H3'||(child.tagName==='P'&&!child.hasAttribute('role'))){
+    config.append(child);child.classList.add('sri-r2-native-context');
+   }else preview.append(child);
+  }
+  // Keep legacy catalog buttons in their native delegated control group.
+  // Other engines use existing direct listeners, so moving them preserves behavior.
+  if(!catalog)splitNativeActions(controls,config,preview);
+  panel.classList.add('sri-r2-native','sri-r2-retorno-legacy');
+  work=panel.querySelector(':scope > .sri-r2-split');
+ }
+ const context={catalog:'SAC Retorno · registros legados',productivity:'SAC Retorno · acompanhamento',movements:'SAC Retorno · auditoria'};
+ selectedTitle(work.querySelector('.sri-r2-config'),label,context[source]);
+}
 function retorno(parent,items,selected,choose,panels){
  $('reports')?.classList.add('sri-reports-v2');parent.classList.add('sri-r2-operation','sri-r2-retorno');
  makeLibrary(parent,'retorno',items,selected,choose);
@@ -134,6 +182,7 @@ function retorno(parent,items,selected,choose,panels){
  const current=items.find(x=>x.key===selected),source=selected.split(':')[0];if(!current)return;
  if(source==='period'&&panels.period)periodPanel(panels.period,current.label);
  if(source==='pdf'&&panels.pdf)pdfPanel(panels.pdf,current.label);
+ if(['productivity','movements','catalog'].includes(source)&&panels[source])legacyPanel(panels[source],current.label,source);
 }
 window.sriReportsV2=Object.freeze({retorno,reanalise:reanalisePanel});
 })();
