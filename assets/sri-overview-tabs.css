@@ -26,11 +26,11 @@
 #overview #ra-overview-panel>.v20-between{margin:5px 0 18px}
 #overview #ra-overview-panel>.v20-between h3{margin:0 0 5px;color:#17427a;font-size:16px}
 #overview #ra-overview-panel>.v20-between p{margin:0;font-size:12px}
-#overview #ra-overview-kpis .ra-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:0 0 17px}
-#overview #ra-overview-kpis .ra-kpi{border:1px solid #e0e9f5;border-radius:12px;padding:14px;background:#fff;min-width:0;box-shadow:0 3px 14px rgba(16,67,127,.04);cursor:pointer}
-#overview #ra-overview-kpis .ra-kpi:hover{border-color:#8faddb;background:#f6f9ff}
-#overview #ra-overview-kpis .ra-kpi b{font-size:23px;margin-top:8px}
-#overview #ra-overview-kpis .ra-kpi[data-ra-kpi=""]{cursor:default}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:0 0 17px}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpi{border:1px solid #e0e9f5;border-radius:12px;padding:14px;background:#fff;min-width:0;box-shadow:0 3px 14px rgba(16,67,127,.04);cursor:pointer}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpi:hover{border-color:#8faddb;background:#f6f9ff}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpi b{font-size:23px;margin-top:8px}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpi[data-ra-kpi=""]{cursor:default}
 #overview .ra-graph-board{margin:18px 0 0}
 #overview .ra-graph-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 #overview .ra-graph-head h3{font-size:16px;color:#17417a;margin:0 0 3px}
@@ -86,47 +86,47 @@
 #v20-reanalise #ra-dashboard .ra-insights{display:none!important}
 #v20-reanalise #ra-dashboard .ra-top-kpis{margin-bottom:17px}
 #v20-reanalise .ra-intro{margin-bottom:10px}
-@media(max-width:1100px){#overview #ra-overview-kpis .ra-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:860px){#overview .ra-graph-grid,#overview .sri-ov-card-grid{grid-template-columns:minmax(0,1fr)}#overview #ra-overview-kpis .ra-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){#overview .sri-overview-tabs{gap:4px}#overview .sri-overview-tab{padding:10px 11px;font-size:11px}#overview .ra-graph-card{padding:13px}#overview .ra-donut-layout{grid-template-columns:1fr}#overview #ra-overview-kpis .ra-kpis{gap:8px}#overview #ra-overview-kpis .ra-kpi{padding:10px}#overview #ra-overview-kpis .ra-kpi b{font-size:20px}}
+@media(max-width:1100px){#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:860px){#overview .ra-graph-grid,#overview .sri-ov-card-grid{grid-template-columns:minmax(0,1fr)}#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#overview .sri-overview-tabs{gap:4px}#overview .sri-overview-tab{padding:10px 11px;font-size:11px}#overview .ra-graph-card{padding:13px}#overview .ra-donut-layout{grid-template-columns:1fr}#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis{gap:8px}#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpi{padding:10px}#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpi b{font-size:20px}}
 
 /* Visão Geral • indicadores detalhados SAC Reanálise. Apenas apresentação visual.
    A ordem dos 11 cards corresponde à função kpis() em sri-reanalise.js.
    Não altera dados, filtros, eventos ou outros painéis. */
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi{
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi{
  position:relative;isolation:isolate;min-height:110px;
  padding:17px 62px 14px 17px;text-align:left;
  color:#17314e;font-size:13px;font-weight:500;line-height:1.4;
  --ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:none;
 }
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi::before{
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi::before{
  content:"";position:absolute;top:-1px;left:22px;width:60px;height:5px;
  border-radius:0 0 5px 5px;background:var(--ra-kpi-tone);pointer-events:none;
 }
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi::after{
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi::after{
  content:"";position:absolute;top:14px;right:14px;width:38px;height:38px;
  border-radius:11px;background-color:var(--ra-kpi-soft);
  background-image:var(--ra-kpi-icon);background-repeat:no-repeat;
  background-position:center;background-size:22px 22px;pointer-events:none;
 }
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi b{display:block;font-size:25px;line-height:1.2;font-weight:700;color:#0b45b7;margin-top:10px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:focus-visible{outline:2px solid #0b55ce;outline-offset:2px}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(1){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012h5l3-7%204%2014%203-7h5%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(2){--ra-kpi-tone:#ff7900;--ra-kpi-soft:#fff0e2;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ff7900%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%223%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2214%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(3){--ra-kpi-tone:#f52c55;--ra-kpi-soft:#fde8ed;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f52c55%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10.3%204.2%202%2019a1%201%200%200%200%20.9%201.5h18.2A1%201%200%200%200%2022%2019L13.7%204.2a2%202%200%200%200-3.4%200Z%22%2F%3E%3Cpath%20d%3D%22M12%209v4m0%203h.01%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(4){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22m8%2012%203%203%205-6%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(5){--ra-kpi-tone:#ff7900;--ra-kpi-soft:#fff0e2;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ff7900%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(6){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%2019%2014-14%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%222.5%22%2F%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2217%22%20r%3D%222.5%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(7){--ra-kpi-tone:#ff7900;--ra-kpi-soft:#fff0e2;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ff7900%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203%204%206v6c0%205%204%208%208%2010%204-2%208-5%208-10V6l-8-3Z%22%2F%3E%3Cpath%20d%3D%22m8.5%2012%202.5%202.5%204.5-5%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(8){--ra-kpi-tone:#f52c55;--ra-kpi-soft:#fde8ed;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f52c55%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22m5.6%205.6%2012.8%2012.8%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(9){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22m8%2012%203%203%205-6%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(10){--ra-kpi-tone:#f52c55;--ra-kpi-soft:#fde8ed;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f52c55%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10.3%204.2%202%2019a1%201%200%200%200%20.9%201.5h18.2A1%201%200%200%200%2022%2019L13.7%204.2a2%202%200%200%200-3.4%200Z%22%2F%3E%3Cpath%20d%3D%22M12%209v4m0%203h.01%22%2F%3E%3C%2Fsvg%3E")}
-#overview #ra-overview-kpis .ra-kpis > .ra-kpi:nth-child(11){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2214%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22M10%202h4m-2%200v4m6%201%202-2M12%2010v4%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi b{display:block;font-size:25px;line-height:1.2;font-weight:700;color:#0b45b7;margin-top:10px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:focus-visible{outline:2px solid #0b55ce;outline-offset:2px}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(1){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012h5l3-7%204%2014%203-7h5%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(2){--ra-kpi-tone:#ff7900;--ra-kpi-soft:#fff0e2;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ff7900%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%223%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2214%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(3){--ra-kpi-tone:#f52c55;--ra-kpi-soft:#fde8ed;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f52c55%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10.3%204.2%202%2019a1%201%200%200%200%20.9%201.5h18.2A1%201%200%200%200%2022%2019L13.7%204.2a2%202%200%200%200-3.4%200Z%22%2F%3E%3Cpath%20d%3D%22M12%209v4m0%203h.01%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(4){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22m8%2012%203%203%205-6%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(5){--ra-kpi-tone:#ff7900;--ra-kpi-soft:#fff0e2;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ff7900%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(6){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%2019%2014-14%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%222.5%22%2F%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2217%22%20r%3D%222.5%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(7){--ra-kpi-tone:#ff7900;--ra-kpi-soft:#fff0e2;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ff7900%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203%204%206v6c0%205%204%208%208%2010%204-2%208-5%208-10V6l-8-3Z%22%2F%3E%3Cpath%20d%3D%22m8.5%2012%202.5%202.5%204.5-5%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(8){--ra-kpi-tone:#f52c55;--ra-kpi-soft:#fde8ed;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f52c55%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22m5.6%205.6%2012.8%2012.8%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(9){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22m8%2012%203%203%205-6%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(10){--ra-kpi-tone:#f52c55;--ra-kpi-soft:#fde8ed;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f52c55%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10.3%204.2%202%2019a1%201%200%200%200%20.9%201.5h18.2A1%201%200%200%200%2022%2019L13.7%204.2a2%202%200%200%200-3.4%200Z%22%2F%3E%3Cpath%20d%3D%22M12%209v4m0%203h.01%22%2F%3E%3C%2Fsvg%3E")}
+#overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi:nth-child(11){--ra-kpi-tone:#0b55ce;--ra-kpi-soft:#e8f0fd;--ra-kpi-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230b55ce%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2214%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22M10%202h4m-2%200v4m6%201%202-2M12%2010v4%22%2F%3E%3C%2Fsvg%3E")}
 @media(max-width:520px){
- #overview #ra-overview-kpis .ra-kpis > .ra-kpi{min-height:100px;padding:13px 43px 12px 10px;font-size:12px}
- #overview #ra-overview-kpis .ra-kpis > .ra-kpi::before{left:13px;width:44px;height:4px}
- #overview #ra-overview-kpis .ra-kpis > .ra-kpi::after{top:12px;right:8px;width:29px;height:29px;border-radius:8px;background-size:18px 18px}
- #overview #ra-overview-kpis .ra-kpis > .ra-kpi b{font-size:20px;margin-top:8px}
+ #overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi{min-height:100px;padding:13px 43px 12px 10px;font-size:12px}
+ #overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi::before{left:13px;width:44px;height:4px}
+ #overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi::after{top:12px;right:8px;width:29px;height:29px;border-radius:8px;background-size:18px 18px}
+ #overview :is(#ra-overview-kpis,#ra-history-view) .ra-kpis > .ra-kpi b{font-size:20px;margin-top:8px}
 }
 
 /* Histórico de extrações SAC Reanálise — escopo restrito à Visão Geral. */
@@ -134,8 +134,6 @@
 #ra-history-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin:15px 0 20px}
 #ra-history-controls label{display:grid;gap:5px;font-size:12px;color:#38577a;font-weight:600}
 #ra-history-controls select{max-width:100%;min-height:38px;background:#fff;border:1px solid #d5e1f0;border-radius:8px;padding:8px;color:#17314e}
-#ra-history-controls .ra-history-modes{display:flex;flex-wrap:wrap;gap:5px}
-#ra-history-controls button[aria-pressed=true]{background:#0b45b7!important;color:white!important}
 #ra-history-view{padding:0 0 20px}
 #ra-history-view .ra-history-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:16px 0;color:#17427a}
 #ra-history-view h3{margin:0 0 6px;font-size:16px;color:#17427a}
@@ -144,18 +142,19 @@
 #ra-history-view .ra-history-summary>div{border:1px solid #dbe6f5;background:#f7faff;border-radius:10px;padding:13px;color:#355474;font-size:12px}
 #ra-history-view .ra-history-summary strong{display:block;color:#0b45b7;font-size:24px;margin-top:6px;font-variant-numeric:tabular-nums}
 #ra-history-view .ra-history-alert{padding:12px 14px;border:1px solid #d7e4f4;background:#f4f8ff;border-radius:8px;margin:12px 0;color:#355474}
-#ra-history-view .ra-history-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:14px 0}
-#ra-history-view .ra-kpi{position:relative;border:1px solid #e0e9f5;border-radius:12px;padding:17px 14px 14px;min-height:93px;background:white;color:#17314e;text-align:left;font-size:13px}
-#ra-history-view .ra-kpi::before{position:absolute;content:"";top:0;left:17px;height:4px;width:48px;background:#0b55ce;border-radius:0 0 4px 4px}
-#ra-history-view .ra-kpi:nth-child(2)::before,#ra-history-view .ra-kpi:nth-child(5)::before,#ra-history-view .ra-kpi:nth-child(7)::before{background:#ff7900}
-#ra-history-view .ra-kpi:nth-child(3)::before,#ra-history-view .ra-kpi:nth-child(8)::before,#ra-history-view .ra-kpi:nth-child(10)::before{background:#f52c55}
-#ra-history-view .ra-kpi b{display:block;color:#0b45b7;font-size:24px;margin-top:9px}
-#ra-history-view .ra-kpi[aria-pressed=true]{border-color:#0b55ce;background:#edf4ff}
 #ra-history-view .ra-history-pagination{display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;margin:10px 0 25px}
 #ra-history-view .ra-history-compare{display:grid;gap:7px;margin:10px 0}
 #ra-history-view .ra-history-bar{display:grid;grid-template-columns:minmax(125px,1fr) minmax(70px,2fr) 55px 115px;align-items:center;gap:10px;border:1px solid #e0e9f5;background:#fff;color:#17427a;border-radius:8px;padding:9px;text-align:left;font-size:12px;cursor:pointer}
 #ra-history-view .ra-history-track{height:10px;background:#eaf0f9;border-radius:6px;overflow:hidden}
 #ra-history-view .ra-history-track i{display:block;background:#0b55ce;height:100%;border-radius:6px}
 #ra-history-view button:focus-visible{outline:2px solid #0b55ce;outline-offset:2px}
-@media(max-width:860px){#ra-history-view .ra-history-kpis,#ra-history-view .ra-history-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){#ra-history-view .ra-history-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#ra-history-view .ra-history-bar{grid-template-columns:minmax(100px,1fr) minmax(55px,1fr) 40px}#ra-history-view .ra-history-bar small{grid-column:1/-1}#ra-history-controls label{width:100%}}
+
+/* Reutiliza o padrão de abas global (azul ativo, detalhe laranja). */
+#overview #ra-history-controls .ra-history-modes{flex:1 1 100%;width:100%;margin:0!important}
+#overview #ra-history-controls label{flex:0 1 260px}
+#overview #ra-history-view .ra-kpi[aria-pressed=true]{border-color:#8faddb;background:#f6f9ff}
+#overview #ra-history-view .ra-kpi:disabled{cursor:default;opacity:.8}
+#overview #ra-history-view .ra-kpi:disabled b{color:#71849b}
+#overview #ra-history-view .ra-graph-board{margin-bottom:25px}
