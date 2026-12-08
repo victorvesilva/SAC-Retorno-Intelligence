@@ -220,10 +220,10 @@ function raOperatorDayEntry(row,day){
  const closedByDay=isClosed(row)&&(closedDay?closedDay<=day:day===dayKey(Date.now()));
  return {key:String(row.assigned_to),status:closedByDay?'closed':'pending'};
 }
-function raOperatorChart(rows,operators,day){
+function raOperatorChart(rows,operators,day,entryFn=raOperatorDayEntry){
  const all=new Map();
  for(const row of rows){
-  const entry=raOperatorDayEntry(row,day);
+  const entry=entryFn(row,day);
   if(!entry)continue;
   const {key,status}=entry;
   if(!all.has(key))all.set(key,{key,total:0,treated:0,pending:0,closed:0});
@@ -356,8 +356,8 @@ function renderCharts(){
 
 
 /* Histórico independente da carteira viva. Nunca utiliza last_import_id para simular o passado. */
-const hist={mode:'all',day:'',id:'',rows:null,key:'',error:'',seq:0,filter:'total',page:0,pending:false};
-function historyReset(){hist.seq++;Object.assign(hist,{mode:'all',day:'',id:'',rows:null,key:'',error:'',filter:'total',page:0,pending:false});}
+const hist={mode:'all',day:'',id:'',rows:null,key:'',error:'',seq:0,filter:'total',chart:null,page:0,pending:false};
+function historyReset(){hist.seq++;Object.assign(hist,{mode:'all',day:'',id:'',rows:null,key:'',error:'',filter:'total',chart:null,page:0,pending:false});}
 const histItems=[
  ['total','Total de demandas',r=>true],['distributed','Distribuídas',r=>!!r.assigned_to],['unassigned','Não distribuídas',r=>!r.assigned_to&&!r.treated_at&&!isClosed(r)],
  ['treated','Tratadas',r=>!!r.treated_at],['pending','Pendentes',r=>!r.treated_at&&!isClosed(r)],['percent','Taxa de tratativa',r=>!!r.treated_at],
@@ -372,11 +372,11 @@ function historyFormat(key,value){return key==='percent'?Number(value).toLocaleS
 function historyEligible(item){return Number(item?.snapshot_version)===1}
 function historyDetails(item){
  const now=Date.parse(item.imported_at),chosen=histItems.find(x=>x[0]===hist.filter)||histItems[0];
- return (hist.rows||[]).filter(r=>chosen[2](r,now));
+ return (hist.rows||[]).filter(r=>hist.chart?historyChartMatch(r,hist.chart.kind,hist.chart.key,item):chosen[2](r,now));
 }
 async function historyLoad(item){
  const key=String(item.id),seq=++hist.seq,epoch=state.epoch;
- Object.assign(hist,{key,rows:null,error:'',pending:true,filter:'total',page:0});historyRender();
+ Object.assign(hist,{key,rows:null,error:'',pending:true,filter:'total',chart:null,page:0});historyRender();
  try{
   const rows=[];
   for(let start=0;;start+=500){
@@ -399,6 +399,54 @@ function historyExport(item){
  if(typeof window.v195MakeXlsx!=='function'){hist.error='Exportação Excel indisponível nesta versão.';historyRender();return;}
  window.v195MakeXlsx([['RESUMO',[['Extração',dateFmt(item.imported_at)],['Recorte','Fotografia no momento da importação'],...histItems.map(([k,l])=>[l,historyFormat(k,m[k])])]],['PROTOCOLOS',sheet]],'SAC_REANALISE_'+hist.day+'_extracao_'+item.id+'.xlsx',{report:true});
 }
+
+function historyKpis(m=null){
+ return '<div class="ra-kpis ra-history-kpis">'+histItems.map(([k,l])=>{
+  const value=m?historyFormat(k,m[k]):'—';
+  return '<button type="button" class="ra-kpi" data-ra-history-filter="'+k+'" aria-pressed="'+(!!m&&!hist.chart&&hist.filter===k)+'"'+(!m?' disabled title="Indicador histórico indisponível"':'')+'>'+esc(l)+'<b>'+esc(value)+'</b></button>';
+ }).join('')+'</div>';
+}
+function historyHour(value,day){return value&&dayKey(value)===day?new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(new Date(value)):null;}
+function historyOperatorEntry(row,day){
+ const treatedDay=raActivityDay(row.treated_at);
+ if(treatedDay===day){const actor=row.treated_by||row.assigned_to;return actor?{key:String(actor),status:'treated'}:null;}
+ if(!row.assigned_to||raActivityDay(row.assigned_at)!==day||(treatedDay&&treatedDay<day))return null;
+ return {key:String(row.assigned_to),status:isClosed(row)?'closed':'pending'};
+}
+function historyChartMatch(r,kind,key,item){
+ const day=dayKey(item.imported_at),now=Date.parse(item.imported_at),group=v=>String(v||'Não informado').trim()||'Não informado';
+ if(kind==='critical')return !r.treated_at&&!isClosed(r)&&critical(r,now)===key;
+ if(kind==='area')return r.outcome==='Procedente'&&group(r.area_code)===key;
+ if(kind==='operadora')return group(r.source.Operadora)===key;
+ if(kind==='login')return r.outcome==='Improcedente'&&group(r.origin_login)===key;
+ if(kind==='operator')return historyOperatorEntry(r,day)?.key===key;
+ if(kind==='hour'){const [type,h]=key.split(':');return ['opened','treated'].includes(type)&&historyHour(type==='opened'?r.opened_at:r.treated_at,day)===h;}
+ return false;
+}
+function historyChartLabel(chart){
+ const {kind,key}=chart;
+ if(kind==='operator')return 'Operador: '+(state.candidates.find(o=>o.id===key)?.full_name||'Operador fora da lista atual');
+ if(kind==='area')return 'Procedência · '+(state.areas.find(a=>a.code===key)?.name||key);
+ if(kind==='hour'){const [type,h]=key.split(':');return (type==='opened'?'Aberturas':'Tratativas')+' · '+h+'h';}
+ return ({critical:'Criticidade',operadora:'Operadora',login:'Improcedência · login SIGO'}[kind]||'Categoria')+': '+key;
+}
+function historyCharts(item){
+ const rows=hist.rows||[],day=dayKey(item.imported_at);
+ const cs=['Baixo','Médio','Alto','Crítico'].map(k=>[k,rows.filter(r=>historyChartMatch(r,'critical',k,item)).length]);
+ const areas=raGroup(rows.filter(r=>r.outcome==='Procedente'),r=>r.area_code),areaNames=new Map(state.areas.map(a=>[a.code,a.name]));
+ const operadoras=raGroup(rows,r=>r.source.Operadora),logins=raGroup(rows.filter(r=>r.outcome==='Improcedente'),r=>r.origin_login);
+ const opened=Array(24).fill(0),treated=Array(24).fill(0),ops=new Map(state.candidates.map(o=>[o.id,o.full_name]));
+ for(const r of rows){const a=historyHour(r.opened_at,day),b=historyHour(r.treated_at,day);if(a!==null)opened[Number(a)]++;if(b!==null)treated[Number(b)]++;}
+ return '<div class="ra-graph-board"><div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Mesmos gráficos da visão consolidada, limitados à fotografia selecionada.</p></div></div><div class="ra-graph-grid">'+
+ raGraphCard('Criticidade das pendências','Faixas calculadas no horário da extração.',raDonut(cs,'critical'),raDetailTable(cs,'critical'))+
+ raGraphCard('Procedências por área','Tratativas procedentes registradas até a extração.',raBarChart(areas,'area',areaNames),raDetailTable(areas,'area',areaNames))+
+ raGraphCard('Demandas por operadora','Operadoras dos protocolos da fotografia.',raBarChart(operadoras,'operadora'),raDetailTable(operadoras,'operadora'))+
+ raGraphCard('Aberturas x tratativas por hora','Dia da extração, até o momento capturado.',raHourChart(day,opened,treated))+
+ raGraphCard('Desempenho individual dos operadores','Última atribuição e tratativas do dia registradas na fotografia. Não representa redistribuições anteriores.',raOperatorChart(rows,ops,day,historyOperatorEntry))+
+ raGraphCard('Improcedências por login SIGO','Logins registrados nas tratativas improcedentes da fotografia.',raBarChart(logins,'login'),raDetailTable(logins,'login'))+
+ '</div></div>';
+}
+
 function historyRender(){
  const panel=$('ra-overview-panel');if(!panel||!canManage())return;
  let controls=$('ra-history-controls'),root=$('ra-history-view');
@@ -410,11 +458,11 @@ function historyRender(){
  const {all,days,day,item}=historySelected();
  const historical=hist.mode!=='all';
  $('ra-overview-kpis').hidden=historical;$('ra-overview-charts').hidden=historical;root.hidden=!historical;
- controls.innerHTML='<div class="ra-history-modes" role="group" aria-label="Visão dos indicadores">'+[['all','Consolidada'],['day','Diária'],['extract','Por extração']].map(([k,l])=>'<button type="button" data-ra-history-mode="'+k+'" aria-pressed="'+(hist.mode===k)+'" class="v20-button '+(hist.mode===k?'primary':'secondary')+'">'+l+'</button>').join('')+'</div>'+
+ controls.innerHTML='<div class="ra-history-modes sri-common-tabs" role="group" aria-label="Visão dos indicadores">'+[['all','Consolidada'],['day','Diária'],['extract','Por extração']].map(([k,l])=>'<button type="button" data-ra-history-mode="'+k+'" aria-pressed="'+(hist.mode===k)+'" class="sri-common-tab '+(hist.mode===k?'sri-common-tab-active':'')+'">'+l+'</button>').join('')+'</div>'+
  (historical?'<label>Data da extração <select id="ra-history-day">'+days.map(d=>'<option value="'+esc(d)+'"'+(d===hist.day?' selected':'')+'>'+esc(d.split('-').reverse().join('/'))+'</option>').join('')+'</select></label>'+
  (hist.mode==='extract'?'<label>Horário <select id="ra-history-id">'+day.map(i=>'<option value="'+esc(i.id)+'"'+(String(i.id)===hist.id?' selected':'')+'>'+esc(dateFmt(i.imported_at))+' · '+fmt(i.eligible_count)+' registros</option>').join('')+'</select></label>':''):'');
- controls.onclick=e=>{const b=e.target.closest('[data-ra-history-mode]');if(!b)return;hist.mode=b.dataset.raHistoryMode;hist.filter='total';hist.page=0;historyRender()};
- controls.onchange=e=>{if(e.target.id==='ra-history-day'){hist.day=e.target.value;hist.id='';}else if(e.target.id==='ra-history-id')hist.id=e.target.value;else return;historyRender()};
+ controls.onclick=e=>{const b=e.target.closest('[data-ra-history-mode]');if(!b)return;hist.mode=b.dataset.raHistoryMode;hist.filter='total';hist.chart=null;hist.page=0;historyRender()};
+ controls.onchange=e=>{if(e.target.id==='ra-history-day'){hist.day=e.target.value;hist.id='';}else if(e.target.id==='ra-history-id')hist.id=e.target.value;else return;hist.filter='total';hist.chart=null;hist.page=0;historyRender()};
  if(!historical)return;
  if(!item){root.innerHTML='<p>Nenhuma extração disponível para consulta.</p>';return}
  if(historyEligible(item)&&hist.key!==String(item.id)){void historyLoad(item);return}
@@ -423,14 +471,14 @@ function historyRender(){
  '<div class="ra-history-summary"><div>Registros da extração<strong>'+fmt(item.eligible_count)+'</strong></div><div>Novos<strong>'+fmt(item.new_count)+'</strong></div><div>Atualizados<strong>'+fmt(item.updated_count)+'</strong></div><div>Extrações no dia<strong>'+fmt(day.length)+'</strong></div></div>'+
  (item.incomplete?'<p class="ra-history-alert">Extração identificada como incompleta na origem.</p>':'');
  let detail='';
- if(!historyEligible(item))detail='<p class="ra-history-alert"><b>Histórico anterior à captura de fotografias.</b> Os volumes foram preservados, mas não existe a lista integral dos protocolos e o estado histórico dos indicadores. Não será usado o consolidado atual para preencher esta lacuna.</p>';
- else if(hist.pending)detail='<p role="status">Consultando fotografia da extração...</p>';
- else if(hist.error&&!hist.rows)detail='<p class="ra-history-alert">'+esc(hist.error)+'</p><button type="button" class="v20-button secondary" data-ra-history-retry>Consultar novamente</button>';
+ if(!historyEligible(item))detail='<p class="ra-history-alert"><b>Histórico anterior à captura de fotografias.</b> Os volumes foram preservados, mas não existe a lista integral dos protocolos e o estado histórico dos indicadores. Não será usado o consolidado atual para preencher esta lacuna.</p>'+historyKpis();
+ else if(hist.pending)detail='<p role="status">Consultando fotografia da extração...</p>'+historyKpis();
+ else if(hist.error&&!hist.rows)detail='<p class="ra-history-alert">'+esc(hist.error)+'</p><button type="button" class="v20-button secondary" data-ra-history-retry>Consultar novamente</button>'+historyKpis();
  else if(hist.rows){
   const m=metrics(hist.rows,Date.parse(item.imported_at)),rows=historyDetails(item),start=hist.page*50;
   detail='<p class="ra-history-alert">Fotografia no instante da importação · '+fmt(hist.rows.length)+' protocolos acessíveis ao seu perfil. As tratativas posteriores não alteram estes indicadores.</p>'+
-   '<div class="ra-kpis ra-history-kpis">'+histItems.map(([k,l])=>'<button type="button" class="ra-kpi" data-ra-history-filter="'+k+'" aria-pressed="'+(hist.filter===k)+'">'+esc(l)+'<b>'+esc(historyFormat(k,m[k]))+'</b></button>').join('')+'</div>'+
-   '<div class="ra-history-heading"><h3>Protocolos: '+esc(histItems.find(x=>x[0]===hist.filter)?.[1]||'Total')+' ('+fmt(rows.length)+')</h3><button type="button" class="v20-button secondary" data-ra-history-export>Exportar Excel</button></div>'+
+   historyKpis(m)+historyCharts(item)+
+   '<div class="ra-history-heading ra-history-detail-heading"><h3>Protocolos: '+esc(hist.chart?historyChartLabel(hist.chart):(histItems.find(x=>x[0]===hist.filter)?.[1]||'Total'))+' ('+fmt(rows.length)+')</h3><button type="button" class="v20-button secondary" data-ra-history-export>Exportar Excel</button></div>'+
    '<div class="table-scroll"><table class="v20-table"><thead><tr><th>Protocolo</th><th>Operadora</th><th>Situação histórica</th><th>Abertura</th><th>Tratativa</th></tr></thead><tbody>'+rows.slice(start,start+50).map(r=>'<tr><td>'+esc(r.protocol)+'</td><td>'+esc(r.operadora||'—')+'</td><td>'+esc(status(r))+'</td><td>'+esc(dateFmt(r.opened_at))+'</td><td>'+esc(dateFmt(r.treated_at))+'</td></tr>').join('')+'</tbody></table></div>'+
    '<div class="ra-history-pagination"><button type="button" class="v20-button secondary" data-ra-history-page="-1" '+(hist.page===0?'disabled':'')+'>Anterior</button><span>'+fmt(rows.length?start+1:0)+'–'+fmt(Math.min(start+50,rows.length))+' de '+fmt(rows.length)+'</span><button type="button" class="v20-button secondary" data-ra-history-page="1" '+(start+50>=rows.length?'disabled':'')+'>Próxima</button></div>'+
    (hist.error?'<p role="alert">'+esc(hist.error)+'</p>':'');
@@ -438,11 +486,13 @@ function historyRender(){
  const max=Math.max(1,...all.map(i=>Number(i.eligible_count)||0));
  const compare='<h3>Comparação de extrações</h3><p class="v20-muted">Cada barra corresponde ao volume daquela extração; não representa demandas únicas no período.</p><div class="ra-history-compare">'+all.map(i=>'<button class="ra-history-bar" type="button" data-ra-history-open="'+esc(i.id)+'"><span>'+esc(dateFmt(i.imported_at))+'</span><span class="ra-history-track"><i style="width:'+Math.min(100,Math.max(0,100*Number(i.eligible_count)/max))+'%"></i></span><b>'+fmt(i.eligible_count)+'</b><small>'+ (historyEligible(i)?'Fotografia':'Somente resumo')+'</small></button>').join('')+'</div>';
  root.innerHTML=summary+detail+compare;
+ root.onkeydown=e=>{if(!['Enter',' '].includes(e.key))return;const chart=e.target.closest('svg [data-ra-chart-kind]');if(chart){e.preventDefault();hist.chart={kind:chart.dataset.raChartKind,key:chart.dataset.raChartKey};hist.page=0;historyRender();$('ra-history-view')?.querySelector('.ra-history-detail-heading')?.scrollIntoView({block:'nearest'});}};
  root.onclick=e=>{
+  const chart=e.target.closest('[data-ra-chart-kind]');if(chart&&hist.rows){hist.chart={kind:chart.dataset.raChartKind,key:chart.dataset.raChartKey};hist.page=0;historyRender();$('ra-history-view')?.querySelector('.ra-history-detail-heading')?.scrollIntoView({block:'nearest'});return;}
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.hasAttribute('data-ra-history-retry')){void historyLoad(item);return}
   if(b.hasAttribute('data-ra-history-export')){historyExport(item);return}
-  if(b.dataset.raHistoryFilter){hist.filter=b.dataset.raHistoryFilter;hist.page=0;historyRender();return}
+  if(b.dataset.raHistoryFilter){hist.filter=b.dataset.raHistoryFilter;hist.chart=null;hist.page=0;historyRender();return}
   if(b.dataset.raHistoryPage){hist.page=Math.max(0,hist.page+Number(b.dataset.raHistoryPage));historyRender();return}
   if(b.dataset.raHistoryOpen){const i=all.find(x=>String(x.id)===b.dataset.raHistoryOpen);if(i){hist.mode='extract';hist.day=dayKey(i.imported_at);hist.id=String(i.id);historyRender()}}
  };
