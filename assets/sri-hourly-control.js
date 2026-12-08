@@ -22,7 +22,7 @@ function render(op,s){
  root.hidden=!roles.includes(who()?.role);
  if(root.hidden)return;
  const status=$('sri-hourly-status-'+op),body=$('sri-hourly-body-'+op);
- if(!s.enabled){status.textContent='Controle por hora ainda não ativado.';body.replaceChildren();return;}
+ if(!s.enabled){status.textContent='Homologação local: reimportações liberadas para testes. A regra de hora cheia permanece ativa conforme configuração de produção.';body.replaceChildren();return;}
  const own=s.requests.filter(r=>r.requester===s.actor&&r.slot===s.slot),pending=own.some(r=>r.status==='pending'),approved=own.some(r=>r.status==='approved');
  status.textContent=s.busy?'Importação em andamento nesta operação.':s.available?(approved&&s.used?'Importação adicional autorizada para esta hora.':'Importação disponível nesta faixa de horário.'):'Limite desta hora atingido. Próxima liberação: '+fmt(s.nextAt)+'.';
  if(!s.available&&!s.busy&&pending)status.textContent+=' Solicitação aguardando aprovação.';
