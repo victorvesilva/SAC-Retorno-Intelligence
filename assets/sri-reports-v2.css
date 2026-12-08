@@ -139,3 +139,29 @@ html body .v5-app #reports.sri-reports-v2 .sri-r2-preview :is(.ra-rpt-kpis>div,.
 html body .v5-app #reports.sri-reports-v2 .sri-r2-preview :is(.ra-rpt-kpis strong,.v20-stat b){color:var(--ds-link)!important}
 html body .v5-app #reports.sri-reports-v2 :is(button,input,select,summary):focus-visible{outline:2px solid var(--ds-focus)!important;outline-offset:2px}
 }
+
+/* Retorno: reuse the Reanálise workspace without changing native report engines. */
+@media screen{
+html body .v5-app #reports.sri-reports-v2 .sri-r2-retorno .sri-r2-config .sri-r2-retorno-controls{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:9px!important;margin:0!important;min-width:0
+}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-retorno .sri-r2-config .sri-r2-retorno-controls:is(.sri-filter-collapsed,[data-sri-filter-collapsed]){display:none!important}
+#reports.sri-reports-v2 .sri-r2-retorno .sri-r2-config .v20-panel{
+ padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;min-width:0
+}
+#reports.sri-reports-v2 .sri-r2-retorno .sri-r2-config :is(.sri-r2-retorno-controls,.sri-r2-retorno-actions)>button{
+ width:100%;justify-content:center
+}
+#reports.sri-reports-v2 .sri-r2-retorno-actions{display:grid;gap:7px}
+#reports.sri-reports-v2 .sri-r2-retorno-paging{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+#reports.sri-reports-v2 .sri-r2-retorno .sri-r2-config .sri-unified-duplicate-type{display:none!important}
+#reports.sri-reports-v2 .sri-r2-retorno .sri-r2-preview>:not(.sri-r2-panel-heading){min-width:0;max-width:100%}
+#reports.sri-reports-v2 .sri-r2-retorno .sri-r2-preview :is(.v20-grid,.sri-p03-preview-grid)>div{
+ background:var(--ds-subtle)!important;border-color:var(--ds-border)!important;border-left-color:var(--ds-brand)!important;border-radius:var(--ds-radius-sm)!important
+}
+#reports.sri-reports-v2 .sri-r2-retorno .sri-r2-preview :is(.v20-table,.sri-p03-report-table){max-width:100%}
+#reports.sri-reports-v2 .sri-r2-retorno .sri-r2-preview #v20-report-preview{overflow:auto}
+html body .v5-app #reports.sri-reports-v2 .sri-r2-retorno .sri-r2-config :is(.sri-r2-retorno-controls,.sri-r2-retorno-actions)>button:not(:disabled){
+ min-height:var(--ds-control);border-radius:var(--ds-radius-sm);font-size:var(--ds-text-sm);font-weight:600
+}
+}
