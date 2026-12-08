@@ -286,3 +286,48 @@ html body .v5-app .tab-content [data-sri-filter-collapsed]{display:none!importan
 @media(max-width:600px){
  html body .v5-app :is(#overview,#import,#reports,#intelligence,#v20-reanalise,#v20-operator-view,#details,#v20-alerts,.tab-content) :is(#sri-ic-tabs,#sri-report-operation-tabs,#sri-report-tabs,.sri-common-tabs) > button.sri-common-tab{flex:1 1 calc(50% - 8px)!important;font-size:12px!important}
 }
+
+/* Equalização de respiro visual — somente apresentação em tela.
+   Cabeçalhos de página já padronizados e cards com padding próprio ficam intactos.
+   Sem alterações de dimensões de tabelas, áreas de gráficos, modais ou impressão. */
+@media screen {
+ :root{
+  --ds-content-inset:var(--ds-space-4,16px);
+  --ds-heading-inset:var(--ds-space-2,8px);
+ }
+ /* A superfície da Reanálise tinha padding:0; o espaçamento pertence ao
+    painel inteiro, para alinhar título, abas, KPIs, gráficos e histórico. */
+ html body .v5-app #overview #ra-overview-panel{
+  box-sizing:border-box;
+  padding:var(--ds-content-inset)!important;
+ }
+ html body .v5-app #overview #ra-overview-panel > .v20-between{
+  margin-top:0!important;
+  margin-bottom:var(--ds-space-4,16px)!important;
+  gap:var(--ds-space-3,12px);
+ }
+ html body .v5-app #overview #ra-overview-panel > .v20-between > div,
+ html body .v5-app #overview #ra-overview-panel .ra-graph-head > div,
+ html body .v5-app #overview #ra-overview-panel .ra-history-heading > div{min-width:0;overflow-wrap:break-word}
+ /* Cabeçalhos secundários, sem superfície própria, nas áreas de análise
+    e bases. Usar o mesmo recuo em ambos os lados, sem somar padding
+    aos cabeçalhos de cards ou ao componente sri-standard-header. */
+ html body .v5-app .tab-content > :is(.section-heading,.v20-between,.v49-main-head,.v55-header,.sri-module-header):not(.sri-standard-header),
+ html body .v5-app .tab-content :is(.v46-pane > .section-heading,.v49-pane > .v49-pane-heading),
+ html body .v5-app #overview :is(.sri-overview-top,.sri-ov-lead,.go-head,.go-section-title){
+  box-sizing:border-box;
+  padding-inline:var(--ds-heading-inset)!important;
+ }
+ html body .v5-app .tab-content > .sri-module-header:not(.sri-standard-header){
+  padding-block:var(--ds-heading-inset)!important;
+ }
+ /* Espaçamento entre título e descrição sem deslocar linhas, ícones ou
+    botões. Apenas os cabeçalhos secundários que possuem subtítulo. */
+ html body .v5-app #overview #ra-overview-panel :is(.v20-between,.ra-graph-head,.ra-history-heading) > div > :is(h2,h3) + p,
+ html body .v5-app .tab-content :is(.v46-pane > .section-heading,.v49-pane > .v49-pane-heading) > :is(h2,h3) + p{
+  margin-top:var(--ds-space-1,4px)!important;
+ }
+ @media(max-width:760px){
+  :root{--ds-content-inset:var(--ds-space-3,12px);--ds-heading-inset:var(--ds-space-2,8px)}
+ }
+}
