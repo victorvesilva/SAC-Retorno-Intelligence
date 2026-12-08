@@ -62,8 +62,8 @@ function query(table,rpc=false,args={}){
  const api={select(_cols,opts){head=!!opts?.head;return api},eq(k,v){if(table==='daily_operator_tasks'&&k==='snapshot_id'&&reportRole()&&reportSnapshots.some(x=>x.id===v))rows=structuredClone(reportTasks);rows=rows.filter(x=>x[k]===v);return api},neq(k,v){rows=rows.filter(x=>x[k]!==v);return api},is(k,v){rows=rows.filter(x=>(x[k]??null)===v);return api},in(k,v){rows=rows.filter(x=>v.includes(x[k]));return api},gte(k,v){rows=rows.filter(x=>x[k]>=v);return api},gt(k,v){rows=rows.filter(x=>x[k]>v);return api},lt(k,v){rows=rows.filter(x=>x[k]<v);return api},lte(k,v){rows=rows.filter(x=>x[k]<=v);return api},order(k,o={}){rows.sort((a,b)=>String(a[k]??'').localeCompare(String(b[k]??''))*(o.ascending===false?-1:1));return api},range(a,b){rows=rows.slice(a,b+1);return api},limit(n){fullCount=rows.length;rows=rows.slice(0,n);return api},single(){single=true;return api},maybeSingle(){maybe=true;return api},abortSignal(s){signal=s;return api},filter(){return api},or(){return api},not(){return api},match(obj){for(const [k,v] of Object.entries(obj))api.eq(k,v);return api},insert(){write=true;return api},update(){write=true;return api},upsert(){write=true;return api},delete(){write=true;return api},then(resolve,reject){const result=!logged||write||signal?.aborted?failure():{data:head?null:single||maybe?rows[0]??null:rows,count:fullCount??rows.length,error:null};return Promise.resolve(result).then(resolve,reject)}};
  return api;
 }
-const cacheKey='sri_demo_hourly_ra_v1';
-function cache(){const raw=localStorage.getItem(cacheKey);return raw?JSON.parse(raw):{protocols:tables.sri_ra_protocols,imports:[{id:'demo-ra-import',imported_at:demoRaAt,source_name:'EXTRACAO_FICTICIA.xlsx',eligible_count:4,new_count:4,updated_count:0,conflict_count:0,incomplete:false}]};}
+const cacheKey='sri_demo_ra_history_v2';
+function cache(){const raw=localStorage.getItem(cacheKey);return raw?JSON.parse(raw):{protocols:tables.sri_ra_protocols,imports:histImports,snapshots:histSnapshots};}
 const returnKey='sri_demo_return_lots_v1';
 function returnState(){const raw=localStorage.getItem(returnKey);return raw?JSON.parse(raw):{sequence:0,rows:[]};}
 function localReturnLot(){
@@ -95,8 +95,39 @@ const histSnapshots=histImports.filter(i=>i.snapshot_version).flatMap(i=>Array.f
  const at=Date.parse(i.imported_at),treated=n===0||(i.id===703&&n===1),assigned=n<3;
  return {import_id:i.id,protocol:String(990800000+n+(i.id===704&&n===2?10:0)),opened_at:new Date(at-4*3600000).toISOString(),deadline_at:new Date(at+(n===2?-1:24)*3600000).toISOString(),assigned_to:assigned?ra.id:null,assigned_at:assigned?new Date(at-3*3600000).toISOString():null,treated_by:treated?ra.id:null,treated_at:treated?new Date(at-3600000).toISOString():null,treated_age_seconds:treated?10800:null,outcome:treated?(n===1?'Improcedente':'Procedente'):null,area_code:treated?'SACCRED':null,origin_login:treated?'LOGIN.FICTICIO':null,source_status:n===4?'CONCLUÍDO':'ABERTO',source_closed_at:n===4?i.imported_at:null,operadora:'DEMONSTRAÇÃO'};
 }));
-function readTable(t){if(t==='sri_ra_imports')return histImports;if(t==='sri_ra_extraction_snapshots')return reportRole()?histSnapshots:[];if(t==='daily_result_snapshots')return reportRole()?reportSnapshots:[];if(t==='daily_result_distributions')return reportRole()?reportDistributions:[];if(t==='daily_operator_treatments')return reportRole()?[{id:'9001',notes:'Observação fictícia'}]:[];if(t==='daily_operator_tasks'){const all=returnState().rows;const role=tables.profiles.find(x=>x.id===user.id)?.role;return role==='operator'?all.filter(x=>x.operator_user_id===user.id):['admin','manager','supervisor','assistant'].includes(role)?all:[];}if(t==='sri_ra_protocols'){const rows=cache().protocols;return tables.profiles.find(x=>x.id===user.id)?.role==='operator_reanalise'?rows.filter(x=>x.assigned_to===user.id):rows;}if(t==='sri_ra_imports')return cache().imports;return tables[t]||[];}
-function localImport(args){try{const p=tables.profiles.find(x=>x.id===user.id);if(!logged||!['admin','manager','supervisor','assistant'].includes(p?.role)||!window.sriHourDemo?.hasLease('reanalise'))return failure();const old=cache(),by=new Map(old.protocols.map(x=>[x.protocol,x]));let added=0,updated=0;for(const row of args.p_rows||[]){const prev=by.get(row.protocol);if(prev)updated++;else added++;by.set(row.protocol,{...prev,...row,assigned_to:prev?.assigned_to||null});}const stamp=window.sriHourDemo.now().toISOString();const next={protocols:[...by.values()],imports:[...old.imports,{id:crypto.randomUUID(),imported_at:stamp,source_name:args.p_name,eligible_count:(args.p_rows||[]).length,new_count:added,updated_count:updated,conflict_count:args.p_conflicts||0,incomplete:!!args.p_incomplete}]};localStorage.setItem(cacheKey,JSON.stringify(next));window.sriHourDemo.complete('reanalise');return ok({new:added,updated});}catch(e){return {data:null,error:{message:String(e.message||e)}};}}
+function readTable(t){if(t==='sri_ra_imports')return reportRole()?cache().imports:[];if(t==='sri_ra_extraction_snapshots')return reportRole()?cache().snapshots:[];if(t==='daily_result_snapshots')return reportRole()?reportSnapshots:[];if(t==='daily_result_distributions')return reportRole()?reportDistributions:[];if(t==='daily_operator_treatments')return reportRole()?[{id:'9001',notes:'Observação fictícia'}]:[];if(t==='daily_operator_tasks'){const all=returnState().rows;const role=tables.profiles.find(x=>x.id===user.id)?.role;return role==='operator'?all.filter(x=>x.operator_user_id===user.id):['admin','manager','supervisor','assistant'].includes(role)?all:[];}if(t==='sri_ra_protocols'){const rows=cache().protocols;return tables.profiles.find(x=>x.id===user.id)?.role==='operator_reanalise'?rows.filter(x=>x.assigned_to===user.id):rows;}return tables[t]||[];}
+// Exclusivo da homologação: permite repetir importações no mesmo horário.
+function localHourly(args){
+ if(!reportRole()||!['retorno','reanalise'].includes(args?.p_operation))return failure();
+ if(args.p_action!=='status')return failure();
+ const now=new Date(),next=new Date(Math.floor(now.getTime()/3600000)*3600000+3600000);
+ return ok({enabled:false,available:true,busy:false,used:false,actor:user.id,role:tables.profiles.find(x=>x.id===user.id)?.role,slot:now.toISOString().slice(0,13),now:now.toISOString(),nextAt:next.toISOString(),requests:[]});
+}
+function localImport(args){
+ try{
+  if(!reportRole()||!window.sriHourly?.has('reanalise'))throw Error('Perfil sem autorização de importação local.');
+  const rows=args?.p_rows;
+  if(!Array.isArray(rows)||!rows.length||rows.length>10000)throw Error('Lote inválido (1 a 10000 protocolos).');
+  const seen=new Set();
+  for(const r of rows){if(!/^\d{1,40}$/.test(r.protocol)||r.source?.['Nº do Registro']!==r.protocol||!['REANÁLISE DE SAC','REANÁLISE DE SAC NDI','REANÁLISE DE SAC PPO'].includes(r.source?.Motivo)||!Number.isFinite(Date.parse(r.opened_at))||seen.has(r.protocol))throw Error('Protocolo, motivo, abertura ou duplicidade inválida.');seen.add(r.protocol);}
+  const old=cache(),by=new Map(old.protocols.map(x=>[x.protocol,x])),stamp=new Date().toISOString(),id=Math.max(700,...old.imports.map(i=>Number(i.id)||0))+1;
+  let added=0,updated=0;
+  const photographs=[];
+  for(const r of rows){
+   const prev=by.get(r.protocol);
+   if(prev)updated++;else added++;
+   // Mantém os dados de origem e os campos de tratativa anteriores como o importador real.
+   const next={...prev,protocol:r.protocol,source:r.source,opened_at:r.opened_at,deadline_at:r.deadline_at||null,first_seen:prev?.first_seen||stamp,last_seen:stamp,last_import_id:id,assigned_to:prev?.assigned_to||null};
+   by.set(r.protocol,next);
+   photographs.push({import_id:id,protocol:next.protocol,opened_at:next.opened_at,deadline_at:next.deadline_at,assigned_to:next.assigned_to,assigned_at:next.assigned_at||null,treated_by:next.treated_by||null,treated_at:next.treated_at||null,treated_age_seconds:next.treated_age_seconds??null,outcome:next.outcome||null,area_code:next.area_code||null,origin_login:next.origin_login||null,source_status:next.source['Status Fechamento']||'',source_closed_at:next.source['Data Conclusão']||'',operadora:next.source.Operadora||''});
+  }
+  const record={id,actor:user.id,imported_at:stamp,source_name:String(args.p_name||'').slice(0,255),eligible_count:rows.length,new_count:added,updated_count:updated,conflict_count:Math.max(0,Number(args.p_conflicts)||0),incomplete:!!args.p_incomplete,snapshot_version:1};
+  const next={protocols:[...by.values()],imports:[...old.imports,record],snapshots:[...old.snapshots,...photographs]};
+  // Uma única gravação evita confirmar a extração sem a fotografia correspondente.
+  localStorage.setItem(cacheKey,JSON.stringify(next));
+  return ok({id,new:added,updated});
+ }catch(e){return {data:null,error:{message:String(e?.message||e)}}}
+}
 // Remoção de registros históricos: nunca modifica protocolos nem a política por hora.
 async function deleteOldRaImport(args){
  const p=tables.profiles.find(x=>x.id===user.id);
@@ -122,7 +153,7 @@ async function localSyncManifest(args){
  return ok(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join(''));
 }
 window.sriLocalDemoIdentity=()=>logged?tables.profiles.find(x=>x.id===user.id):null;
-const client={auth,from:t=>query(t),rpc:(name,args)=>name==='sri_return_publication_state'?(reportRole()&&reportSnapshots.some(x=>x.id===args?.p_snapshot)?Promise.resolve(ok({revision:1,published_revision:1,confirmed:true,assigned:2,delivered:2})):Promise.resolve(failure())):name==='sri_demo_sync_manifest'?localSyncManifest(args):name==='sri_ra_import'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
+const client={auth,from:t=>query(t),rpc:(name,args)=>name==='sri_return_publication_state'?(reportRole()&&reportSnapshots.some(x=>x.id===args?.p_snapshot)?Promise.resolve(ok({revision:1,published_revision:1,confirmed:true,assigned:2,delivered:2})):Promise.resolve(failure())):name==='sri_demo_sync_manifest'?localSyncManifest(args):name==='sri_hourly_action'?Promise.resolve(localHourly(args)):name==='sri_ra_import_hourly'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
 window.sriLocalDemoClient=client;
 window.supabase={createClient:()=>client};
 })();
