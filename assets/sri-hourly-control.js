@@ -3,7 +3,7 @@
 'use strict';
 const ops=[['retorno','SAC Retorno — SAC + ATIVO'],['reanalise','SAC Reanálise']],roles=['admin','manager','supervisor','assistant'],approvers=['admin','manager'],leases=new Map(),states=new Map(),$=id=>document.getElementById(id);
 const who=()=>window.sriLocalIdentity,fmt=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Fortaleza',dateStyle:'short',timeStyle:'short'}):'—';
-let refreshBusy=false,activeIdentity=null;
+let refreshBusy=false,activeIdentity=null,lastAutoQuery=0;
 async function rpc(op,action,args={}){
  const client=await window.sriGetSupabaseClient();const {data,error}=await client.rpc('sri_hourly_action',{p_operation:op,p_action:action,...args});if(error)throw Error(error.message);return data;
 }
@@ -36,7 +36,7 @@ async function refresh(force=false){
  const p=who();if(!p?.id||!roles.includes(p.role)){for(const [op]of ops){const el=$('sri-hourly-'+op);if(el)el.hidden=true;}states.clear();activeIdentity=null;return;}
  if(activeIdentity!==p.id){states.clear();activeIdentity=p.id;for(const [op]of ops)$('sri-hourly-'+op)?.remove();}
  if(refreshBusy||(!force&&(document.hidden||!$('import')?.classList.contains('active'))))return;refreshBusy=true;
- const id=p.id;try{await Promise.all(ops.map(async([op,label])=>{mount(op,label);try{const s=await rpc(op,'status');if(who()?.id!==id)return;states.set(op,{...s,receivedAt:Date.now()});render(op,s);}catch(e){if(who()?.id===id)message(op,'Não foi possível consultar o controle: '+String(e.message||e));}}));}finally{refreshBusy=false;}
+ const id=p.id;let ok=true;lastAutoQuery=Date.now();try{for(const [op,label] of ops){if(who()?.id!==id)return false;mount(op,label);try{const s=await rpc(op,'status');if(who()?.id!==id)return false;states.set(op,{...s,receivedAt:Date.now()});render(op,s);}catch(e){ok=false;if(who()?.id===id)message(op,'Não foi possível consultar o controle: '+String(e.message||e));}}return ok;}finally{refreshBusy=false;}
 }
 async function acquire(op){
  const p=who();if(!p?.id||!roles.includes(p.role))throw Error('Perfil sem autorização de importação.');
@@ -57,10 +57,10 @@ async function renew(){
  for(const [op,l]of leases){if(l.token&&l.actor===who()?.id)try{await rpc(op,'renew',{p_token:l.token})}catch(e){console.warn('Renovação de reserva:',e.message);}}
 }
 window.sriHourly={acquire,release,token,has,refresh};
-function countdown(){for(const [op,s] of states){const el=$('sri-hourly-status-'+op);if(!el||!s.enabled||s.available||s.busy)continue;const seconds=Math.max(0,Math.ceil((Date.parse(s.nextAt)-Date.parse(s.now)-(Date.now()-s.receivedAt))/1000));const pending=s.requests.some(r=>r.requester===s.actor&&r.slot===s.slot&&r.status==='pending');el.textContent=seconds?'Limite desta hora atingido. Próxima liberação: '+fmt(s.nextAt)+' ('+Math.floor(seconds/60)+'min '+String(seconds%60).padStart(2,'0')+'s).'+(pending?' Solicitação aguardando aprovação.':''):'Nova faixa de horário. Consultando liberação…';if(!seconds)void refresh();}}
-setInterval(()=>void refresh(),15000);setInterval(countdown,1000);
+function countdown(){for(const [op,s] of states){const el=$('sri-hourly-status-'+op);if(!el||!s.enabled||s.available||s.busy)continue;const seconds=Math.max(0,Math.ceil((Date.parse(s.nextAt)-Date.parse(s.now)-(Date.now()-s.receivedAt))/1000));const pending=s.requests.some(r=>r.requester===s.actor&&r.slot===s.slot&&r.status==='pending');el.textContent=seconds?'Limite desta hora atingido. Próxima liberação: '+fmt(s.nextAt)+' ('+Math.floor(seconds/60)+'min '+String(seconds%60).padStart(2,'0')+'s).'+(pending?' Solicitação aguardando aprovação.':''):'Nova faixa de horário. Consultando liberação…';if(!seconds&&Date.now()-lastAutoQuery>=15000)hourlyPoll.wake();}}
+const hourlyPoll=window.sriPerf.poll({run:()=>refresh(),interval:15000,enabled:()=>!document.hidden&&!!$('import')?.classList.contains('active')&&roles.includes(who()?.role)&&!refreshBusy});setInterval(countdown,1000);
 setInterval(()=>void renew(),60000);
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-tab="import"],#sri-ic-tabs'))void refresh(true);});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
-setInterval(()=>{if(!document.hidden&&$('import')?.classList.contains('active')&&roles.includes(who()?.role)&&!$('sri-hourly-retorno'))void refresh(true);},2000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)hourlyPoll.wake();});
+setInterval(()=>{if(!document.hidden&&$('import')?.classList.contains('active')&&roles.includes(who()?.role)&&!$('sri-hourly-retorno'))hourlyPoll.wake();},2000);
 })();
