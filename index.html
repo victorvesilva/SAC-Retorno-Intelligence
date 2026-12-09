@@ -5999,6 +5999,7 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
+<script src="/assets/sri-performance.js?v=20261209-f1-r1"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -6205,7 +6206,7 @@ async function sriClient(){
   if(!r.ok)throw Error('Configuração Supabase indisponível na Vercel (API /api/supabase-config).');
   const cfg=await r.json();
   if(!/^https:\/\//.test(cfg.url||'')||!cfg.publishableKey)throw Error('URL ou chave pública do Supabase não configurada.');
-  return window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});window.sriPerf.watch(client);return client;
  })().catch(e=>{sriAuthClientPromise=null;throw e});
  return sriAuthClientPromise;
 }
@@ -6229,7 +6230,7 @@ function sriToggleSignup(value){sriRegisterMode=!!value;$('sri-signup-fields').h
  $('v20-login-error').textContent='';$('sri-auth-info').textContent='';
 }
 async function sriAuthorizeUser(authUser,restoreNavigation=false){
- const authorizationEpoch=++sriAuthEpoch;
+ window.sriPerf.invalidate();const authorizationEpoch=++sriAuthEpoch;
  sriBootRecovery.resetProgressive();
  window.sriUnifiedReportsReset?.();window.sriReportDocument?.closePreview?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
  const client=await sriClient();
@@ -6306,7 +6307,7 @@ async function sriRestoreSession(){
  }catch(e){console.warn('Autenticação não disponível:',e.message);$('v20-login-error').textContent='Não foi possível conectar ao sistema: '+(window.sriFriendly?.(sriAuthMessage(e),'error')||sriAuthMessage(e));}
  finally{if(!authorized||current?.serverRole==='operator_reanalise')window.sriRestoreNavigationPending=false;document.body.classList.remove('sri-session-checking');}
 }
-async function logout(){sriClearNavigation();window.sriRestoreNavigationPending=false;try{const client=await sriClient();await client.auth.signOut()}catch(e){console.warn('Não foi possível encerrar sessão remota',e)}
+async function logout(){window.sriPerf.invalidate();sriClearNavigation();window.sriRestoreNavigationPending=false;try{const client=await sriClient();await client.auth.signOut()}catch(e){console.warn('Não foi possível encerrar sessão remota',e)}
  window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackLogout?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();document.body.classList.remove('sri33-operator-cloud');sriAuthEpoch++;sriBootRecovery.resetProgressive();sriBootRecovery.endCloud();current=null;data=seed();void window.sriLoadLocalIdentity?.(null);$('v20-email').value='';$('v20-pass').value='';$('v20-login').hidden=false;
  delete document.body.dataset.v20Role;
  document.body.classList.add('v20-not-logged');document.body.classList.remove('v20-active');
@@ -7168,7 +7169,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const managerRoles = new Set(['admin','manager','supervisor','assistant']);
   const ctx = {client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,initialized:false,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null,lastPublication:null,publicationError:'',saveDirty:false};
-  window.sriResetCloudSnapshot=()=>{clearTimeout(ctx.saveTimer);clearInterval(ctx.cloudTimer);Object.assign(ctx,{client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null,lastPublication:null,publicationError:'',saveDirty:false});clearSharedNotice();renderPublication();};
+  window.sriResetCloudSnapshot=()=>{clearTimeout(ctx.saveTimer);ctx.cloudTimer.stop();Object.assign(ctx,{client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null,lastPublication:null,publicationError:'',saveDirty:false});clearSharedNotice();renderPublication();};
   function assertSnapshotIdentity(identity){if(identity!==window.sriLocalIdentity)throw Error('A sessão mudou. Consulte novamente os dados.');}
   window.sriGetSavedDistributionContext=()=>({snapshotId:ctx.snapshotId,revision:ctx.revision,teamId:ctx.teamId,publication:ctx.lastPublication});
   function renderPublication(){
@@ -7658,14 +7659,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         return;
       }
       await loadSnapshot(next);
-    }catch(err){console.warn('[SRI sincronização compartilhada]',err?.message||String(err));}
+    }catch(err){console.warn('[SRI sincronização compartilhada]',err?.message||String(err));return false;}
     finally{ctx.cloudChecking=false;}
   }
   function startSharedUpdates(){
     if(ctx.cloudTimer||!managerRoles.has(ctx.profile?.role))return;
-    ctx.cloudTimer=setInterval(()=>{void checkSharedUpdates()},25000);
-    window.addEventListener('focus',()=>{void checkSharedUpdates()});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkSharedUpdates()});
+    ctx.cloudTimer=window.sriPerf.poll({run:checkSharedUpdates,interval:25000,enabled:()=>!document.hidden&&!ctx.cloudChecking&&!ctx.busy&&!ctx.restoring&&!!ctx.client&&managerRoles.has(ctx.profile?.role)});
+    window.addEventListener('focus',ctx.cloudTimer.wake);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)ctx.cloudTimer.wake()});
   }
   window.sriSnapshotAfterAuth=()=>{
     if(!ctx.initialized)makePanel();
@@ -7711,9 +7712,10 @@ body.sri33-modal-open{overflow:hidden}
   const normalize = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
   let logged = null, taskRows=[], currentTask=null, inProgress=false, closeTreatment, openTreatment, savePending=null, operatorEpoch=0, operatorLoadSeq=0;
   const stateMsg = (id,msg,kind='') => {msg=window.sriFriendly?.(msg,kind)||msg;const el=$(id);if(el){el.textContent=msg;el.dataset.state=kind;}if(kind==='error'||(kind==='success'&&/salv|registr|atualiz|vinculad|conclu|publicad|fechad/i.test(msg)))window.sriToast?.(msg,kind);};
-  async function session() {
+  async function session(background=false) {
     const client = await window.sriGetSupabaseClient?.();
     if (!client) throw Error('Conexão Supabase não disponível.');
+    if(background){const verified=await window.sriPerf.readIdentity(client);logged=verified;return verified;}
     const {data,error} = await client.auth.getUser();
     if (error || !data?.user) throw Error('Entre novamente na sua conta.');
     const {data:profile,error:pe} = await client.from('profiles').select('id,role,full_name').eq('id',data.user.id).single();
@@ -7910,8 +7912,8 @@ body.sri33-modal-open{overflow:hidden}
     });
   }
   async function safeMine(fn){if(inProgress)return false;inProgress=true;const special=$('sri33-treatment-special');if(special)special.disabled=true;const save=$('sri33-treatment-save');if(save)save.disabled=true;try{return (await fn())!==false}catch(e){const m=window.sriFriendly?.(e.message||String(e),'error')||e.message||String(e);stateMsg('sri33-mine-status',m,'error');if(!$('sri33-treatment').hidden){$('sri33-treatment-status').textContent=m;$('sri33-treatment-status').dataset.state='error'}return false}finally{inProgress=false;if(special)special.disabled=false;if(save)save.disabled=!TREATMENT_STATUSES.includes($('sri33-treatment-kind').value)}}
-  async function loadTasks(){
-    const epoch=operatorEpoch,seq=++operatorLoadSeq;const {client,profile,user}=await session();
+  async function loadTasks(background=false){
+    const epoch=operatorEpoch,seq=++operatorLoadSeq;const {client,profile,user}=await session(background);
     if(profile.role!=='operator')return false;
     const rows=[];let taskCursor=null;
     for(;;){
@@ -8159,7 +8161,7 @@ body.sri33-modal-open{overflow:hidden}
     const button=$('sri33-mine-refresh');
     if(button){button.disabled=true;button.classList.add('ra-refreshing');button.setAttribute('aria-busy','true');if(manual)button.querySelector('.ra-refresh-label').textContent='Atualizando…';}
     try{
-      const {client,profile,user}=await session();if(profile.role!=='operator'||epoch!==operatorEpoch)return false;
+      const {client,profile,user}=await session(!manual);if(profile.role!=='operator'||epoch!==operatorEpoch)return false;
       const day=window.sriOperationalContext?.().day||sriCivilDay(new Date());
       const {data,count,error}=await client.from('daily_operator_tasks')
         .select('id,updated_at',{count:'exact'}).eq('operator_user_id',user.id).eq('active',true)
@@ -8168,7 +8170,7 @@ body.sri33-modal-open{overflow:hidden}
       const fingerprint=[day,count||0,data?.[0]?.id||'',data?.[0]?.updated_at||''].join('|');
       if(epoch!==operatorEpoch||inProgress||!$('sri33-treatment')?.hidden)return false;
       if(manual||fingerprint!==operatorFingerprint||Date.now()-operatorLastFullAt>=60000){
-        const loaded=await safeMine(loadTasks);
+        const loaded=await safeMine(()=>loadTasks(!manual));
         if(!loaded||epoch!==operatorEpoch){operatorFingerprint='';return false;}
         operatorFingerprint=fingerprint;operatorLastFullAt=Date.now();
         const stamp=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'});
@@ -8182,9 +8184,9 @@ body.sri33-modal-open{overflow:hidden}
   window.sriOperatorRefreshNow=()=>refreshReturnWallet(true);
   function startOperatorTaskRefresh(){
     if(operatorRefreshTimer)return;
-    operatorRefreshTimer=setInterval(()=>{void checkOperatorTaskRefresh()},15000);
-    window.addEventListener('focus',()=>{void checkOperatorTaskRefresh()});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkOperatorTaskRefresh()});
+    operatorRefreshTimer=window.sriPerf.poll({run:checkOperatorTaskRefresh,interval:15000,enabled:()=>!document.hidden&&document.body.classList.contains('sri33-operator-cloud')&&!inProgress&&!operatorChecking&&!!$('sri33-treatment')?.hidden});
+    window.addEventListener('focus',operatorRefreshTimer.wake);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)operatorRefreshTimer.wake()});
   }
   window.sriOperatorAfterAuth=async function({startup=false}={}){
     adminBox();progressPanel();operatorPanel();
@@ -8637,9 +8639,9 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261208-ra-extraction-history-r3">
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
-<script defer src="/assets/sri-reanalise-reports.js?v=20261208-base-tratativa-r2"></script>
-<script defer src="/assets/sri-hourly-control.js?v=20261204-02"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261208-ra-extraction-history-r3"></script>
+<script defer src="/assets/sri-reanalise-reports.js?v=20261209-performance-f1"></script>
+<script defer src="/assets/sri-hourly-control.js?v=20261209-performance-f1"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261209-performance-f1"></script>
 <script defer src="/assets/sri-import-center.js?v=20261204-equalizacao-r1"></script>
 <script id="sri-import-ticker-script">
 (function(){
