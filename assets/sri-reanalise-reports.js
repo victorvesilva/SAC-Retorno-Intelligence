@@ -95,7 +95,7 @@ function selectSections(m,k){return k==='completo'?m.sections:m.sections.filter(
 // Oculta somente a seção de fechamento nas escolhas e nos documentos gerados pela interface.
 function visibleSections(m,k){return selectSections(m,k).filter(s=>s.id!=='fechamento')}
 async function paged(c,table,cols,key){
- const result=[];for(let from=0;;from+=500){const r=await c.from(table).select(cols).order(key,{ascending:true}).range(from,from+499);if(r.error)throw Error('Não foi possível consultar '+table+': '+r.error.message);result.push(...(r.data||[]));if((r.data||[]).length<500)return result;}
+ const result=[];for(let from=0;;from+=500){const r=await window.sriPerf.read(()=>c.from(table).select(cols).order(key,{ascending:true}).range(from,from+499));if(r.error)throw Error('Não foi possível consultar '+table+': '+r.error.message);result.push(...(r.data||[]));if((r.data||[]).length<500)return result;}
 }
 function status(msg){const el=$('ra-report-message');if(el)el.textContent=msg}
 function setActions(ok){if($('ra-report-print'))$('ra-report-print').disabled=!ok||$('ra-report-kind')?.value==='base';if($('ra-report-xlsx'))$('ra-report-xlsx').disabled=!ok}
