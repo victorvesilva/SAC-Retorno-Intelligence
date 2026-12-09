@@ -31,12 +31,12 @@ function readIdentity(client){
 // Polling schedules are independent per browser. Successful cadence is unchanged on average.
 // Backoff applies to automatic read attempts only; explicit user actions remain independent.
 function poll({run,interval,enabled=()=>true,maxDelay=120000}){
- let failures=0,busy=false,last=0,next=0,timer=null;
- const schedule=()=>{const base=Math.min(maxDelay,interval*Math.pow(2,Math.min(failures,4)));const delay=Math.round(base*(0.85+Math.random()*0.3));next=Date.now()+delay;timer=setTimeout(tick,delay);};
+ let failures=0,busy=false,last=0,next=0,timer=null,stopped=false;
+ const schedule=()=>{if(stopped)return;const base=Math.min(maxDelay,interval*Math.pow(2,Math.min(failures,4)));const delay=Math.round(base*(0.85+Math.random()*0.3));next=Date.now()+delay;timer=setTimeout(tick,delay);};
  async function tick(){timer=null;if(!enabled()){schedule();return;}await attempt();}
- async function attempt(){if(busy||!enabled())return false;busy=true;last=Date.now();try{const ok=await run();failures=ok===false?Math.min(failures+1,4):0;return ok;}catch(e){failures=Math.min(failures+1,4);return false;}finally{busy=false;if(timer!==null)clearTimeout(timer);schedule();}}
- function wake(){if(!enabled()||busy||Date.now()-last<3000||(failures&&Date.now()<next))return;void attempt();}
- schedule();return {wake,stop(){if(timer!==null)clearTimeout(timer);timer=null;}};
+ async function attempt(){if(stopped||busy||!enabled())return false;busy=true;last=Date.now();try{const ok=await run();failures=ok===false?Math.min(failures+1,4):0;return ok;}catch(e){failures=Math.min(failures+1,4);return false;}finally{busy=false;if(timer!==null)clearTimeout(timer);schedule();}}
+ function wake(){if(stopped||!enabled()||busy||Date.now()-last<3000||(failures&&Date.now()<next))return;void attempt();}
+ schedule();return {wake,stop(){stopped=true;if(timer!==null)clearTimeout(timer);timer=null;}};
 }
 let watched=null;
 function watch(client){if(watched===client)return;watched=client;let actor=null;client.auth.onAuthStateChange?.((event,session)=>{const id=session?.user?.id||null;if(event==='SIGNED_OUT'||event==='USER_UPDATED'||event==='TOKEN_REFRESHED'||id!==actor){coordinator.invalidate();actor=id;}});}
