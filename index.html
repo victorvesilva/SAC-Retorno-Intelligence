@@ -7877,7 +7877,7 @@ body.sri33-modal-open{overflow:hidden}
       if(id.endsWith('from')||id.endsWith('to'))void refreshHistory();
       else renderP03History();
     });
-    window.sriPackOperatorView=mode=>{const history=mode==='history',pending=mode==='pending';$('sri-pack-carteira').hidden=history||pending;$('sri-pack-history').hidden=!history;if($('sri-p03-reconcile'))$('sri-p03-reconcile').hidden=!pending;$('sri33-mine-refresh').hidden=history||pending;};
+    window.sriPackOperatorView=mode=>{const history=mode==='history',pending=mode==='pending',enterHistory=history&&$('sri-pack-history').hidden;$('sri-pack-carteira').hidden=history||pending;$('sri-pack-history').hidden=!history;if($('sri-p03-reconcile'))$('sri-p03-reconcile').hidden=!pending;$('sri33-mine-refresh').hidden=history||pending;if(enterHistory&&window.sriLocalIdentity?.role==='operator')void refreshHistory();};
     window.sriPackOperatorView(document.body.dataset.sriOperatorView||'active');
     window.sriPackResetOperator=()=>{p03PreferenceScope='';resetP03Controls();operatorEpoch++;operatorLoadSeq++;savePending=null;taskRows=[];currentTask=null;operatorFingerprint='';p03History=[];p03HistoryCursor=null;p03Page=0;p03Quick='';if($('sri-p03-history-more'))$('sri-p03-history-more').hidden=true;for(const id of ['sri-p03-history-count','sri33-task-table','sri33-history','sri33-mine-status','sri-pack-summary'])if($(id))$(id).textContent='';if($('sri33-treatment'))$('sri33-treatment').hidden=true;document.body.classList.remove('sri33-modal-open');};
     let modalOpener=null;
@@ -7946,7 +7946,8 @@ body.sri33-modal-open{overflow:hidden}
       restoreP03Preferences();
     }
     stateMsg('sri33-mine-status',`${rows.length} protocolo(s) sob sua responsabilidade hoje. Tratativas anteriores estão em Meu Histórico.`,'success');
-    void loadHistory(client,user.id,epoch).catch(()=>stateMsg('sri33-mine-status','Carteira atualizada; histórico temporariamente indisponível.','warning'));void window.sriOperatorReviewRefresh?.(client,user.id);return true;
+    // History is fetched on entry, explicit filter changes, or a saved treatment; background wallet checks never reset its pages.
+    if(!background&&!$('sri-pack-history')?.hidden)void loadHistory(client,user.id,epoch).catch(()=>stateMsg('sri33-mine-status','Carteira atualizada; histórico temporariamente indisponível.','warning'));void window.sriOperatorReviewRefresh?.(client,user.id);return true;
   }
   const packLevel=r=>['Crítico','Alto','Médio','Baixo'].find(x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()===String(r.criticality||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())||'Não avaliado';
   const packRank=r=>['Crítico','Alto','Médio','Baixo','Não avaliado'].indexOf(packLevel(r));
@@ -8639,9 +8640,9 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-overview-tabs.css?v=20261208-ra-extraction-history-r3">
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
-<script defer src="/assets/sri-reanalise-reports.js?v=20261209-performance-f1"></script>
+<script defer src="/assets/sri-reanalise-reports.js?v=20261209-performance-f2"></script>
 <script defer src="/assets/sri-hourly-control.js?v=20261209-performance-f1"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261209-performance-f1"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261209-performance-f2"></script>
 <script defer src="/assets/sri-import-center.js?v=20261204-equalizacao-r1"></script>
 <script id="sri-import-ticker-script">
 (function(){
