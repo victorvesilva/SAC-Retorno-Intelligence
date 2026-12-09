@@ -42,7 +42,7 @@ const titles={base:'Base Consolidada — SAC Reanálise',gerencial:'Gerencial SA
 const descriptions={base:'Base analítica em Excel, uma única aba e uma linha por protocolo',gerencial:'Carteira, pendências, tratativas e percentual',produtividade:'Produção, carteira e tempo médio por operador',procedencias:'Áreas responsáveis e participação',improcedencias:'Logins SIGO e justificativas',criticidade:'Pendências por faixa e vencimento',horario:'Aberturas e tratativas por hora',distribuicao:'Atribuições e movimentações',importacoes:'Extrações, novos, atualizados e conflitos',fechamento:'Consolidado de atividade por dia',completo:'Todos os relatórios no mesmo documento'};
 const kinds=Object.keys(titles).filter(k=>k!=='completo');
 const allowed=new Set(['admin','manager','supervisor','assistant']);
-let model=null,data=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map();
+let model=null,data=null,requestedScope=null,epoch=0,request=0,host=null,view='period',pagesByTable=new Map();
 const reportViews=[['period','Gerencial',['gerencial','completo']],['productivity','Produtividade',['produtividade','horario']],['critical','SLA e criticidade',['criticidade']],['movements','Movimentações',['distribuicao','importacoes']],['quality','Qualidade',['procedencias','improcedencias']],['base','Base Consolidada',['base']]];
 const viewSelections={period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias',base:'base'};
 const inPeriod=(v,f)=>{const d=day(v);return !!d&&(!f.from||d>=f.from)&&(!f.to||d<=f.to)};
@@ -94,13 +94,25 @@ function buildReports(input,f,now=Date.now()){
 function selectSections(m,k){return k==='completo'?m.sections:m.sections.filter(s=>s.id===k)}
 // Oculta somente a seção de fechamento nas escolhas e nos documentos gerados pela interface.
 function visibleSections(m,k){return selectSections(m,k).filter(s=>s.id!=='fechamento')}
-async function paged(c,table,cols,key){
- const result=[],session=epoch,seq=request;const valid=()=>session===epoch&&seq===request&&host?.isConnected;for(let from=0;;from+=500){if(!valid())throw Error('Consulta substituída.');const r=await window.sriPerf.read(()=>{if(!valid())throw Error('Consulta substituída.');return c.from(table).select(cols).order(key,{ascending:true}).range(from,from+499)});if(!valid())throw Error('Consulta substituída.');if(r.error)throw Error('Não foi possível consultar '+table+': '+r.error.message);result.push(...(r.data||[]));if((r.data||[]).length<500)return result;}
+// Base Consolidada uses opening date exclusively; other reports retain their distinct activity semantics.
+function localDayStart(d){
+ const utc=Date.parse(d+'T00:00:00Z');if(!Number.isFinite(utc))throw Error('Data inválida.');
+ let lo=utc-86400000,hi=utc+86400000;
+ while(hi-lo>1){const mid=Math.floor((lo+hi)/2);if(day(new Date(mid).toISOString())>=d)hi=mid;else lo=mid;}
+ return new Date(hi).toISOString();
+}
+function nextDay(d){const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+1);return x.toISOString().slice(0,10);}
+function reportScope(kind,f){
+ const base=kind==='base',events=['produtividade','distribuicao','completo','fechamento'].includes(kind),imports=['importacoes','completo'].includes(kind);
+ return {base,events,imports,key:base?'base:'+f.from+':'+f.to:'general:'+Number(events)+':'+Number(imports),from:base&&f.from?localDayStart(f.from):null,to:base&&f.to?localDayStart(nextDay(f.to)):null};
+}
+async function paged(c,table,cols,key,scope=null){
+ const result=[],session=epoch,seq=request;const valid=()=>session===epoch&&seq===request&&host?.isConnected;for(let from=0;;from+=500){if(!valid())throw Error('Consulta substituída.');const r=await window.sriPerf.read(()=>{if(!valid())throw Error('Consulta substituída.');let q=c.from(table).select(cols);if(scope?.from)q=q.gte('opened_at',scope.from);if(scope?.to)q=q.lt('opened_at',scope.to);return q.order(key,{ascending:true}).range(from,from+499)});if(!valid())throw Error('Consulta substituída.');if(r.error)throw Error('Não foi possível consultar '+table+': '+r.error.message);result.push(...(r.data||[]));if((r.data||[]).length<500)return result;}
 }
 function status(msg){const el=$('ra-report-message');if(el)el.textContent=msg}
 function setActions(ok){if($('ra-report-print'))$('ra-report-print').disabled=!ok||$('ra-report-kind')?.value==='base';if($('ra-report-xlsx'))$('ra-report-xlsx').disabled=!ok}
 function reset(){
- epoch++;request++;model=null;data=null;
+ epoch++;request++;model=null;data=null;requestedScope=null;
  if(host){host.replaceChildren();host=null}view='period';Object.assign(viewSelections,{period:'gerencial',productivity:'produtividade',critical:'criticidade',movements:'distribuicao',quality:'procedencias',base:'base'});pagesByTable.clear();
 }
 function fieldOptions(id,items,label){
@@ -135,15 +147,17 @@ function paint(){
  if($('ra-report-format'))$('ra-report-format').closest('label').style.display=isBase?'none':'';
  if($('ra-report-area'))$('ra-report-area').closest('label').style.display=isBase?'':'none';
  if($('ra-report-operator'))$('ra-report-operator').closest('label').firstChild.textContent=isBase?'Auditor':'Operador';
- if(!data)return;
  const f=readFilters();if(f.from&&f.to&&f.from>f.to){model=null;setActions(false);status('A data inicial deve ser anterior ou igual à final.');$('ra-report-preview').replaceChildren();return}
- const k=$('ra-report-kind').value;
+ const k=$('ra-report-kind').value,scope=reportScope(k,f);
+ if(requestedScope!==null&&requestedScope!==scope.key){void load();return;}
+ if(!data||data.scope!==scope.key)return;
  model=k==='base'?{sections:[buildConsolidated(data,f,Date.parse(data.loadedAt))],generated:data.loadedAt,scopeNote:'Dados atuais dos protocolos abertos no período. Exportação integral em uma única aba BASE.'}:buildReports(data,f,Date.parse(data.loadedAt));model.label=filterLabel(f)+(k==='base'?' · Área: '+($('ra-report-area').selectedOptions[0]?.textContent||'Todas'):'');
  $('ra-report-preview').innerHTML='<div class="ra-rpt-summary"><strong>'+esc(titles[k])+'</strong><small>'+esc(model.label)+'</small><small>'+esc(model.scopeNote)+'</small></div>'+visibleSections(model,k).map(s=>sectionHTML(s,true)).join('');
  $('ra-report-preview').querySelectorAll('[data-rpt-page]').forEach(b=>b.onclick=()=>{pagesByTable.set(b.dataset.rptPage,Number(b.dataset.page));paint()});
  status('Prévia atualizada. Dados consultados em '+local(data.loadedAt)+'.');setActions(true);
 }
 async function load(){
+ const f=readFilters();if(f.from&&f.to&&f.from>f.to){paint();return false;}const scope=reportScope($('ra-report-kind').value,f);requestedScope=scope.key;
  const seq=++request,session=epoch;model=null;data=null;setActions(false);
  const button=$('ra-report-refresh');if(button)button.disabled=true;
  $('ra-report-preview')?.replaceChildren();status('Consultando os dados autorizados…');
@@ -152,9 +166,9 @@ async function load(){
   const p=await c.from('profiles').select('id,role').eq('id',auth.data.user.id).single();
   if(p.error||!allowed.has(p.data?.role))throw Error('Relatórios exclusivos dos perfis de gestão.');
   const [rows,events,imports,areas,profiles]=await Promise.all([
-   paged(c,'sri_ra_protocols','protocol,source,opened_at,deadline_at,assigned_to,assigned_at,treated_by,treated_at,treated_age_seconds,origin_login,outcome,area_code,observation','protocol'),
-   paged(c,'sri_ra_events','id,protocol,actor,at,action,detail','id'),
-   paged(c,'sri_ra_imports','id,imported_at,source_name,eligible_count,new_count,updated_count,incomplete,conflict_count','id'),
+   paged(c,'sri_ra_protocols','protocol,source,opened_at,deadline_at,assigned_to,assigned_at,treated_by,treated_at,treated_age_seconds,origin_login,outcome,area_code,observation','protocol',scope.base?scope:null),
+   scope.events?paged(c,'sri_ra_events','id,protocol,actor,at,action,detail','id'):[],
+   scope.imports?paged(c,'sri_ra_imports','id,imported_at,source_name,eligible_count,new_count,updated_count,incomplete,conflict_count','id'):[],
    paged(c,'sri_ra_areas','code,name','code'),
    paged(c,'profiles','id,full_name,role,supervisor_id','id')
   ]);
@@ -166,7 +180,7 @@ async function load(){
   fieldOptions('ra-report-operator',ops.map(p=>[p.id,p.full_name]),'Todos');
   fieldOptions('ra-report-supervisor',profiles.filter(p=>supervisors.has(p.id)).sort((a,b)=>a.full_name.localeCompare(b.full_name,'pt-BR')).map(p=>[p.id,p.full_name]),'Todos');
   fieldOptions('ra-report-area',areas.map(a=>[a.code,a.name]).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')),'Todas');
-  data={rows,events,imports,areas,profiles,loadedAt:new Date().toISOString()};
+  data={rows,events,imports,areas,profiles,scope:scope.key,loadedAt:new Date().toISOString()};
   paint();return !!model;
  }catch(e){if(seq===request&&session===epoch)status(String(e?.message||e));return false;}
  finally{if(seq===request&&session===epoch&&button?.isConnected)button.disabled=false}
@@ -215,5 +229,5 @@ function mount(root){
  $('ra-report-refresh').onclick=()=>{pagesByTable.clear();load()};$('ra-report-print').onclick=printPDF;$('ra-report-xlsx').onclick=excel;setView(view);
 }
 window.sriRaReportsMount=mount;window.sriRaReportsReset=reset;
-window.sriRaReportsCore={buildReports,buildConsolidated,treatmentDate,baseHeaders,selectSections,exportModel,visibleSections};
+window.sriRaReportsCore={buildReports,buildConsolidated,treatmentDate,baseHeaders,selectSections,exportModel,visibleSections,reportScope,localDayStart};
 })();
