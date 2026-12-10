@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'../assets/sri-reanalise.js'),'utf8');
+const w={};new Function('window','document','setInterval',src.replace(/\}\)\(\);\s*$/,'window.t={raTmt,raTmtSeconds,raTmtFormat,metrics,kpis,histItems,historyFormat};})();'))(w,{getElementById:()=>null},()=>{});
+const t=w.t,now=Date.parse('2026-12-10T20:00:00-03:00');
+const row=(a,b,over={})=>({source:{},opened_at:'2026-12-01T08:00:00-03:00',assigned_to:'x',treated_by:'x',assigned_at:a,treated_at:b,outcome:'Procedente',...over});
+const a='2026-12-10T08:00:00-03:00',b='2026-12-10T08:30:00-03:00',c='2026-12-10T08:50:00-03:00';
+test('média usa distribuição final e inclui ambas as procedências',()=>assert.deepEqual(t.raTmt([row(a,b),row(a,c,{outcome:'Improcedente'})],now),{minutes:40,count:2}));
+test('exclui pendentes, fechadas sem tratamento, datas inválidas e operadores divergentes',()=>assert.deepEqual(t.raTmt([row(a,b,{outcome:null,treated_at:null}),row(a,b,{outcome:null,source:{'Status Fechamento':'CONCLUIDO'}}),row(null,b),row('invalid',b),row(b,a),row(a,b,{treated_by:'y'}),row(a,b,{assigned_to:null})],now),{minutes:null,count:0}));
+test('redistribuição usa último assigned_at e zero é válido',()=>{assert.equal(t.raTmtSeconds(row(b,c),now),1200);assert.deepEqual(t.raTmt([row(a,a)],now),{minutes:0,count:1});assert.equal(t.raTmtFormat(0),'0 min');assert.equal(t.raTmtFormat(null),'—');});
+test('fotografia não contabiliza tratativas posteriores',()=>{const rs=[row(a,b),row(a,c)];assert.deepEqual(t.raTmt(rs,Date.parse(b)),{minutes:30,count:1});assert.equal(t.histItems.find(x=>x[0]==='tmt')[2](rs[1],Date.parse(b)),false);assert.equal(t.historyFormat('tmt',30),'30 min');});
+test('card usa nova média sem substituir indicador legado de idade',()=>{const r=row(a,b);assert.equal(t.metrics([r],now).tmt,30);assert.ok(t.metrics([r],now).avg>30);assert.ok(t.kpis([r]).includes('30 min'));});
