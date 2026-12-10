@@ -6231,7 +6231,7 @@ function sriToggleSignup(value){sriRegisterMode=!!value;$('sri-signup-fields').h
 async function sriAuthorizeUser(authUser,restoreNavigation=false){
  const authorizationEpoch=++sriAuthEpoch;
  sriBootRecovery.resetProgressive();
- window.sriUnifiedReportsReset?.();window.sriReportDocument?.closePreview?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
+ window.sriUnifiedReportsReset?.();window.sriReportDocument?.closePreview?.();window.sriQuadroFuncionalReset?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
  const client=await sriClient();
  const {data:result,error}=await client.from('profiles').select('id,full_name,role').eq('id',authUser.id).single();
  if(error||!result)throw Error('Seu perfil ainda não está disponível. Procure a gestão para verificar seu cadastro.');
@@ -6307,7 +6307,7 @@ async function sriRestoreSession(){
  finally{if(!authorized||current?.serverRole==='operator_reanalise')window.sriRestoreNavigationPending=false;document.body.classList.remove('sri-session-checking');}
 }
 async function logout(){sriClearNavigation();window.sriRestoreNavigationPending=false;try{const client=await sriClient();await client.auth.signOut()}catch(e){console.warn('Não foi possível encerrar sessão remota',e)}
- window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackLogout?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();document.body.classList.remove('sri33-operator-cloud');sriAuthEpoch++;sriBootRecovery.resetProgressive();sriBootRecovery.endCloud();current=null;data=seed();void window.sriLoadLocalIdentity?.(null);$('v20-email').value='';$('v20-pass').value='';$('v20-login').hidden=false;
+ window.sriQuadroFuncionalReset?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackLogout?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();document.body.classList.remove('sri33-operator-cloud');sriAuthEpoch++;sriBootRecovery.resetProgressive();sriBootRecovery.endCloud();current=null;data=seed();void window.sriLoadLocalIdentity?.(null);$('v20-email').value='';$('v20-pass').value='';$('v20-login').hidden=false;
  delete document.body.dataset.v20Role;
  document.body.classList.add('v20-not-logged');document.body.classList.remove('v20-active');
  closeModal();$('v20-login-error').textContent='';
@@ -8639,8 +8639,9 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-reanalise-reports.js?v=20261208-base-tratativa-r2"></script>
 <script defer src="/assets/sri-hourly-control.js?v=20261204-02"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261210-tmt-r1"></script>
-<script defer src="/assets/sri-import-center.js?v=20261204-equalizacao-r1"></script>
+<script defer src="/assets/sri-qf-hierarchy.js?v=20261210-r1"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261210-qf-hierarchy-r1"></script>
+<script defer src="/assets/sri-import-center.js?v=20261210-qf-tab-r1"></script>
 <script id="sri-import-ticker-script">
 (function(){
 'use strict';
@@ -8713,5 +8714,6 @@ const init=()=>{
 <script defer src="/assets/sri-common-controls.js?v=20261204-equalizacao-r1"></script>
 <script defer src="/assets/sri-report-document.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-clean-shell.js?v=20261203-v5"></script>
+<script defer src="/assets/sri-quadro-funcional.js?v=20261210-auto-import-r1"></script>
 </body>
 </html>

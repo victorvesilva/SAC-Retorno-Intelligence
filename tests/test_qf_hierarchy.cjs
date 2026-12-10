@@ -1,0 +1,5 @@
+const assert=require('node:assert/strict');const q=require('../assets/sri-qf-hierarchy.js');
+const person=s=>({login_sigo:'A',colaborador:'Pessoa fictícia',responsavel_direto:s,coordenador_operacoes:'C',gerente:'G'});
+const idx=new Map([['2026-11-01',new Map([['A',person('S1')]])],['2026-12-01',new Map([['A',person('S2')]])]]);
+const rows=[['1',' a ','2026-11-20','Improcedente'],['2','A','2026-12-03','Improcedente'],['3','B','2026-12-03','Improcedente'],['4','A','2026-12-03','Procedente'],['5','A','2026-10-03','Improcedente']].map(([protocol,origin_login,day,outcome])=>({protocol,origin_login,treated_at:day+'T12:00:00Z',outcome}));
+const g=q.group(rows,idx);assert.equal(g.reduce((n,r)=>n+r.total,0),4);assert.equal(g.reduce((n,r)=>n+r.linkedCount,0),2);assert.equal(q.filter(g,{responsavel_direto:'S2'})[0].total,1);assert.deepEqual(rows.filter(r=>q.eligible(r)&&q.lookup(r,idx).key===g.find(x=>x.responsavel_direto==='S2').key).map(r=>r.protocol),['2']);assert.equal(q.lookup(rows[4],idx).colaborador,'Não identificado');assert.equal(q.month('2026-12-01T01:00:00Z'),'2026-11-01');console.log('Quadro funcional: hierarquia mensal, filtros e totais OK');

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const {prepare,resolve}=require('../assets/sri-quadro-funcional.js');
+const headers=['CAMPO_NAO_AUTORIZADO','NICE_SIGO','COLABORADOR','RESPONSAVEL_DIRETO','COORD_OPERACOES','GERENTE'];
+const d=prepare([headers,['não guardar',' ab01 ','Pessoa A','Sup A','','G'],['não guardar','AB01','Pessoa B','Sup B','Coord','G'],['não guardar','AB02','Pessoa C','','',''],['não guardar','','Pessoa D','','',''],['não guardar','AB03','','','','']]);
+assert.equal(d.total,5);
+assert.equal(d.missing,1);assert.equal(d.invalid,1);assert.equal(d.duplicates.length,1);
+assert.throws(()=>resolve(d,new Map()),/duplicidades/);
+const selected=resolve(d,new Map([['AB01',1]]));
+assert.deepEqual(selected,[{login_sigo:'AB01',colaborador:'Pessoa B',responsavel_direto:'Sup B',coordenador_operacoes:'Coord',gerente:'G'},{login_sigo:'AB02',colaborador:'Pessoa C',responsavel_direto:null,coordenador_operacoes:null,gerente:null}]);
+assert.equal(resolve(d,new Map([['AB01',-1]])).length,1);
+assert.throws(()=>resolve(d,new Map([['AB01',8]])),/inválida/);
+assert.throws(()=>prepare([['NICE_SIGO']]),/cabeçalhos/);
+console.log('Quadro Funcional: validação, minimização e duplicidades OK');

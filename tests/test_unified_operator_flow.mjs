@@ -11,7 +11,9 @@ assert.match(save,/for\(const step of steps\)\s*\{[\s\S]*?await client\.rpc\(ste
 assert.match(save,/const client=await session\(\)/,'Salvamento deve obter sessão autenticada');
 assert.match(html,/const id='acct:'\+profile\.id/,'Roster precisa manter identificador UUID da conta');
 assert.match(html,/window\.sriSyncCloudRoster\s*=\s*function/,'Roster deve ser sincronizado pelo diretório unificado');
-assert.match(html,/rpc\('publish_general_operator_tasks'/,'Distribuição geral deve permanecer disponível');
+const returnIntegrity=fs.readFileSync(new URL('../assets/sri-return-integrity.js',import.meta.url),'utf8');
+assert.match(html,/window\.sriReturnIntegrity\.commit\(client,/,'Distribuição geral deve permanecer disponível');
+assert.match(returnIntegrity,/client\.rpc\('sri_return_commit_distribution',args\)/);
 assert.match(html,/id="sri-unified-publish"/,'Botão principal de publicação deve permanecer disponível');
 assert.match(html,/Conciliação de operadores antigos/,'Painel excepcional deve ser identificado como legado');
 assert.match(html,/Conciliação de operadores legados \(uso excepcional\)/,'Conciliação antiga deve ser recolhível');
