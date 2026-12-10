@@ -162,8 +162,21 @@ async function refresh(){
  }finally{if(e===state.epoch){state.refreshing=false;updateRefreshButton()}}
 }
 function status(row){return row.treated_at?'Tratado':isClosed(row)?'Concluído no SIGO':row.assigned_to?'Distribuído':'Não distribuído'}
-function metrics(rows,now=Date.now()){const pend=rows.filter(r=>!r.treated_at&&!isClosed(r));const tr=rows.filter(r=>r.treated_at);const proc=tr.filter(r=>r.outcome==='Procedente').length;return {total:rows.length,distributed:rows.filter(r=>r.assigned_to).length,unassigned:pend.filter(r=>!r.assigned_to).length,treated:tr.length,pending:pend.length,proc,improc:tr.length-proc,closed:rows.filter(isClosed).length,percent:rows.length?Math.round(tr.length*1000/rows.length)/10:0,avg:tr.length?Math.round(tr.reduce((a,r)=>a+elapsed(r)*60,0)/tr.length):0,late:pend.filter(r=>r.deadline_at&&Date.parse(r.deadline_at)<now).length}}
-function kpis(rows){let m=metrics(rows);return '<div class="ra-kpis">'+[['Total de demandas',m.total,''],['Distribuídas',m.distributed,'Distribuído'],['Não distribuídas',m.unassigned,'Não distribuído'],['Tratadas',m.treated,'Tratado'],['Pendentes',m.pending,'Pendente'],['Taxa de tratativa',m.percent+'%',''],['Procedentes',m.proc,'Procedente'],['Improcedentes',m.improc,'Improcedente'],['Concluídas no SIGO',m.closed,'Concluído no SIGO'],['Pendentes vencidas',m.late,'Vencido'],['Tempo médio por tratativa','—','']].map(([l,v,f])=>'<button type="button" class="ra-kpi" data-ra-kpi="'+esc(f)+'">'+esc(l)+'<b>'+esc(v)+'</b></button>').join('')+'</div>'}
+// TMT: elapsed time in the final assignee's queue, not time from protocol opening.
+function raTmtSeconds(r,now=Date.now()){
+ if(!['Procedente','Improcedente'].includes(r.outcome)||!r.assigned_to||!r.treated_by||String(r.assigned_to)!==String(r.treated_by)||!r.assigned_at||!r.treated_at)return null;
+ const a=Date.parse(r.assigned_at),b=Date.parse(r.treated_at);
+ if(!Number.isFinite(a)||!Number.isFinite(b)||b<a||b>now)return null;
+ return (b-a)/1000;
+}
+function raTmt(rows,now=Date.now()){
+ let seconds=0,count=0;
+ for(const r of rows){const t=raTmtSeconds(r,now);if(t!==null){seconds+=t;count++}}
+ return {minutes:count?Math.round(seconds/count/60):null,count};
+}
+function raTmtFormat(minutes){return minutes==null?'—':fmt(minutes)+' min'}
+function metrics(rows,now=Date.now()){const pend=rows.filter(r=>!r.treated_at&&!isClosed(r));const tr=rows.filter(r=>r.treated_at);const proc=tr.filter(r=>r.outcome==='Procedente').length;const tmt=raTmt(rows,now);return {total:rows.length,distributed:rows.filter(r=>r.assigned_to).length,unassigned:pend.filter(r=>!r.assigned_to).length,treated:tr.length,pending:pend.length,proc,improc:tr.length-proc,closed:rows.filter(isClosed).length,percent:rows.length?Math.round(tr.length*1000/rows.length)/10:0,avg:tr.length?Math.round(tr.reduce((a,r)=>a+elapsed(r)*60,0)/tr.length):0,tmt:tmt.minutes,tmtCount:tmt.count,late:pend.filter(r=>r.deadline_at&&Date.parse(r.deadline_at)<now).length}}
+function kpis(rows){let m=metrics(rows);return '<div class="ra-kpis">'+[['Total de demandas',m.total,''],['Distribuídas',m.distributed,'Distribuído'],['Não distribuídas',m.unassigned,'Não distribuído'],['Tratadas',m.treated,'Tratado'],['Pendentes',m.pending,'Pendente'],['Taxa de tratativa',m.percent+'%',''],['Procedentes',m.proc,'Procedente'],['Improcedentes',m.improc,'Improcedente'],['Concluídas no SIGO',m.closed,'Concluído no SIGO'],['Pendentes vencidas',m.late,'Vencido'],['Tempo médio por tratativa',raTmtFormat(m.tmt),'__tmt']].map(([l,v,f])=>'<button type="button" class="ra-kpi" data-ra-kpi="'+esc(f)+'"'+(f==='__tmt'?' title="'+esc('Distribuição ao operador → tratativa · '+fmt(m.tmtCount)+' registros válidos')+'"'+(m.tmtCount===0?' disabled':''):'')+'>'+esc(l)+'<b>'+esc(v)+'</b></button>').join('')+'</div>'}
 function breakdown(title,rows,key){const map=new Map();for(const r of rows){const k=key(r)||'Não informado';map.set(k,(map.get(k)||0)+1)}const entries=[...map].sort((a,b)=>b[1]-a[1]);return '<details open><summary>'+esc(title)+'</summary><div class="table-scroll"><table class="v20-table"><tbody>'+entries.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+fmt(v)+'</td></tr>').join('')+'</tbody></table></div></details>'}
 
 /* Gráficos reais a partir da carteira autorizada. Cliques abrem recorte operacional. */
@@ -428,7 +441,7 @@ function renderCharts(){
  }
  const headline='<div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Dados da carteira atual acessível ao seu perfil. Clique em uma categoria para consultar os protocolos.</p></div>'+
   '<button id="ra-graph-to-distribution" class="dist-btn" type="button">Ir para Distribuição</button></div>';
- root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+raDashCards(rows,state.operatorPeriod)+'</div><p class="ra-graph-callout">Tempo médio por tratativa indisponível: início efetivo não registrado. Dados da carteira autorizada, sem soma de fotografias.</p></div>';
+ root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+raDashCards(rows,state.operatorPeriod)+'</div><p class="ra-graph-callout">Tempo médio por tratativa: distribuição ao último operador → conclusão da tratativa; somente registros válidos. Dados da carteira autorizada, sem soma de fotografias.</p></div>';
  root.onclick=e=>{const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,rows,state.operatorPeriod);return;}const target=e.target.closest('[data-ra-chart-kind]');if(target&&root.contains(target))raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)};
  root.onkeydown=e=>{if(!['Enter',' '].includes(e.key))return;const target=e.target.closest('svg [data-ra-chart-kind]');if(target&&root.contains(target)){e.preventDefault();raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)}};
 
@@ -445,12 +458,12 @@ const histItems=[
  ['treated','Tratadas',r=>!!r.treated_at],['pending','Pendentes',r=>!r.treated_at&&!isClosed(r)],['percent','Taxa de tratativa',r=>!!r.treated_at],
  ['proc','Procedentes',r=>!!r.treated_at&&r.outcome==='Procedente'],['improc','Improcedentes',r=>!!r.treated_at&&r.outcome!=='Procedente'],
  ['closed','Concluídas no SIGO',r=>isClosed(r)],['late','Pendentes vencidas',(r,now)=>!r.treated_at&&!isClosed(r)&&!!r.deadline_at&&Date.parse(r.deadline_at)<now],
- ['avg','Tempo médio por tratativa',r=>false]
+ ['tmt','Tempo médio por tratativa',(r,now)=>raTmtSeconds(r,now)!==null]
 ];
 function historyImports(){return state.imports.filter(i=>!i.archived_at&&i.imported_at).slice().sort((a,b)=>Date.parse(b.imported_at)-Date.parse(a.imported_at)||Number(b.id)-Number(a.id))}
 function historySelected(){const all=historyImports(),days=[...new Set(all.map(i=>dayKey(i.imported_at)))];if(!days.includes(hist.day))hist.day=days[0]||'';const day=all.filter(i=>dayKey(i.imported_at)===hist.day);if(hist.mode==='day'||!day.some(i=>String(i.id)===hist.id))hist.id=String(day[0]?.id||'');return {all,days,day,item:day.find(i=>String(i.id)===hist.id)}}
 function historyRow(r){return {...r,source:{'Status Fechamento':r.source_status,'Data Conclusão':r.source_closed_at,Operadora:r.operadora}}}
-function historyFormat(key,value){return key==='percent'?Number(value).toLocaleString('pt-BR')+'%':key==='avg'?'—':fmt(value)}
+function historyFormat(key,value){return key==='percent'?Number(value).toLocaleString('pt-BR')+'%':key==='tmt'?raTmtFormat(value):fmt(value)}
 function historyEligible(item){return Number(item?.snapshot_version)===1}
 function historyDetails(item){
  const now=Date.parse(item.imported_at),chosen=histItems.find(x=>x[0]===hist.filter)||histItems[0];
@@ -477,7 +490,7 @@ async function historyLoad(item){
 function historyExport(item){
  if(!canManage()||!hist.rows||!item)return;
  const m=metrics(hist.rows,Date.parse(item.imported_at)),rows=historyDetails(item);
- const sheet=[['Protocolo','Operadora','Abertura','Prazo','Distribuição','Tratativa','Procedência','Status SIGO'],...rows.map(r=>[r.protocol,r.operadora||'',dateFmt(r.opened_at),dateFmt(r.deadline_at),dateFmt(r.assigned_at),dateFmt(r.treated_at),r.outcome||'',r.source_status||''])];
+ const sheet=[['Protocolo','Operadora','Abertura','Prazo','Distribuição','Tratativa','Procedência','Status SIGO','Tempo distribuição → tratativa (min)'],...rows.map(r=>[r.protocol,r.operadora||'',dateFmt(r.opened_at),dateFmt(r.deadline_at),dateFmt(r.assigned_at),dateFmt(r.treated_at),r.outcome||'',r.source_status||'',raTmtSeconds(r,Date.parse(item.imported_at))===null?'':Math.round(raTmtSeconds(r,Date.parse(item.imported_at))/6)/10])];
  if(typeof window.v195MakeXlsx!=='function'){hist.error='Exportação Excel indisponível nesta versão.';historyRender();return;}
  window.v195MakeXlsx([['RESUMO',[['Extração',dateFmt(item.imported_at)],['Recorte','Fotografia no momento da importação'],...histItems.map(([k,l])=>[l,historyFormat(k,m[k])])]],['PROTOCOLOS',sheet]],'SAC_REANALISE_'+hist.day+'_extracao_'+item.id+'.xlsx',{report:true});
 }
@@ -485,7 +498,7 @@ function historyExport(item){
 function historyKpis(m=null){
  return '<div class="ra-kpis ra-history-kpis">'+histItems.map(([k,l])=>{
   const value=m?historyFormat(k,m[k]):'—';
-  return '<button type="button" class="ra-kpi" data-ra-history-filter="'+k+'" aria-pressed="'+(!!m&&!hist.chart&&hist.filter===k)+'"'+(!m?' disabled title="Indicador histórico indisponível"':'')+'>'+esc(l)+'<b>'+esc(value)+'</b></button>';
+  return '<button type="button" class="ra-kpi" data-ra-history-filter="'+k+'" aria-pressed="'+(!!m&&!hist.chart&&hist.filter===k)+'"'+(!m?' disabled title="Indicador histórico indisponível"':k==='tmt'?' title="'+esc('Distribuição ao operador → tratativa · '+fmt(m.tmtCount)+' registros válidos')+'"'+(m.tmtCount===0?' disabled':''):'')+'>'+esc(l)+'<b>'+esc(value)+'</b></button>';
  }).join('')+'</div>';
 }
 function historyHour(value,day){return value&&dayKey(value)===day?new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(new Date(value)):null;}
@@ -513,7 +526,7 @@ function historyChartLabel(chart){
  return ({critical:'Criticidade',operadora:'Operadora',login:'Improcedência · login SIGO'}[kind]||'Categoria')+': '+key;
 }
 function historyCharts(item){
- return '<div class="ra-graph-board"><div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Indicadores limitados à fotografia selecionada. Tempo médio por tratativa indisponível.</p></div></div><div class="ra-graph-grid">'+raDashCards(hist.rows||[],dayKey(item.imported_at),true)+'</div></div>';
+ return '<div class="ra-graph-board"><div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Indicadores limitados à fotografia selecionada. Tempo médio por tratativa: distribuição ao último operador até a conclusão.</p></div></div><div class="ra-graph-grid">'+raDashCards(hist.rows||[],dayKey(item.imported_at),true)+'</div></div>';
 }
 
 function historyRender(){
@@ -548,7 +561,7 @@ function historyRender(){
   detail='<p class="ra-history-alert">Fotografia no instante da importação · '+fmt(hist.rows.length)+' protocolos acessíveis ao seu perfil. As tratativas posteriores não alteram estes indicadores.</p>'+
    historyKpis(m)+historyCharts(item)+
    '<div class="ra-history-heading ra-history-detail-heading"><h3>Protocolos: '+esc(hist.chart?historyChartLabel(hist.chart):(histItems.find(x=>x[0]===hist.filter)?.[1]||'Total'))+' ('+fmt(rows.length)+')</h3><button type="button" class="v20-button secondary" data-ra-history-export>Exportar Excel</button></div>'+
-   '<div class="table-scroll"><table class="v20-table"><thead><tr><th>Protocolo</th><th>Operadora</th><th>Situação histórica</th><th>Abertura</th><th>Tratativa</th></tr></thead><tbody>'+rows.slice(start,start+50).map(r=>'<tr><td>'+esc(r.protocol)+'</td><td>'+esc(r.operadora||'—')+'</td><td>'+esc(status(r))+'</td><td>'+esc(dateFmt(r.opened_at))+'</td><td>'+esc(dateFmt(r.treated_at))+'</td></tr>').join('')+'</tbody></table></div>'+
+   '<div class="table-scroll"><table class="v20-table"><thead><tr><th>Protocolo</th><th>Operadora</th><th>Situação histórica</th><th>Abertura</th><th>Distribuição</th><th>Tratativa</th><th>TMT (min)</th></tr></thead><tbody>'+rows.slice(start,start+50).map(r=>'<tr><td>'+esc(r.protocol)+'</td><td>'+esc(r.operadora||'—')+'</td><td>'+esc(status(r))+'</td><td>'+esc(dateFmt(r.opened_at))+'</td><td>'+esc(dateFmt(r.assigned_at))+'</td><td>'+esc(dateFmt(r.treated_at))+'</td><td>'+esc(raTmtSeconds(r,Date.parse(item.imported_at))===null?'—':(raTmtSeconds(r,Date.parse(item.imported_at))/60).toLocaleString('pt-BR',{maximumFractionDigits:1}))+'</td></tr>').join('')+'</tbody></table></div>'+
    '<div class="ra-history-pagination"><button type="button" class="v20-button secondary" data-ra-history-page="-1" '+(hist.page===0?'disabled':'')+'>Anterior</button><span>'+fmt(rows.length?start+1:0)+'–'+fmt(Math.min(start+50,rows.length))+' de '+fmt(rows.length)+'</span><button type="button" class="v20-button secondary" data-ra-history-page="1" '+(start+50>=rows.length?'disabled':'')+'>Próxima</button></div>'+
    (hist.error?'<p role="alert">'+esc(hist.error)+'</p>':'');
  }
@@ -589,6 +602,7 @@ function dashboard(){
  renderCharts();
  historyRender();
  for(const el of document.querySelectorAll('[data-ra-kpi]'))el.onclick=()=>{
+  if(el.dataset.raKpi==='__tmt'){const now=Date.now();raOpenDrill('Tempo médio por tratativa · registros válidos',r=>raTmtSeconds(r,now)!==null);return;}
   state.filters={};state.query='';state.chartDrill=null;
   if(el.dataset.raKpi)state.filters['Situação']=el.dataset.raKpi;
   state.page=0;window.switchTab('v20-reanalise');renderControls();renderTable();
