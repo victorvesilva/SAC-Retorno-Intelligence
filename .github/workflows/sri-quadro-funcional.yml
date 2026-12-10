@@ -16,6 +16,8 @@ jobs:
           node --check assets/sri-import-center.js
           node tests/test_quadro_funcional.cjs
           node tests/test_qf_hierarchy.cjs
+          node --check assets/sri-ra-overview-filters.js
+          node tests/test_ra_overview_filters.cjs
       - run: npm install --prefix /tmp/sri-postgres --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.6.0
       - env:
           SRI_PGLITE_MODULE: /tmp/sri-postgres/node_modules/@electric-sql/pglite/dist/index.js
