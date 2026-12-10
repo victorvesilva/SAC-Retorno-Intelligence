@@ -163,7 +163,7 @@ async function refresh(){
 }
 function status(row){return row.treated_at?'Tratado':isClosed(row)?'Concluído no SIGO':row.assigned_to?'Distribuído':'Não distribuído'}
 function metrics(rows,now=Date.now()){const pend=rows.filter(r=>!r.treated_at&&!isClosed(r));const tr=rows.filter(r=>r.treated_at);const proc=tr.filter(r=>r.outcome==='Procedente').length;return {total:rows.length,distributed:rows.filter(r=>r.assigned_to).length,unassigned:pend.filter(r=>!r.assigned_to).length,treated:tr.length,pending:pend.length,proc,improc:tr.length-proc,closed:rows.filter(isClosed).length,percent:rows.length?Math.round(tr.length*1000/rows.length)/10:0,avg:tr.length?Math.round(tr.reduce((a,r)=>a+elapsed(r)*60,0)/tr.length):0,late:pend.filter(r=>r.deadline_at&&Date.parse(r.deadline_at)<now).length}}
-function kpis(rows){let m=metrics(rows);return '<div class="ra-kpis">'+[['Total de demandas',m.total,''],['Distribuídas',m.distributed,'Distribuído'],['Não distribuídas',m.unassigned,'Não distribuído'],['Tratadas',m.treated,'Tratado'],['Pendentes',m.pending,'Pendente'],['Taxa de tratativa',m.percent+'%',''],['Procedentes',m.proc,'Procedente'],['Improcedentes',m.improc,'Improcedente'],['Concluídas no SIGO',m.closed,'Concluído no SIGO'],['Pendentes vencidas',m.late,'Vencido'],['Tempo médio abertura → tratativa',m.avg+' min','']].map(([l,v,f])=>'<button type="button" class="ra-kpi" data-ra-kpi="'+esc(f)+'">'+esc(l)+'<b>'+esc(v)+'</b></button>').join('')+'</div>'}
+function kpis(rows){let m=metrics(rows);return '<div class="ra-kpis">'+[['Total de demandas',m.total,''],['Distribuídas',m.distributed,'Distribuído'],['Não distribuídas',m.unassigned,'Não distribuído'],['Tratadas',m.treated,'Tratado'],['Pendentes',m.pending,'Pendente'],['Taxa de tratativa',m.percent+'%',''],['Procedentes',m.proc,'Procedente'],['Improcedentes',m.improc,'Improcedente'],['Concluídas no SIGO',m.closed,'Concluído no SIGO'],['Pendentes vencidas',m.late,'Vencido'],['Tempo médio por tratativa','—','']].map(([l,v,f])=>'<button type="button" class="ra-kpi" data-ra-kpi="'+esc(f)+'">'+esc(l)+'<b>'+esc(v)+'</b></button>').join('')+'</div>'}
 function breakdown(title,rows,key){const map=new Map();for(const r of rows){const k=key(r)||'Não informado';map.set(k,(map.get(k)||0)+1)}const entries=[...map].sort((a,b)=>b[1]-a[1]);return '<details open><summary>'+esc(title)+'</summary><div class="table-scroll"><table class="v20-table"><tbody>'+entries.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+fmt(v)+'</td></tr>').join('')+'</tbody></table></div></details>'}
 
 /* Gráficos reais a partir da carteira autorizada. Cliques abrem recorte operacional. */
@@ -306,7 +306,7 @@ function raGraphAction(kind,key){
  else if(kind==='area'){predicate=r=>r.outcome==='Procedente'&&String(r.area_code||'Não informado')===key;label='Procedente · área: '+(state.areas.find(a=>a.code===key)?.name||key);}
  else if(kind==='operadora'){predicate=r=>String(r.source.Operadora||'Não informado')===key;label='Operadora: '+key;}
  else if(kind==='operator'){const activityDay=state.operatorPeriod;predicate=r=>raOperatorDayEntry(r,activityDay)?.key===key;label='Operador: '+(state.candidates.find(o=>o.id===key)?.full_name||'Fora da lista de elegíveis')+' · '+activityDay.split('-').reverse().join('/');}
- else if(kind==='login'){predicate=r=>r.outcome==='Improcedente'&&String(r.origin_login||'Não informado')===key;label='Improcedência · login SIGO: '+key;}
+ else if(kind==='login'||kind.startsWith('daily-')){predicate=r=>raDashKey(r,kind,state.operatorPeriod)===key&&(!['daily-result','daily-operator'].includes(kind)||!!raResult(r));label=kind+': '+key;}
  else if(kind==='hour'){
   const [type,h]=key.split(':');
   if(!/^\d{2}$/.test(h)||Number(h)>23||!['opened','treated'].includes(type))return;
@@ -315,6 +315,76 @@ function raGraphAction(kind,key){
  }else return;
  raOpenDrill(label,predicate);
 }
+
+/* Dashboard: current stock or one immutable extraction; never add snapshots. */
+function raResult(row){
+ if(row.treated_at&&row.outcome==='Procedente')return 'proc';
+ if(row.treated_at&&row.outcome==='Improcedente')return 'improc';
+ if(!row.treated_at&&!isClosed(row))return 'pending';
+ return '';
+}
+function raDashKey(row,kind,day){
+ if(kind==='daily-open'||kind==='daily-result')return raActivityDay(row.opened_at);
+ if(kind==='daily-productivity')return raActivityDay(row.treated_at)===day&&row.treated_by?String(row.treated_by):'';
+ if(kind==='daily-operator')return (raActivityDay(row.treated_at)===day&&row.treated_by)?String(row.treated_by):
+  (!row.treated_at&&!isClosed(row)&&raActivityDay(row.assigned_at)===day&&row.assigned_to?String(row.assigned_to):'');
+ if(kind==='login')return raResult(row)==='improc'?String(row.origin_login||'Não informado').trim()||'Não informado':'';
+ return '';
+}
+function raDashGroup(rows,kind,day){
+ const map=new Map();
+ for(const r of rows){
+  const key=raDashKey(r,kind,day);if(!key)continue;
+  const result=raResult(r);
+  if((kind==='daily-result'||kind==='daily-operator')&&!result)continue;
+  if(!map.has(key))map.set(key,{key,total:0,proc:0,improc:0,pending:0});
+  const g=map.get(key);g.total++;if(result)g[result]++;
+ }
+ return [...map.values()].sort((a,b)=>kind.startsWith('daily-')&&['daily-open','daily-result'].includes(kind)?a.key.localeCompare(b.key):b.total-a.total||a.key.localeCompare(b.key));
+}
+function raDashDayLabel(key){return key.split('-').reverse().join('/')}
+function raDashLink(kind,key,label){
+ return '<button type="button" class="dist-btn" data-ra-chart-kind="'+esc(kind)+'" data-ra-chart-key="'+esc(key)+'">'+esc(label)+'</button>';
+}
+function raDashTable(headers,data){
+ return '<div class="table-scroll"><table class="v20-table"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function raDashDailyBars(groups,kind,stack=false){
+ if(!groups.length)return raGraphEmpty();
+ const max=Math.max(1,...groups.map(g=>g.total));
+ const colors=['#16834b','#dc3545','#d97706'];
+ return '<div class="ra-bars">'+groups.map(g=>'<button type="button" class="ra-bar-row" data-ra-chart-kind="'+kind+'" data-ra-chart-key="'+esc(g.key)+'"><span class="ra-bar-name">'+esc(raDashDayLabel(g.key))+'</span><span class="ra-bar-value">'+fmt(g.total)+'</span><span class="ra-bar-track ra-bar-stack">'+(stack?['proc','improc','pending'].map((k,i)=>'<span style="width:'+100*g[k]/max+'%;background:'+colors[i]+'"></span>').join(''):'<span style="width:'+100*g.total/max+'%;background:#0b45b7"></span>')+'</span></button>').join('')+'</div>';
+}
+function raDashCards(rows,day,history=false){
+ const names=new Map(state.candidates.map(o=>[String(o.id),o.full_name]));
+ const label=k=>names.get(k)||'Operador não identificado ('+k+')';
+ const open=raDashGroup(rows,'daily-open',day),prod=raDashGroup(rows,'daily-productivity',day),logins=raDashGroup(rows,'login',day),results=raDashGroup(rows,'daily-result',day),ops=raDashGroup(rows,'daily-operator',day);
+ const total=a=>a.reduce((acc,g)=>acc+g.total,0);
+ const sum=(a,k)=>a.reduce((acc,g)=>acc+g[k],0);
+ const fmtRate=(p,i,t)=>t?((p+i)*100/t).toFixed(1).replace('.',',')+'%':'—';
+ const exp=kind=>'<button type="button" class="dist-btn" data-ra-dash-export="'+kind+'">Exportar Excel</button>';
+ const wrap=(title,desc,html,wide=false)=>'<div style="'+(wide?'grid-column:1/-1;':'')+'min-width:0">'+raGraphCard(title,desc,html)+'</div>';
+ const dayControl=history?'':'<div class="ra-graph-day"><label for="ra-operator-day">Dia de atuação</label><input type="date" id="ra-operator-day" max="'+esc(dayKey(Date.now()))+'" value="'+esc(day)+'"></div>';
+ const openCard=wrap('Volumetria SAC por dia','Data de abertura · '+fmt(total(open))+' protocolos únicos na base selecionada.',raDashDailyBars(open,'daily-open')+raDetailTable(open.map(g=>[g.key,g.total]),'daily-open'));
+ const prodCard=wrap('Produtividade diária por colaborador','Tratativas efetivamente registradas no dia '+raDashDayLabel(day)+'; crédito ao autor da tratativa.',dayControl+raBarChart(prod.map(g=>[g.key,g.total]),'daily-productivity',names,12)+raDetailTable(prod.map(g=>[g.key,g.total]),'daily-productivity',names));
+ const loginCard=wrap('Improcedências — Visão hierárquica','Login SIGO informado na tratativa; nomes e lideranças aguardam integração futura.',
+ exp('login')+raDashTable(['Login SIGO','Nome do operador','Supervisor','Coordenador','Gerente','Improcedências','Consulta'],logins.map(g=>[esc(g.key),'Não identificado','Não identificado','Não identificado','Não identificado',fmt(g.total),raDashLink('login',g.key,'Ver protocolos')]).concat([['<b>Total</b>','—','—','—','—','<b>'+fmt(total(logins))+'</b>','—']])),true);
+ const resultCard=wrap('Resultado das reanálises por dia','Coortes por data de abertura: status na carteira atual ou fotografia escolhida, não produção histórica. Concluídas no SIGO sem tratativa e resultados desconhecidos ficam fora.', 
+ '<div class="ra-graph-legend"><span><i style="background:#16834b"></i>Procedentes</span><span><i style="background:#dc3545"></i>Improcedentes</span><span><i style="background:#d97706"></i>Pendentes</span></div>'+
+ raDashDailyBars(results,'daily-result',true)+exp('daily-result')+raDashTable(['Data','Procedentes','Improcedentes','Pendentes','Total','Consulta'],results.map(g=>[esc(raDashDayLabel(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),raDashLink('daily-result',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(results,'proc')),fmt(sum(results,'improc')),fmt(sum(results,'pending')),fmt(total(results)),'—']])),true);
+ const opCard=wrap('Desempenho operacional por colaborador','Dia de atuação '+raDashDayLabel(day)+': tratativas pelo autor e pendências ainda abertas atribuídas no dia. Taxa = (procedentes + improcedentes) / total. Não reconstrói pendências históricas.',exp('daily-operator')+raDashTable(['Colaborador','Procedentes','Improcedentes','Pendentes','Total','Taxa de tratativa','Consulta'],ops.map(g=>[esc(label(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),fmtRate(g.proc,g.improc,g.total),raDashLink('daily-operator',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(ops,'proc')),fmt(sum(ops,'improc')),fmt(sum(ops,'pending')),fmt(total(ops)),fmtRate(sum(ops,'proc'),sum(ops,'improc'),total(ops)),'—']])),true);
+ return openCard+prodCard+loginCard+resultCard+opCard;
+}
+function raDashExport(kind,rows,day){
+ if(!canManage()||typeof window.v195MakeXlsx!=='function')return;
+ const groups=raDashGroup(rows,kind,day),names=new Map(state.candidates.map(o=>[String(o.id),o.full_name]));
+ let data;
+ if(kind==='login')data=[['Login SIGO','Nome do operador','Supervisor','Coordenador','Gerente','Improcedências'],...groups.map(g=>[g.key,'Não identificado','Não identificado','Não identificado','Não identificado',g.total])];
+ else if(['daily-result','daily-operator'].includes(kind))data=[[kind==='daily-result'?'Data de abertura':'Colaborador','Procedentes','Improcedentes','Pendentes','Total','Taxa de tratativa (%)'],...groups.map(g=>[kind==='daily-result'?g.key:names.get(g.key)||g.key,g.proc,g.improc,g.pending,g.total,g.total?Math.round(1000*(g.proc+g.improc)/g.total)/10:0])];
+ else return;
+ window.v195MakeXlsx([['INDICADORES',data]],'SAC_REANALISE_'+kind+'_'+day+'.xlsx',{report:true});
+}
+
 function renderCharts(){
  const root=$('ra-overview-charts');if(!root||!canManage())return;
  const rows=state.rows,pend=rows.filter(r=>!r.treated_at&&!isClosed(r));
@@ -332,24 +402,10 @@ function renderCharts(){
  }
  const headline='<div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Dados da carteira atual acessível ao seu perfil. Clique em uma categoria para consultar os protocolos.</p></div>'+
   '<button id="ra-graph-to-distribution" class="dist-btn" type="button">Ir para Distribuição</button></div>';
- const critCard=raGraphCard('Criticidade das pendências','Faixas por horas corridas desde a abertura; tratativas concluídas não entram neste gráfico.',raDonut(cs,'critical'),raDetailTable(cs,'critical'));
- const areaCard=raGraphCard('Procedências por área','Áreas selecionadas nas tratativas classificadas como Procedente.',raBarChart(areas,'area',areaNames),raDetailTable(areas,'area',areaNames));
- const operCard=raGraphCard('Demandas por operadora','Distribuição da carteira de Reanálise conforme o campo Operadora da extração.',raBarChart(operadoras,'operadora'),raDetailTable(operadoras,'operadora'));
- const hourCard=raGraphCard('Aberturas x tratativas por hora','Selecione o dia para comparar dois movimentos distintos.', 
-  '<div class="ra-graph-day"><label for="ra-graph-day">Dia da apuração</label><input type="date" id="ra-graph-day" value="'+esc(day)+'"></div>'+
-  raHourChart(day,opened,treated));
- const opsDay=state.operatorPeriod;
- const opsCard=raGraphCard('Desempenho individual dos operadores','Protocolos atribuídos ou tratados no dia selecionado. A tratativa é creditada ao operador que a registrou, mesmo que a demanda tenha sido recebida antes.',
-  '<div class="ra-graph-day"><label for="ra-operator-day">Dia de atuação</label><input type="date" id="ra-operator-day" max="'+esc(dayKey(Date.now()))+'" value="'+esc(opsDay)+'"></div>'+
-  raOperatorChart(rows,opLabels,opsDay)+'<p class="ra-graph-callout">O recorte usa a última atribuição e a tratativa registradas na carteira disponível. Pendências históricas são estimadas pelo estado conhecido ao final do dia; redistribuições anteriores não são reconstruídas.</p>');
- const loginCard=raGraphCard('Improcedências por login SIGO','Logins informados nas tratativas Improcedentes, para identificar concentração.',
-  raBarChart(improc,'login'),raDetailTable(improc,'login'));
- root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+
-  critCard+areaCard+operCard+hourCard+opsCard+loginCard+'</div>'+
-  '<p class="ra-graph-callout">Os gráficos usam a última carteira de SAC Reanálise carregada; não cruzam nem somam protocolos de SAC + ATIVO. A consulta é limitada às permissões do usuário.</p></div>';
- root.onclick=e=>{const target=e.target.closest('[data-ra-chart-kind]');if(target&&root.contains(target))raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)};
+ root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+raDashCards(rows,state.operatorPeriod)+'</div><p class="ra-graph-callout">Tempo médio por tratativa indisponível: início efetivo não registrado. Dados da carteira autorizada, sem soma de fotografias.</p></div>';
+ root.onclick=e=>{const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,rows,state.operatorPeriod);return;}const target=e.target.closest('[data-ra-chart-kind]');if(target&&root.contains(target))raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)};
  root.onkeydown=e=>{if(!['Enter',' '].includes(e.key))return;const target=e.target.closest('svg [data-ra-chart-kind]');if(target&&root.contains(target)){e.preventDefault();raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)}};
- $('ra-graph-day').onchange=e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){state.period=e.target.value;renderCharts()}};
+
  $('ra-operator-day').onchange=e=>{const value=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value<=dayKey(Date.now())){state.operatorPeriod=value;renderCharts();$('ra-operator-day')?.focus()}else e.target.value=state.operatorPeriod;};
  $('ra-graph-to-distribution').onclick=()=>window.switchTab('v20-reanalise');
 }
@@ -363,12 +419,12 @@ const histItems=[
  ['treated','Tratadas',r=>!!r.treated_at],['pending','Pendentes',r=>!r.treated_at&&!isClosed(r)],['percent','Taxa de tratativa',r=>!!r.treated_at],
  ['proc','Procedentes',r=>!!r.treated_at&&r.outcome==='Procedente'],['improc','Improcedentes',r=>!!r.treated_at&&r.outcome!=='Procedente'],
  ['closed','Concluídas no SIGO',r=>isClosed(r)],['late','Pendentes vencidas',(r,now)=>!r.treated_at&&!isClosed(r)&&!!r.deadline_at&&Date.parse(r.deadline_at)<now],
- ['avg','Tempo médio abertura → tratativa',r=>!!r.treated_at]
+ ['avg','Tempo médio por tratativa',r=>false]
 ];
 function historyImports(){return state.imports.filter(i=>!i.archived_at&&i.imported_at).slice().sort((a,b)=>Date.parse(b.imported_at)-Date.parse(a.imported_at)||Number(b.id)-Number(a.id))}
 function historySelected(){const all=historyImports(),days=[...new Set(all.map(i=>dayKey(i.imported_at)))];if(!days.includes(hist.day))hist.day=days[0]||'';const day=all.filter(i=>dayKey(i.imported_at)===hist.day);if(hist.mode==='day'||!day.some(i=>String(i.id)===hist.id))hist.id=String(day[0]?.id||'');return {all,days,day,item:day.find(i=>String(i.id)===hist.id)}}
 function historyRow(r){return {...r,source:{'Status Fechamento':r.source_status,'Data Conclusão':r.source_closed_at,Operadora:r.operadora}}}
-function historyFormat(key,value){return key==='percent'?Number(value).toLocaleString('pt-BR')+'%':key==='avg'?fmt(value)+' min':fmt(value)}
+function historyFormat(key,value){return key==='percent'?Number(value).toLocaleString('pt-BR')+'%':key==='avg'?'—':fmt(value)}
 function historyEligible(item){return Number(item?.snapshot_version)===1}
 function historyDetails(item){
  const now=Date.parse(item.imported_at),chosen=histItems.find(x=>x[0]===hist.filter)||histItems[0];
@@ -418,7 +474,7 @@ function historyChartMatch(r,kind,key,item){
  if(kind==='critical')return !r.treated_at&&!isClosed(r)&&critical(r,now)===key;
  if(kind==='area')return r.outcome==='Procedente'&&group(r.area_code)===key;
  if(kind==='operadora')return group(r.source.Operadora)===key;
- if(kind==='login')return r.outcome==='Improcedente'&&group(r.origin_login)===key;
+ if(kind==='login'||kind.startsWith('daily-'))return raDashKey(r,kind,day)===key&&(!['daily-result','daily-operator'].includes(kind)||!!raResult(r));
  if(kind==='operator')return historyOperatorEntry(r,day)?.key===key;
  if(kind==='hour'){const [type,h]=key.split(':');return ['opened','treated'].includes(type)&&historyHour(type==='opened'?r.opened_at:r.treated_at,day)===h;}
  return false;
@@ -431,20 +487,7 @@ function historyChartLabel(chart){
  return ({critical:'Criticidade',operadora:'Operadora',login:'Improcedência · login SIGO'}[kind]||'Categoria')+': '+key;
 }
 function historyCharts(item){
- const rows=hist.rows||[],day=dayKey(item.imported_at);
- const cs=['Baixo','Médio','Alto','Crítico'].map(k=>[k,rows.filter(r=>historyChartMatch(r,'critical',k,item)).length]);
- const areas=raGroup(rows.filter(r=>r.outcome==='Procedente'),r=>r.area_code),areaNames=new Map(state.areas.map(a=>[a.code,a.name]));
- const operadoras=raGroup(rows,r=>r.source.Operadora),logins=raGroup(rows.filter(r=>r.outcome==='Improcedente'),r=>r.origin_login);
- const opened=Array(24).fill(0),treated=Array(24).fill(0),ops=new Map(state.candidates.map(o=>[o.id,o.full_name]));
- for(const r of rows){const a=historyHour(r.opened_at,day),b=historyHour(r.treated_at,day);if(a!==null)opened[Number(a)]++;if(b!==null)treated[Number(b)]++;}
- return '<div class="ra-graph-board"><div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Mesmos gráficos da visão consolidada, limitados à fotografia selecionada.</p></div></div><div class="ra-graph-grid">'+
- raGraphCard('Criticidade das pendências','Faixas calculadas no horário da extração.',raDonut(cs,'critical'),raDetailTable(cs,'critical'))+
- raGraphCard('Procedências por área','Tratativas procedentes registradas até a extração.',raBarChart(areas,'area',areaNames),raDetailTable(areas,'area',areaNames))+
- raGraphCard('Demandas por operadora','Operadoras dos protocolos da fotografia.',raBarChart(operadoras,'operadora'),raDetailTable(operadoras,'operadora'))+
- raGraphCard('Aberturas x tratativas por hora','Dia da extração, até o momento capturado.',raHourChart(day,opened,treated))+
- raGraphCard('Desempenho individual dos operadores','Última atribuição e tratativas do dia registradas na fotografia. Não representa redistribuições anteriores.',raOperatorChart(rows,ops,day,historyOperatorEntry))+
- raGraphCard('Improcedências por login SIGO','Logins registrados nas tratativas improcedentes da fotografia.',raBarChart(logins,'login'),raDetailTable(logins,'login'))+
- '</div></div>';
+ return '<div class="ra-graph-board"><div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Indicadores limitados à fotografia selecionada. Tempo médio por tratativa indisponível.</p></div></div><div class="ra-graph-grid">'+raDashCards(hist.rows||[],dayKey(item.imported_at),true)+'</div></div>';
 }
 
 function historyRender(){
@@ -488,6 +531,7 @@ function historyRender(){
  root.innerHTML=summary+detail+compare;
  root.onkeydown=e=>{if(!['Enter',' '].includes(e.key))return;const chart=e.target.closest('svg [data-ra-chart-kind]');if(chart){e.preventDefault();hist.chart={kind:chart.dataset.raChartKind,key:chart.dataset.raChartKey};hist.page=0;historyRender();$('ra-history-view')?.querySelector('.ra-history-detail-heading')?.scrollIntoView({block:'nearest'});}};
  root.onclick=e=>{
+  const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,hist.rows||[],dayKey(item.imported_at));return;}
   const chart=e.target.closest('[data-ra-chart-kind]');if(chart&&hist.rows){hist.chart={kind:chart.dataset.raChartKind,key:chart.dataset.raChartKey};hist.page=0;historyRender();$('ra-history-view')?.querySelector('.ra-history-detail-heading')?.scrollIntoView({block:'nearest'});return;}
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.hasAttribute('data-ra-history-retry')){void historyLoad(item);return}
