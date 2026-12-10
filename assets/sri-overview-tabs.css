@@ -158,3 +158,10 @@
 #overview #ra-history-view .ra-kpi:disabled{cursor:default;opacity:.8}
 #overview #ra-history-view .ra-kpi:disabled b{color:#71849b}
 #overview #ra-history-view .ra-graph-board{margin-bottom:25px}
+
+/* Dashboard SAC Reanálise: equal-height paired cards and scrollable date axis. */
+#overview .ra-graph-grid{align-items:stretch}
+#overview .ra-graph-grid>div>.ra-graph-card{height:100%;box-sizing:border-box}
+#overview .ra-dash-chart-scroll{max-width:100%;overflow-x:auto;color:#365979}
+#overview .ra-dash-svg-bar{cursor:pointer;outline-offset:2px}
+#overview .ra-dash-svg-bar:focus-visible{outline:2px solid #4484d4}

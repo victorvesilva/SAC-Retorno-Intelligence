@@ -351,9 +351,19 @@ function raDashTable(headers,data){
 }
 function raDashDailyBars(groups,kind,stack=false){
  if(!groups.length)return raGraphEmpty();
- const max=Math.max(1,...groups.map(g=>g.total));
- const colors=['#16834b','#dc3545','#d97706'];
- return '<div class="ra-bars">'+groups.map(g=>'<button type="button" class="ra-bar-row" data-ra-chart-kind="'+kind+'" data-ra-chart-key="'+esc(g.key)+'"><span class="ra-bar-name">'+esc(raDashDayLabel(g.key))+'</span><span class="ra-bar-value">'+fmt(g.total)+'</span><span class="ra-bar-track ra-bar-stack">'+(stack?['proc','improc','pending'].map((k,i)=>'<span style="width:'+100*g[k]/max+'%;background:'+colors[i]+'"></span>').join(''):'<span style="width:'+100*g.total/max+'%;background:#0b45b7"></span>')+'</span></button>').join('')+'</div>';
+ const max=Math.max(1,...groups.map(g=>g.total)),w=Math.max(460,groups.length*42+50),h=235,left=36,bottom=193,top=18,step=(w-left-10)/groups.length,bw=Math.min(30,step*.72);
+ const palette=['#16834b','#dc3545','#d97706'];
+ const y=n=>bottom-(bottom-top)*n/max;
+ let svg='<svg role="group" aria-label="'+(stack?'Resultados por abertura':'Volumetria por abertura')+'" viewBox="0 0 '+w+' '+h+'" style="width:100%;min-width:'+w+'px">';
+ for(const n of [...new Set([0,Math.round(max/2),max])])svg+='<line x1="'+left+'" x2="'+(w-5)+'" y1="'+y(n)+'" y2="'+y(n)+'" class="ra-axis"/><text x="'+(left-5)+'" y="'+(y(n)+4)+'" text-anchor="end" font-size="10" fill="currentColor">'+fmt(n)+'</text>';
+ for(const [i,g] of groups.entries()){
+  const x=left+step*(i+.5),label=raDashDayLabel(g.key);
+  svg+='<g tabindex="0" role="button" class="ra-dash-svg-bar" data-ra-chart-kind="'+kind+'" data-ra-chart-key="'+esc(g.key)+'" aria-label="'+esc(label+': '+g.total)+'"><title>'+esc(label+': '+g.total)+'</title>';
+  let cum=0;
+  for(const [n,c] of (stack?['proc','improc','pending'].map((k,j)=>[g[k],palette[j]]):[[g.total,'#0b45b7']])){if(n){svg+='<rect x="'+(x-bw/2)+'" y="'+y(cum+n)+'" width="'+bw+'" height="'+(y(cum)-y(cum+n))+'" fill="'+c+'"/>';cum+=n;}}
+  svg+='<text x="'+x+'" y="'+(y(g.total)-5)+'" text-anchor="middle" font-size="10" fill="currentColor">'+fmt(g.total)+'</text><text x="'+x+'" y="209" text-anchor="middle" font-size="10" fill="currentColor">'+esc(label.slice(0,5))+'</text></g>';
+ }
+ return '<div class="ra-dash-chart-scroll">'+svg+'</svg></div>';
 }
 function raDashCards(rows,day,history=false){
  const names=new Map(state.candidates.map(o=>[String(o.id),o.full_name]));
