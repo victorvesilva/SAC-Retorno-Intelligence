@@ -29,18 +29,17 @@ function resolve(data,choices){
   rows.push(items[n]);
  }return rows;
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={prepare,resolve};return;}
+if(typeof module!=='undefined'&&module.exports){module.exports={prepare,resolve,summarize};return;}
 const roles=new Set(['admin','manager','supervisor','assistant']);
 const permitted=()=>roles.has(document.body.dataset.v20Role);
 const $=id=>document.getElementById(id);
-let state=null,epoch=0,busy=false,choices=new Map(),prior=0;
+let epoch=0,busy=false;
 const monthNow=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date());
 const message=(s)=>{if($('qf-msg'))$('qf-msg').textContent=s};
 function fileState(){const f=$('qf-file')?.files?.[0];if(!$('qf-drop'))return;$('qf-drop').classList.toggle('file-ok',!!f);$('qf-filename').textContent=f?.name||'Nenhum arquivo selecionado';$('qf-read').disabled=busy||!f;$('qf-read').textContent=busy?'Processando…':'Importar Quadro Funcional';$('qf-remove').disabled=busy||!f;const check=$('qf-check-file');check.dataset.ok=String(!!f);check.textContent=(f?'✓ ':'○ ')+'Planilha Excel selecionada';}
 function reset(){
- closeDialog();epoch++;busy=false;state=null;choices=new Map();prior=0;
+ closeDialog();epoch++;busy=false;
  if($('qf-file'))$('qf-file').value='';
- if($('qf-preview'))$('qf-preview').replaceChildren();
  if($('qf-read'))$('qf-read').disabled=false;
  if($('qf-month'))$('qf-month').disabled=false;
  if($('qf-file'))$('qf-file').disabled=false;
@@ -144,10 +143,10 @@ function mount(){
  if(!permitted()){if($('qf-panel')){reset();$('qf-panel').remove();}return;}
  if($('qf-panel'))return;
  const panel=document.createElement('div');panel.id='qf-panel';panel.style.display='grid';panel.style.gap='14px';panel.style.minWidth='0';
- panel.innerHTML="<p class=\"v20-muted\">Importação mensal da hierarquia de colaboradores com identificação SIGO.</p><div class=\"sri-ic-update\"><b>Última atualização</b><span id=\"qf-last\" role=\"status\">Consultando última competência...</span></div><div class=\"v3-controls\"><label for=\"qf-month\">Competência<input id=\"qf-month\" type=\"month\"></label></div><div class=\"source-upload\"><label class=\"dropzone\" id=\"qf-drop\" for=\"qf-file\" tabindex=\"0\" role=\"button\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 3h7l4 4v14H5V3h3\"/><path d=\"M15 3v5h5\"/><path d=\"M12 17V10m0 0-3 3m3-3 3 3\"/></svg><strong>Base Quadro Funcional</strong><small id=\"qf-filename\">Nenhum arquivo selecionado</small><span class=\"sri-ic-format\">XLSX</span><input id=\"qf-file\" type=\"file\" accept=\".xlsx\" hidden></label><button type=\"button\" id=\"qf-remove\" class=\"remove-file-action\" disabled>Remover Quadro Funcional</button></div><div class=\"sri-ic-checklist\"><b>Checklist de validação</b><ul><li id=\"qf-check-file\">○ Planilha Excel selecionada</li><li>Somente os cinco campos autorizados</li><li>Identificação SIGO obrigatória</li><li>Conferência manual das duplicidades</li></ul></div><div class=\"ra-actions\"><button id=\"qf-read\" type=\"button\" class=\"btn btn-primary\" disabled>Importar Quadro Funcional</button></div><p id=\"qf-msg\" role=\"status\" aria-live=\"polite\"></p><div id=\"qf-preview\"></div>";
+ panel.innerHTML="<p class=\"v20-muted\">Importação mensal da hierarquia de colaboradores com identificação SIGO.</p><div class=\"sri-ic-update\"><b>Última atualização</b><span id=\"qf-last\" role=\"status\">Consultando última competência...</span></div><div class=\"v3-controls\"><label for=\"qf-month\">Competência<input id=\"qf-month\" type=\"month\"></label></div><div class=\"source-upload\"><label class=\"dropzone\" id=\"qf-drop\" for=\"qf-file\" tabindex=\"0\" role=\"button\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 3h7l4 4v14H5V3h3\"/><path d=\"M15 3v5h5\"/><path d=\"M12 17V10m0 0-3 3m3-3 3 3\"/></svg><strong>Base Quadro Funcional</strong><small id=\"qf-filename\">Nenhum arquivo selecionado</small><span class=\"sri-ic-format\">XLSX</span><input id=\"qf-file\" type=\"file\" accept=\".xlsx\" hidden></label><button type=\"button\" id=\"qf-remove\" class=\"remove-file-action\" disabled>Remover Quadro Funcional</button></div><div class=\"sri-ic-checklist\"><b>Checklist de validação</b><ul><li id=\"qf-check-file\">○ Planilha Excel selecionada</li><li>Somente os cinco campos autorizados</li><li>Identificação SIGO obrigatória</li><li>Conferência manual das duplicidades</li></ul></div><div class=\"ra-actions\"><button id=\"qf-read\" type=\"button\" class=\"btn btn-primary\" disabled>Importar Quadro Funcional</button></div><p id=\"qf-msg\" role=\"status\" aria-live=\"polite\"></p>";
  tab.append(panel);
  $('qf-month').value=monthNow();$('qf-month').max=monthNow();$('qf-read').onclick=inspect;
- for(const id of ['qf-month','qf-file'])$(id).onchange=()=>{epoch++;state=null;choices=new Map();$('qf-preview').replaceChildren();fileState();message('');};
+ for(const id of ['qf-month','qf-file'])$(id).onchange=()=>{epoch++;fileState();message('');};
  $('qf-remove').onclick=()=>{if(busy)return;$('qf-file').value='';$('qf-file').onchange();};
  $('qf-drop').onkeydown=e=>{if(!busy&&['Enter',' '].includes(e.key)){e.preventDefault();$('qf-file').click();}};
  fileState();
