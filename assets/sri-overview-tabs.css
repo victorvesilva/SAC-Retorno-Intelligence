@@ -235,3 +235,14 @@
 #overview .ra-dash-plot-wide .ra-dash-plot{height:152px;gap:6px}
 #overview .ra-dash-plot-wide .ra-dash-column-bar{max-width:30px}
 @media(max-width:860px){#overview .ra-graph-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Dashboard alignment: numeric columns, full-width hierarchy and paired table height. */
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table .ra-dash-number{text-align:center!important;vertical-align:middle}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table-hierarchy{width:100%;max-width:100%;box-sizing:border-box}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table-wrap{box-sizing:border-box}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-graph-card:has(.ra-dash-table-operator){display:flex;flex-direction:column;min-height:0}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-graph-card:has(.ra-dash-table-operator)>[data-ra-dash-export]{align-self:flex-start;flex:none}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-graph-card:has(.ra-dash-table-operator)>.ra-dash-table-operator{flex:1 1 0;min-height:220px;max-height:none;margin-bottom:0}
+@media(max-width:860px){
+ #overview :is(#ra-overview-charts,#ra-history-view) .ra-graph-card:has(.ra-dash-table-operator)>.ra-dash-table-operator{flex:0 1 auto;min-height:0;max-height:365px}
+}
