@@ -129,6 +129,7 @@ function mount(){
  for(const id of ['qf-month','qf-file'])$(id).onchange=()=>{epoch++;state=null;choices=new Map();$('qf-preview').replaceChildren();$('qf-confirm').disabled=true;message('Valide a planilha antes de confirmar.');};
  void refreshLatest();
 }
+window.sriQuadroFuncionalReset=()=>{reset();$('qf-panel')?.remove();};
 function init(){mount();new MutationObserver(mount).observe(document.body,{attributes:true,attributeFilter:['data-v20-role']});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
