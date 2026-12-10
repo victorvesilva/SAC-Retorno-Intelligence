@@ -1,5 +1,5 @@
 -- Quadro Funcional: fotografias mensais imutáveis, inclusive correções.
--- Aplicar primeiro em homologação. Não contém dados de colaboradores.
+-- Não contém dados de colaboradores. Aplicar antes da publicação do frontend.
 begin;
 create or replace function public.sri_qf_valid_rows(p_rows jsonb)
 returns boolean language sql immutable strict security invoker set search_path='' as $$
@@ -46,6 +46,19 @@ create policy sri_qf_read on public.sri_qf_imports for select to authenticated u
 create policy sri_qf_insert on public.sri_qf_imports for insert to authenticated with check (
  importado_por=(select auth.uid()) and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('admin','manager','supervisor','assistant'))
 );
+create or replace function public.sri_qf_guard_insert()
+returns trigger language plpgsql security invoker set search_path='' as $
+declare v_rev integer;
+begin
+ if new.competencia is null or extract(day from new.competencia)<>1 or new.competencia>date_trunc('month',now() at time zone 'America/Sao_Paulo')::date then raise exception 'Competência inválida'; end if;
+ perform pg_advisory_xact_lock(hashtext('sri_qf'),(new.competencia-date '2000-01-01'));
+ select coalesce(max(revisao),0) into v_rev from public.sri_qf_imports where competencia=new.competencia;
+ if new.revisao is distinct from v_rev+1 then raise exception 'Revisão inválida ou desatualizada'; end if;
+ return new;
+end $;
+revoke all on function public.sri_qf_guard_insert() from public,anon,authenticated;
+create trigger sri_qf_guard_insert before insert on public.sri_qf_imports
+for each row execute function public.sri_qf_guard_insert();
 create or replace function public.sri_qf_import(p_competencia date,p_registros jsonb,p_revisao_anterior integer)
 returns uuid language plpgsql security invoker set search_path='' as $$
 declare v_rev integer; v_id uuid;
