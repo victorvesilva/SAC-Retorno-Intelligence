@@ -7,7 +7,12 @@ const sql=fs.readFileSync(new URL('../sql/2026-11-22_sri_prd_5_frentes.sql', imp
 new vm.Script(js,{filename:'sri-prd-painel.js'});
 assert.match(html,/src="\/sri-prd-painel\.js\?v=2\.0-prod-20261123"/);
 assert.match(html,/sri_close_result_shift/);
-assert.match(html,/publish_general_operator_tasks/);
+const returnIntegrity=fs.readFileSync(new URL('../assets/sri-return-integrity.js', import.meta.url),'utf8');
+new vm.Script(returnIntegrity,{filename:'sri-return-integrity.js'});
+assert.match(html,/src="\/assets\/sri-return-integrity\.js\?/);
+assert.match(html,/window\.sriReturnIntegrity\.commit\(client,/);
+assert.match(returnIntegrity,/client\.rpc\('sri_return_commit_distribution',args\)/);
+assert.match(returnIntegrity,/d\.confirmed!==true/);
 assert.match(js,/sri_v_daily_operational_metrics/);
 assert.match(js,/@page\{size:A4 portrait/);
 assert.match(js,/function printReport/);
