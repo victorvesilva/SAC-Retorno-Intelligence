@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const {select,validActivityDay}=require('../assets/sri-ra-overview-filters.js');
+const dayKey=v=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
+const a=[{id:1,imported_at:'2026-12-08T09:00:00Z',eligible_count:168},{id:2,imported_at:'2026-12-08T18:00:00Z',eligible_count:180},{id:3,imported_at:'2026-12-09T09:00:00Z'},{id:4,imported_at:'2026-12-08T20:00:00Z',archived_at:'2026-12-10'}];
+assert.equal(select(a,'','',dayKey).mode,'all');
+assert.equal(select(a,'','',dayKey).item,undefined);
+assert.equal(select(a,'2026-12-08','',dayKey).item.id,2);
+assert.equal(select(a,'2026-12-08','1',dayKey).item.id,1);
+assert.equal(select(a,'2026-12-08','4',dayKey).item,undefined);
+assert.equal(select(a,'2026-12-08','3',dayKey).item,undefined);
+assert.equal(select(a,'2026-12-08','',dayKey).day.length,2);
+assert.equal(select(a,'2026-12-07','',dayKey).item,undefined);
+assert.equal(validActivityDay('2026-12-07','2026-12-08'),true);
+assert.equal(validActivityDay('2026-12-09','2026-12-08'),false);
+assert.equal(validActivityDay('2026-02-30','2026-12-08'),false);
+console.log('PASS: recortes unificados, última extração, seleção exata e datas independentes.');
