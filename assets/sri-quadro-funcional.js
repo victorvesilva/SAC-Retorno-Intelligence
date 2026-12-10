@@ -119,7 +119,7 @@ async function commit(){
  if(!confirm('Confirmar '+rows.length+' colaboradores para '+month+'? '+(prior?'A revisão anterior será preservada.':'')))return;
  const e=epoch;setBusy(true);message('Gravando competência no banco...');
  try{const c=await client(),{error}=await c.rpc('sri_qf_import',{p_competencia:month+'-01',p_registros:rows,p_revisao_anterior:prior});
-  if(error)throw error;if(e!==epoch||!permitted())return;reset();message('Importação concluída: '+rows.length+' colaboradores.');void refreshLatest();
+  if(error)throw error;if(e!==epoch||!permitted())return;reset();message('Importação concluída: '+rows.length+' colaboradores.');void refreshLatest();window.dispatchEvent(new Event('sri-quadro-funcional-imported'));
  }catch(err){if(e===epoch)message('Importação não concluída: '+(err.message||err));}finally{if(e===epoch)setBusy(false);}
 }
 function mount(){
@@ -127,10 +127,11 @@ function mount(){
  if(!permitted()){if($('qf-panel')){reset();$('qf-panel').remove();}return;}
  if($('qf-panel'))return;
  const panel=document.createElement('section');panel.id='qf-panel';panel.className='card card-body';panel.style.margin='16px 0';panel.style.padding='16px';
- panel.innerHTML='<div class="section-heading"><div><h3>Quadro Funcional</h3><p>Importação mensal da hierarquia de colaboradores com identificação SIGO. HOMOLOGAÇÃO LOCAL — use somente dados fictícios.</p></div></div><p id="qf-last" role="status">Consultando última competência...</p><div class="v3-controls" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end"><label>Competência<input id="qf-month" type="month"></label><label>Planilha Excel<input id="qf-file" type="file" accept=".xlsx"></label><button id="qf-read" type="button" class="btn btn-ghost">Validar planilha</button><button id="qf-confirm" type="button" class="btn btn-primary" disabled>Confirmar importação</button></div><p id="qf-msg" role="status" aria-live="polite"></p><div id="qf-preview"></div>';
+ panel.innerHTML='<div class="section-heading"><div><h3>Quadro Funcional</h3><p>Importação mensal da hierarquia de colaboradores com identificação SIGO. HOMOLOGAÇÃO LOCAL — use somente dados fictícios.</p></div></div><p id="qf-last" role="status">Consultando última competência...</p><div class="v3-controls" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end"><label>Competência<input id="qf-month" type="month"></label><label>Planilha Excel<input id="qf-file" type="file" accept=".xlsx"></label><button id="qf-sample" type="button" class="btn btn-ghost">Baixar planilha fictícia</button><button id="qf-read" type="button" class="btn btn-ghost">Validar planilha</button><button id="qf-confirm" type="button" class="btn btn-primary" disabled>Confirmar importação</button></div><p id="qf-msg" role="status" aria-live="polite"></p><div id="qf-preview"></div>';
  tab.querySelector('.section-heading')?.after(panel);if(!panel.isConnected)tab.prepend(panel);
  $('qf-month').value=monthNow();$('qf-month').max=monthNow();$('qf-read').onclick=inspect;$('qf-confirm').onclick=commit;
  for(const id of ['qf-month','qf-file'])$(id).onchange=()=>{epoch++;state=null;choices=new Map();$('qf-preview').replaceChildren();$('qf-confirm').disabled=true;message('Valide a planilha antes de confirmar.');};
+ $('qf-sample').onclick=()=>{if(typeof window.v195MakeXlsx!=='function'){message('Exportação indisponível.');return;}const rows=[['NICE_SIGO','COLABORADOR','RESPONSAVEL_DIRETO','COORD_OPERACOES','GERENTE'],...Array.from({length:18},(_,i)=>['SIGO.TESTE.'+String(i+1).padStart(2,'0'),'Operador fictício '+(i+1),'Supervisor fictício '+(1+i%3),'Coordenador fictício '+(1+i%2),'Gerente fictício 1']),['SIGO.TESTE.01','Operador fictício alternativo','Supervisor fictício 3','Coordenador fictício 2','Gerente fictício 1'],['','Registro fictício sem SIGO','','','']];window.v195MakeXlsx([['QUADRO FUNCIONAL',rows]],'QUADRO_FUNCIONAL_FICTICIO.xlsx',{report:true});};
  void refreshLatest();
 }
 window.sriQuadroFuncionalReset=()=>{reset();$('qf-panel')?.remove();};
