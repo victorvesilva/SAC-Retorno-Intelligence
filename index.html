@@ -6000,7 +6000,7 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 })();
 
 </script>
-<script src="/assets/sri-local-demo.js?v=20261210-dashboard"></script>
+<script src="/assets/sri-local-demo.js?v=20261210-quadro-funcional"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -6221,7 +6221,7 @@ function sriToggleSignup(value){sriRegisterMode=!!value;$('sri-signup-fields').h
 async function sriAuthorizeUser(authUser,restoreNavigation=false){
  const authorizationEpoch=++sriAuthEpoch;
  sriBootRecovery.resetProgressive();
- window.sriUnifiedReportsReset?.();window.sriReportDocument?.closePreview?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
+ window.sriUnifiedReportsReset?.();window.sriReportDocument?.closePreview?.();window.sriQuadroFuncionalReset?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();
  const client=await sriClient();
  const {data:result,error}=await client.from('profiles').select('id,full_name,role').eq('id',authUser.id).single();
  if(error||!result)throw Error('Seu perfil ainda não está disponível. Procure a gestão para verificar seu cadastro.');
@@ -6297,7 +6297,7 @@ async function sriRestoreSession(){
  finally{if(!authorized||current?.serverRole==='operator_reanalise')window.sriRestoreNavigationPending=false;document.body.classList.remove('sri-session-checking');}
 }
 async function logout(){sriClearNavigation();window.sriRestoreNavigationPending=false;try{const client=await sriClient();await client.auth.signOut()}catch(e){console.warn('Não foi possível encerrar sessão remota',e)}
- window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackLogout?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();document.body.classList.remove('sri33-operator-cloud');sriAuthEpoch++;sriBootRecovery.resetProgressive();sriBootRecovery.endCloud();current=null;data=seed();void window.sriLoadLocalIdentity?.(null);$('v20-email').value='';$('v20-pass').value='';$('v20-login').hidden=false;
+ window.sriQuadroFuncionalReset?.();window.sriReanaliseReset?.();window.sriDailyPerformanceReset?.();window.sriOperatorViewReset?.();window.sriProtocolImportHistoryReset?.();window.sriClearHistoricalSession?.();window.sriPackLogout?.();window.sriPackResetOperator?.();window.sriCloudTreatmentReset?.();window.sriOperatorReviewReset?.();document.body.classList.remove('sri33-operator-cloud');sriAuthEpoch++;sriBootRecovery.resetProgressive();sriBootRecovery.endCloud();current=null;data=seed();void window.sriLoadLocalIdentity?.(null);$('v20-email').value='';$('v20-pass').value='';$('v20-login').hidden=false;
  delete document.body.dataset.v20Role;
  document.body.classList.add('v20-not-logged');document.body.classList.remove('v20-active');
  closeModal();$('v20-login-error').textContent='';
@@ -8703,5 +8703,6 @@ const init=()=>{
 <script defer src="/assets/sri-common-controls.js?v=20261204-equalizacao-r1"></script>
 <script defer src="/assets/sri-report-document.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-clean-shell.js?v=20261203-v5"></script>
+<script defer src="/assets/sri-quadro-funcional.js?v=20261210-hml-r1"></script>
 </body>
 </html>
