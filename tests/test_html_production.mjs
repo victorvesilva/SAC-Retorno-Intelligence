@@ -149,7 +149,10 @@ assert.doesNotMatch(html,/ETAPA 2 · LOGIN SUPABASE · DADOS OPERACIONAIS AINDA 
 assert.doesNotMatch(html,/ETAPA 2 · AUTENTICAÇÃO SUPABASE · DADOS OPERACIONAIS DE TESTE/);
 assert.doesNotMatch(html,/Não use dados reais antes da homologação de segurança e distribuição/);
 assert.doesNotMatch(html,/\bsb_secret_[A-Za-z0-9_-]{10,}\b/);
-assert.match(html,/rpc\('publish_general_operator_tasks'/);
+const returnIntegrity=fs.readFileSync(new URL('../assets/sri-return-integrity.js',import.meta.url),'utf8');
+assert.match(html,/window\.sriReturnIntegrity\.commit\(client,/);
+assert.match(returnIntegrity,/client\.rpc\('sri_return_commit_distribution',args\)/);
+assert.match(returnIntegrity,/d\.confirmed!==true/);
 assert.match(html,/rpc\('sri_record_treatment_v3'/);
 assert.doesNotMatch(html,/rpc\('record_daily_operator_treatment'/);
 assert.match(html,/rpc\('sri_close_result_shift'/);
