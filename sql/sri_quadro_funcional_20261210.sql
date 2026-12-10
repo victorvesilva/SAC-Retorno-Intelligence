@@ -47,7 +47,7 @@ create policy sri_qf_insert on public.sri_qf_imports for insert to authenticated
  importado_por=(select auth.uid()) and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('admin','manager','supervisor','assistant'))
 );
 create or replace function public.sri_qf_guard_insert()
-returns trigger language plpgsql security invoker set search_path='' as $
+returns trigger language plpgsql security invoker set search_path='' as $$
 declare v_rev integer;
 begin
  if new.competencia is null or extract(day from new.competencia)<>1 or new.competencia>date_trunc('month',now() at time zone 'America/Sao_Paulo')::date then raise exception 'Competência inválida'; end if;
@@ -55,7 +55,7 @@ begin
  select coalesce(max(revisao),0) into v_rev from public.sri_qf_imports where competencia=new.competencia;
  if new.revisao is distinct from v_rev+1 then raise exception 'Revisão inválida ou desatualizada'; end if;
  return new;
-end $;
+end $$;
 revoke all on function public.sri_qf_guard_insert() from public,anon,authenticated;
 create trigger sri_qf_guard_insert before insert on public.sri_qf_imports
 for each row execute function public.sri_qf_guard_insert();
