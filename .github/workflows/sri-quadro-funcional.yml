@@ -1,0 +1,22 @@
+name: Quadro Funcional - validação isolada
+on:
+  pull_request:
+  push:
+    branches: [feature/quadro-funcional-mensal]
+permissions:
+  contents: read
+jobs:
+  quadro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          node --check assets/sri-quadro-funcional.js
+          node --check assets/sri-reanalise.js
+          node --check assets/sri-import-center.js
+          node tests/test_quadro_funcional.cjs
+          node tests/test_qf_hierarchy.cjs
+      - run: npm install --prefix /tmp/sri-postgres --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.6.0
+      - env:
+          SRI_PGLITE_MODULE: /tmp/sri-postgres/node_modules/@electric-sql/pglite/dist/index.js
+        run: node tests/test_qf_postgres.mjs
