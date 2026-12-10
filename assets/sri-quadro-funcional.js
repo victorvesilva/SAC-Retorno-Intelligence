@@ -119,7 +119,7 @@ async function commit(){
  if(!confirm('Confirmar '+rows.length+' colaboradores para '+month+'? '+(prior?'A revisão anterior será preservada.':'')))return;
  const e=epoch;setBusy(true);message('Gravando competência no banco...');
  try{const c=await client(),{error}=await c.rpc('sri_qf_import',{p_competencia:month+'-01',p_registros:rows,p_revisao_anterior:prior});
-  if(error)throw error;if(e!==epoch||!permitted())return;reset();message('Importação concluída: '+rows.length+' colaboradores.');void refreshLatest();
+  if(error)throw error;if(e!==epoch||!permitted())return;reset();message('Importação concluída: '+rows.length+' colaboradores.');void refreshLatest();window.dispatchEvent(new Event('sri-quadro-funcional-imported'));
  }catch(err){if(e===epoch)message('Importação não concluída: '+(err.message||err));}finally{if(e===epoch)setBusy(false);}
 }
 function mount(){
