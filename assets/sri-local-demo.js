@@ -184,7 +184,37 @@ async function localSyncManifest(args){
  return ok(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join(''));
 }
 window.sriLocalDemoIdentity=()=>logged?tables.profiles.find(x=>x.id===user.id):null;
-const client={auth,from:t=>query(t),rpc:(name,args)=>name==='sri_return_publication_state'?(reportRole()&&reportSnapshots.some(x=>x.id===args?.p_snapshot)?Promise.resolve(ok({revision:1,published_revision:1,confirmed:true,assigned:2,delivered:2})):Promise.resolve(failure())):name==='sri_demo_sync_manifest'?localSyncManifest(args):name==='sri_hourly_action'?Promise.resolve(localHourly(args)):name==='sri_ra_import_hourly'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
+
+// Quadro Funcional — persistência exclusivamente local e sem dados de produção.
+const qfCache='sri-demo-quadro-funcional-v1';
+function qfHistory(){const v=JSON.parse(localStorage.getItem(qfCache)||'[]');return Array.isArray(v)?v:[];}
+function qfRead(){
+ let rows=reportRole()?qfHistory():[],orders=[];
+ const api={select(){return api},eq(k,v){rows=rows.filter(r=>r[k]===v);return api},lte(k,v){rows=rows.filter(r=>r[k]<=v);return api},order(k,o){orders.push([k,o?.ascending!==false]);return api},limit(n){rows.sort((a,b)=>{for(const [k,asc] of orders){let d=typeof a[k]==='number'?a[k]-b[k]:String(a[k]).localeCompare(String(b[k]));if(d)return d*(asc?1:-1);}return 0;});rows=rows.slice(0,n);return api},then(resolve,reject){return Promise.resolve(reportRole()?ok(structuredClone(rows)):failure()).then(resolve,reject)}};
+ return api;
+}
+async function qfImport(args){
+ try{
+  if(!reportRole())throw Error('Perfil sem autorização');
+  const month=args?.p_competencia,rows=args?.p_registros;
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date());
+  if(!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month)||month>today+'-01')throw Error('Competência inválida');
+  if(!Array.isArray(rows)||rows.length<1||rows.length>20000)throw Error('Lote inválido');
+  const fields=['login_sigo','colaborador','responsavel_direto','coordenador_operacoes','gerente'],seen=new Set();
+  for(const r of rows){if(!r||Object.keys(r).length!==5||fields.some(k=>!Object.hasOwn(r,k))||typeof r.login_sigo!=='string'||!r.login_sigo.trim()||r.login_sigo!==r.login_sigo.trim().toUpperCase()||r.login_sigo.length>200||typeof r.colaborador!=='string'||!r.colaborador.trim()||r.colaborador.length>500||fields.slice(2).some(k=>r[k]!==null&&(typeof r[k]!=='string'||r[k].length>500))||seen.has(r.login_sigo))throw Error('Registros inválidos ou duplicados');seen.add(r.login_sigo);}
+  if(!navigator.locks)throw Error('Use navegador com Web Locks.');
+  const actor=user.id;
+  return await navigator.locks.request(qfCache,()=>{
+   if(!reportRole()||user.id!==actor)throw Error('Sessão alterada');
+   const old=qfHistory(),rev=Math.max(0,...old.filter(r=>r.competencia===month).map(r=>r.revisao));
+   if(rev!==args.p_revisao_anterior)throw Error('Competência atualizada. Valide novamente.');
+   const id=crypto.randomUUID(),record={id,competencia:month,revisao:rev+1,importado_em:new Date().toISOString(),importado_por:actor,total:rows.length,registros:rows};
+   localStorage.setItem(qfCache,JSON.stringify([...old,record]));return ok(id);
+  });
+ }catch(e){return {data:null,error:{message:String(e.message||e)}};}
+}
+
+const client={auth,from:t=>t==='sri_qf_imports'?qfRead():query(t),rpc:(name,args)=>name==='sri_qf_import'?qfImport(args):name==='sri_return_publication_state'?(reportRole()&&reportSnapshots.some(x=>x.id===args?.p_snapshot)?Promise.resolve(ok({revision:1,published_revision:1,confirmed:true,assigned:2,delivered:2})):Promise.resolve(failure())):name==='sri_demo_sync_manifest'?localSyncManifest(args):name==='sri_hourly_action'?Promise.resolve(localHourly(args)):name==='sri_ra_import_hourly'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
 window.sriLocalDemoClient=client;
 window.supabase={createClient:()=>client};
 })();
