@@ -351,20 +351,29 @@ function raDashTable(headers,data){
 }
 function raDashDailyBars(groups,kind,stack=false){
  if(!groups.length)return raGraphEmpty();
- const max=Math.max(1,...groups.map(g=>g.total)),w=Math.max(460,groups.length*42+50),h=235,left=36,bottom=193,top=18,step=(w-left-10)/groups.length,bw=Math.min(30,step*.72);
- const palette=['#16834b','#dc3545','#d97706'];
- const y=n=>bottom-(bottom-top)*n/max;
- let svg='<svg role="group" aria-label="'+(stack?'Resultados por abertura':'Volumetria por abertura')+'" viewBox="0 0 '+w+' '+h+'" style="width:100%;min-width:'+w+'px">';
- for(const n of [...new Set([0,Math.round(max/2),max])])svg+='<line x1="'+left+'" x2="'+(w-5)+'" y1="'+y(n)+'" y2="'+y(n)+'" class="ra-axis"/><text x="'+(left-5)+'" y="'+(y(n)+4)+'" text-anchor="end" font-size="10" fill="currentColor">'+fmt(n)+'</text>';
- for(const [i,g] of groups.entries()){
-  const x=left+step*(i+.5),label=raDashDayLabel(g.key);
-  svg+='<g tabindex="0" role="button" class="ra-dash-svg-bar" data-ra-chart-kind="'+kind+'" data-ra-chart-key="'+esc(g.key)+'" aria-label="'+esc(label+': '+g.total)+'"><title>'+esc(label+': '+g.total)+'</title>';
-  let cum=0;
-  for(const [n,c] of (stack?['proc','improc','pending'].map((k,j)=>[g[k],palette[j]]):[[g.total,'#0b45b7']])){if(n){svg+='<rect x="'+(x-bw/2)+'" y="'+y(cum+n)+'" width="'+bw+'" height="'+(y(cum)-y(cum+n))+'" fill="'+c+'"/>';cum+=n;}}
-  svg+='<text x="'+x+'" y="'+(y(g.total)-5)+'" text-anchor="middle" font-size="10" fill="currentColor">'+fmt(g.total)+'</text><text x="'+x+'" y="209" text-anchor="middle" font-size="10" fill="currentColor">'+esc(label.slice(0,5))+'</text></g>';
- }
- return '<div class="ra-dash-chart-scroll">'+svg+'</svg></div>';
+ const peak=Math.max(1,...groups.map(g=>g.total));
+ const scale=Math.pow(10,Math.floor(Math.log10(peak)));
+ const step=Math.max(1,Math.ceil(peak/4/scale*4)*scale/4);
+ const max=Math.ceil(peak/step)*step;
+ const ticks=Array.from({length:5},(_,i)=>max*i/4);
+ const palette=['#23865e','#d45868','#e3a046'];
+ const grid=ticks.map(n=>'<div class="ra-dash-gridline" style="bottom:'+(n/max*100)+'%"><span>'+fmt(Math.round(n))+'</span></div>').join('');
+ const columns=groups.map(g=>{
+  const label=raDashDayLabel(g.key),details=stack?label+' · Procedentes: '+fmt(g.proc)+' · Improcedentes: '+fmt(g.improc)+' · Pendentes: '+fmt(g.pending)+' · Total: '+fmt(g.total):label+' · '+fmt(g.total)+' demandas';
+  const parts=(stack?['proc','improc','pending'].map((k,i)=>[g[k],palette[i]]):[[g.total,'#2863bd']]).filter(([n])=>n>0).map(([n,color])=>'<span class="ra-dash-segment" style="flex:'+n+';background:'+color+'"></span>').join('');
+  return '<button type="button" class="ra-dash-column" data-ra-chart-kind="'+kind+'" data-ra-chart-key="'+esc(g.key)+'" title="'+esc(details)+'" aria-label="'+esc(details)+'"><span class="ra-dash-column-bar" style="height:'+(g.total/max*100)+'%">'+parts+'<span class="ra-dash-column-total">'+fmt(g.total)+'</span></span><span class="ra-dash-column-day">'+esc(label.slice(0,5))+'</span></button>';
+ }).join('');
+ return '<div class="ra-dash-chart-scroll"><div class="ra-dash-plot-shell'+(stack?' ra-dash-plot-wide':'')+'" style="min-width:'+Math.max(260,groups.length*(stack?43:30)+46)+'px"><div class="ra-dash-plot" style="--ra-dash-count:'+groups.length+'">'+grid+columns+'</div></div></div>';
 }
+function raDashProductivity(groups,names){
+ if(!groups.length)return raGraphEmpty();
+ const max=Math.max(1,...groups.map(g=>g.total));
+ return '<div class="ra-dash-productivity">'+groups.map(g=>{
+  const name=names.get(g.key)||'Operador não identificado';
+  return '<button type="button" class="ra-dash-productivity-row" data-ra-chart-kind="daily-productivity" data-ra-chart-key="'+esc(g.key)+'" title="'+esc(name+': '+fmt(g.total)+' tratativas')+'" aria-label="'+esc(name+': '+fmt(g.total)+' tratativas')+'"><span class="ra-dash-person">'+esc(name)+'</span><span class="ra-dash-productivity-track"><span style="width:'+(g.total/max*100)+'%"></span></span><b>'+fmt(g.total)+'</b></button>';
+ }).join('')+'</div>';
+}
+
 function raDashCards(rows,day,history=false){
  const names=new Map(state.candidates.map(o=>[String(o.id),o.full_name]));
  const label=k=>names.get(k)||'Operador não identificado ('+k+')';
@@ -376,11 +385,11 @@ function raDashCards(rows,day,history=false){
  const wrap=(title,desc,html,wide=false)=>'<div style="'+(wide?'grid-column:1/-1;':'')+'min-width:0">'+raGraphCard(title,desc,html)+'</div>';
  const dayControl=history?'':'<div class="ra-graph-day"><label for="ra-operator-day">Dia de atuação</label><input type="date" id="ra-operator-day" max="'+esc(dayKey(Date.now()))+'" value="'+esc(day)+'"></div>';
  const openCard=wrap('Volumetria SAC por dia','Data de abertura · '+fmt(total(open))+' protocolos únicos na base selecionada.',raDashDailyBars(open,'daily-open')+raDetailTable(open.map(g=>[g.key,g.total]),'daily-open'));
- const prodCard=wrap('Produtividade diária por colaborador','Tratativas efetivamente registradas no dia '+raDashDayLabel(day)+'; crédito ao autor da tratativa.',dayControl+raBarChart(prod.map(g=>[g.key,g.total]),'daily-productivity',names,12)+raDetailTable(prod.map(g=>[g.key,g.total]),'daily-productivity',names));
+ const prodCard=wrap('Produtividade diária por colaborador','Tratativas efetivamente registradas no dia '+raDashDayLabel(day)+'; crédito ao autor da tratativa.',dayControl+raDashProductivity(prod,names)+raDetailTable(prod.map(g=>[g.key,g.total]),'daily-productivity',names));
  const loginCard=wrap('Improcedências — Visão hierárquica','Login SIGO informado na tratativa; nomes e lideranças aguardam integração futura.',
  exp('login')+raDashTable(['Login SIGO','Nome do operador','Supervisor','Coordenador','Gerente','Improcedências','Consulta'],logins.map(g=>[esc(g.key),'Não identificado','Não identificado','Não identificado','Não identificado',fmt(g.total),raDashLink('login',g.key,'Ver protocolos')]).concat([['<b>Total</b>','—','—','—','—','<b>'+fmt(total(logins))+'</b>','—']])),true);
  const resultCard=wrap('Resultado das reanálises por dia','Coortes por data de abertura: status na carteira atual ou fotografia escolhida, não produção histórica. Concluídas no SIGO sem tratativa e resultados desconhecidos ficam fora.', 
- '<div class="ra-graph-legend"><span><i style="background:#16834b"></i>Procedentes</span><span><i style="background:#dc3545"></i>Improcedentes</span><span><i style="background:#d97706"></i>Pendentes</span></div>'+
+ '<div class="ra-graph-legend"><span><i style="background:#23865e"></i>Procedentes</span><span><i style="background:#d45868"></i>Improcedentes</span><span><i style="background:#e3a046"></i>Pendentes</span></div>'+
  raDashDailyBars(results,'daily-result',true)+exp('daily-result')+raDashTable(['Data','Procedentes','Improcedentes','Pendentes','Total','Consulta'],results.map(g=>[esc(raDashDayLabel(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),raDashLink('daily-result',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(results,'proc')),fmt(sum(results,'improc')),fmt(sum(results,'pending')),fmt(total(results)),'—']])),true);
  const opCard=wrap('Desempenho operacional por colaborador','Dia de atuação '+raDashDayLabel(day)+': tratativas pelo autor e pendências ainda abertas atribuídas no dia. Taxa = (procedentes + improcedentes) / total. Não reconstrói pendências históricas.',exp('daily-operator')+raDashTable(['Colaborador','Procedentes','Improcedentes','Pendentes','Total','Taxa de tratativa','Consulta'],ops.map(g=>[esc(label(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),fmtRate(g.proc,g.improc,g.total),raDashLink('daily-operator',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(ops,'proc')),fmt(sum(ops,'improc')),fmt(sum(ops,'pending')),fmt(total(ops)),fmtRate(sum(ops,'proc'),sum(ops,'improc'),total(ops)),'—']])),true);
  return openCard+prodCard+loginCard+resultCard+opCard;
