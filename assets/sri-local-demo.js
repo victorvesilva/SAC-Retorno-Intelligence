@@ -14,12 +14,35 @@ const t1={id:'demo-ret',name:'Equipe Retorno (fictícia)',operation_id:'demo-op-
 const now=new Date().toISOString(),due=new Date(Date.now()+86400000).toISOString();
 const source={'Nº do Registro':'999000001','Motivo':'REANÁLISE DE SAC','Status Fechamento':'ABERTO','Data Hora Abertura':now,'Data Limite Conclusão':due,'Operadora':'DEMONSTRAÇÃO','Setor':'TESTE','Assunto':'Protocolo fictício'};
 const tables={profiles:[admin,ret,ra,assistant,manager,supervisor,viewer],teams:[t1,t2],operations:[{id:'demo-op-ret',name:'SAC Retorno'},{id:'demo-op-ra',name:'SAC Reanálise'}],team_memberships:[{user_id:ret.id,team_id:t1.id},{user_id:ra.id,team_id:t2.id},{user_id:admin.id,team_id:t1.id},{user_id:admin.id,team_id:t2.id},...([assistant,manager,supervisor].flatMap(p=>[t1,t2].map(t=>({user_id:p.id,team_id:t.id}))))],sri_ra_protocols:[{protocol:'999000001',source,assigned_to:ra.id,opened_at:now,deadline_at:due,area_code:null}],sri_ra_events:[],sri_ra_areas:[{"code":"ATDCALL","name":"ATENDIMENTO CALLCENTER"},{"code":"CAMINT","name":"REGULAÇÃO TRANSPORTE CREDENCIADA URGÊNCIA"},{"code":"SACADES","name":"ADESÃO"},{"code":"SACADM","name":"RELACIONAMENTO ADMINISTRADORA"},{"code":"SACATEND","name":"AUTORIZAÇÃO"},{"code":"SACCAD","name":"CADASTRO/FATURAMENTO"},{"code":"SACCASE","name":"CRÔNICOS COMPLEXOS"},{"code":"SACCOB","name":"COBRANÇA"},{"code":"SACCOMER","name":"RELACIONAMENTO COMERCIAL"},{"code":"SACCORP","name":"RELACIONAMENTO CORPORATE"},{"code":"SACCRED","name":"CREDENCIAMENTO"},{"code":"SACCRED1","name":"CRED RP"},{"code":"SACCSC","name":"ATENDIMENTO AGENDAMENTO"},{"code":"SACDADOS","name":"PROTEÇÃO DE DADOS"},{"code":"SACDIAG","name":"DIAGNÓSTICO"},{"code":"SACDIG","name":"BIOMETRIA"},{"code":"SACDIRMD","name":"REGULAÇÃO MÉDICA"},{"code":"SACENGEN","name":"REMOÇÃO"},{"code":"SACFARM","name":"FARMÁCIA"},{"code":"SACFINA","name":"FINANCEIRO"},{"code":"SACGNHAP","name":"GNHAP"},{"code":"SACGNMED","name":"GNMED"},{"code":"SACHOSP","name":"HOSPITAL"},{"code":"SACLICIT","name":"LICITAÇÃO"},{"code":"SACMEDP","name":"MEDICINA PREVENTIVA"},{"code":"SACMKT","name":"MARKETING"},{"code":"SACNB","name":"NASCERBE"},{"code":"SACNEG","name":"NEGOCIAÇÃO"},{"code":"SACODONT","name":"ODONTOLOGIA"},{"code":"SACONCO","name":"ONCOLOGIA"},{"code":"SACONG","name":"CONGÊNERE"},{"code":"SACPADIG","name":"PRONTO ATENDIMENTO DIGITAL"},{"code":"SACPE","name":"PRÉ-EXISTÊNCIA"},{"code":"SACPGC","name":"PROGRAMAS DE GERENCIAMENTO DE CRÔNICOS"},{"code":"SACPPO","name":"REEMBOLSO CONTRATUAL"},{"code":"SACQVIDA","name":"QUALIVIDA"},{"code":"SACREMB","name":"REEMBOLSO PROC MÉDICOS"},{"code":"SACRETEN","name":"RETENÇÃO"},{"code":"SACRPR","name":"CENTRO CLÍNICO"},{"code":"SACSUP","name":"SUPRIMENTOS"},{"code":"SACTEA","name":"TEA"},{"code":"SACTELE","name":"TELEMEDICINA"},{"code":"SACTI","name":"TI"},{"code":"SACVAREJ","name":"RELACIONAMENTO VAREJO"},{"code":"SACVEND","name":"VENDAS"}],sri_ra_imports:[],daily_operator_tasks:[]};
-// Dados 100% sintéticos para exercitar todos os relatórios da Reanálise.
-const demoRaAt=new Date().toISOString(),demoRaOpened=new Date(Date.now()-2*3600000).toISOString();
-for(const [i,outcome] of ['Procedente','Improcedente',null].entries()){
- const id=String(999000002+i),treated=!!outcome,external=i===2;
- tables.sri_ra_protocols.push({protocol:id,source:{...source,'Nº do Registro':id,'Status Fechamento':external?'CONCLUÍDO':'PENDENTE NO PRAZO','Data Conclusão':external?demoRaAt:'','Data Hora Abertura':demoRaOpened},assigned_to:ra.id,assigned_at:demoRaOpened,opened_at:demoRaOpened,deadline_at:due,treated_by:treated?ra.id:null,treated_at:treated?demoRaAt:null,treated_age_seconds:treated?7200:null,origin_login:treated?'LOGIN.TESTE':null,outcome,area_code:outcome==='Procedente'?'SACCRED':null,observation:outcome==='Improcedente'?'Justificativa fictícia para homologação':null});
- tables.sri_ra_events.push({id:'demo-ra-event-'+i,protocol:id,actor:admin.id,at:demoRaAt,action:i===1?'reassigned':'assigned',detail:{from:i===1?admin.id:null,to:ra.id}});
+// Massa ampliada: exclusivamente fictícia, determinística por dia local.
+const raPeople=[ra,...Array.from({length:11},(_,i)=>({id:'00000000-0000-4000-8000-'+String(101+i).padStart(12,'0'),full_name:'Colaborador '+String(i+2).padStart(2,'0')+' (fictício)',email:'reanalise'+(i+2)+'@teste.local',role:'operator_reanalise',operational_status:'Ativo',supervisor_id:supervisor.id}))];
+tables.profiles.push(...raPeople.slice(1));tables.team_memberships.push(...raPeople.slice(1).map(p=>({user_id:p.id,team_id:t2.id})));
+const demoDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const demoClock=Date.now(),dayZero=Date.parse(demoDay+'T00:00:00-03:00'),DAY=86400000,HOUR=3600000;
+const iso=t=>new Date(t).toISOString();
+const dailyVolumes=[78,92,84,105,45,38,97,110,121,70];
+const originLogins=Array.from({length:18},(_,i)=>'SIGO.TESTE.'+String(i+1).padStart(2,'0'));
+const demoAreas=['SACCRED','SACATEND','SACCSC','SACCAD','SACODONT','SACFINA','SACMEDP'];
+tables.sri_ra_protocols=[];tables.sri_ra_events=[];
+for(let d=0;d<dailyVolumes.length;d++){
+ const base=dayZero-(dailyVolumes.length-1-d)*DAY;
+ for(let n=0;n<dailyVolumes[d];n++){
+  const i=tables.sri_ra_protocols.length,id=String(999100001+i),op=raPeople[(n*7+d*3+Math.floor(n/13))%raPeople.length];
+  const planned=base+7*HOUR+(n*17%600)*60000;
+  const opened=Math.min(planned,demoClock-60000-(n%45)*60000);
+  const assigned=Math.min(opened+(5+n%35)*60000,demoClock);
+  const closed=(n+d*3)%23===0,unassigned=!closed&&(n+d)%19===0;
+  const assignedAt=!unassigned&&!closed?assigned:null;
+  const plannedTreatment=assigned+(25+(n*31+d*7)%240)*60000;
+  const treated=!closed&&!unassigned&&(n+d*2)%9!==0&&plannedTreatment<=demoClock&&(d<9||(n%4!==0));
+  const outcome=treated?((n*5+d)%7<2?'Improcedente':'Procedente'):null;
+  const closedAt=closed?Math.min(demoClock,opened+2*HOUR):null;
+  const deadline=opened+(n%6===0?24:72)*HOUR;
+  const row={protocol:id,source:{...source,'Nº do Registro':id,'Motivo':['REANÁLISE DE SAC','REANÁLISE DE SAC NDI','REANÁLISE DE SAC PPO'][n%3],'Status Fechamento':closed?'CONCLUÍDO':deadline<demoClock?'PENDENTE VENCIDO':'PENDENTE NO PRAZO','Data Conclusão':closed?iso(closedAt):'','Data Abertura':iso(opened),'Data Hora Abertura':iso(opened),'Data Limite Conclusão':iso(deadline),'Operadora':['HAPVIDA TESTE','NDI TESTE','PPO TESTE'][n%3],'Setor':'TESTE','Assunto':['Autorização','Agendamento','Cadastro','Financeiro'][n%4]},opened_at:iso(opened),deadline_at:iso(deadline),assigned_to:assignedAt?op.id:null,assigned_at:assignedAt?iso(assignedAt):null,treated_by:treated?op.id:null,treated_at:treated?iso(plannedTreatment):null,treated_age_seconds:treated?Math.floor((plannedTreatment-opened)/1000):null,origin_login:treated?originLogins[(n*3+d+Math.floor(n/7))%originLogins.length]:null,outcome,area_code:outcome==='Procedente'?demoAreas[(n+d)%demoAreas.length]:null,observation:outcome==='Improcedente'?'Justificativa fictícia para homologação':null,first_seen:iso(opened),last_seen:iso(demoClock)};
+  tables.sri_ra_protocols.push(row);
+  if(assignedAt)tables.sri_ra_events.push({id:'demo-ra-assigned-'+i,protocol:id,actor:admin.id,at:iso(assignedAt),action:'assigned',detail:{to:op.id}});
+  if(treated)tables.sri_ra_events.push({id:'demo-ra-treated-'+i,protocol:id,actor:op.id,at:iso(plannedTreatment),action:'treated',detail:{outcome,area:row.area_code}});
+ }
 }
 const demoSessionKey='sri-demo-navigation-auth-v1';
 let logged=false;try{const p=tables.profiles.find(x=>x.id===sessionStorage.getItem(demoSessionKey));if(p){user={id:p.id,email:p.email,user_metadata:{full_name:p.full_name}};logged=true;}}catch(e){}
@@ -56,13 +79,13 @@ const reportEventRows=[
 ];
 
 function query(table,rpc=false,args={}){
- let rows=rpc?(reportRole()&&table==='sri_p03_reporting_page'?structuredClone(reportEventRows.filter(x=>x.day>=args.p_from&&x.day<=args.p_to&&(!args.p_after||x.cursor>args.p_after)).sort((a,b)=>a.cursor.localeCompare(b.cursor))):reportRole()&&table==='sri_general_distribution_candidates'?[{user_id:ret.id,full_name:ret.full_name,operational_status:'Ativo',team_id:t1.id,supervisor_name:'Supervisor fictício'}]:[]):structuredClone(readTable(table)),single=false,maybe=false,write=false,head=false,signal=null,fullCount=null;
+ let rows=rpc?(reportRole()&&table==='sri_ra_candidates'?structuredClone(raPeople.map(p=>({id:p.id,user_id:p.id,full_name:p.full_name,operational_status:p.operational_status,team_id:t2.id,supervisor_name:supervisor.full_name}))):reportRole()&&table==='sri_p03_reporting_page'?structuredClone(reportEventRows.filter(x=>x.day>=args.p_from&&x.day<=args.p_to&&(!args.p_after||x.cursor>args.p_after)).sort((a,b)=>a.cursor.localeCompare(b.cursor))):reportRole()&&table==='sri_general_distribution_candidates'?[{user_id:ret.id,full_name:ret.full_name,operational_status:'Ativo',team_id:t1.id,supervisor_name:'Supervisor fictício'}]:[]):structuredClone(readTable(table)),single=false,maybe=false,write=false,head=false,signal=null,fullCount=null;
  const readRpcs=new Set(['sri_ra_candidates','sri_p03_reporting_page','sri_p03_goals','sri_general_distribution_candidates','sri_list_reconciliation','sri_list_status_compatibility','sri_my_reviews','sri_monitor_read','sri_p03_monitor_occurrences','sri_p03_incident_list','sri_p03_rpc_metrics','sri_p03_productivity','sri_p03_history_snapshots','sri_p03_history_tasks','sri_admin_history']);
  if(rpc&&!readRpcs.has(table))write=true;
  const api={select(_cols,opts){head=!!opts?.head;return api},eq(k,v){if(table==='daily_operator_tasks'&&k==='snapshot_id'&&reportRole()&&reportSnapshots.some(x=>x.id===v))rows=structuredClone(reportTasks);rows=rows.filter(x=>x[k]===v);return api},neq(k,v){rows=rows.filter(x=>x[k]!==v);return api},is(k,v){rows=rows.filter(x=>(x[k]??null)===v);return api},in(k,v){rows=rows.filter(x=>v.includes(x[k]));return api},gte(k,v){rows=rows.filter(x=>x[k]>=v);return api},gt(k,v){rows=rows.filter(x=>x[k]>v);return api},lt(k,v){rows=rows.filter(x=>x[k]<v);return api},lte(k,v){rows=rows.filter(x=>x[k]<=v);return api},order(k,o={}){rows.sort((a,b)=>String(a[k]??'').localeCompare(String(b[k]??''))*(o.ascending===false?-1:1));return api},range(a,b){rows=rows.slice(a,b+1);return api},limit(n){fullCount=rows.length;rows=rows.slice(0,n);return api},single(){single=true;return api},maybeSingle(){maybe=true;return api},abortSignal(s){signal=s;return api},filter(){return api},or(){return api},not(){return api},match(obj){for(const [k,v] of Object.entries(obj))api.eq(k,v);return api},insert(){write=true;return api},update(){write=true;return api},upsert(){write=true;return api},delete(){write=true;return api},then(resolve,reject){const result=!logged||write||signal?.aborted?failure():{data:head?null:single||maybe?rows[0]??null:rows,count:fullCount??rows.length,error:null};return Promise.resolve(result).then(resolve,reject)}};
  return api;
 }
-const cacheKey='sri_demo_ra_history_v2';
+const cacheKey='sri_demo_ra_history_v3';
 function cache(){const raw=localStorage.getItem(cacheKey);return raw?JSON.parse(raw):{protocols:tables.sri_ra_protocols,imports:histImports,snapshots:histSnapshots};}
 const returnKey='sri_demo_return_lots_v1';
 function returnState(){const raw=localStorage.getItem(returnKey);return raw?JSON.parse(raw):{sequence:0,rows:[]};}
@@ -83,18 +106,26 @@ function mountLocalReturnTest(){
 }
 /* Extra simulated distribution panel disabled for navigation-only homologation. */
 
-/* Fotografia sintética, independente dos dados reais. */
-const histDay=(offset,hour)=>{const d=new Date();d.setUTCDate(d.getUTCDate()+offset);d.setUTCHours(hour+3,0,0,0);return d.toISOString()};
-const histImports=[
- {id:701,imported_at:histDay(-2,7),source_name:'LEGADO_FICTICIO.xlsx',eligible_count:100,new_count:100,updated_count:0,incomplete:false},
- {id:702,imported_at:histDay(-1,6),source_name:'FOTO_FICTICIA_06.xlsx',eligible_count:4,new_count:4,updated_count:0,snapshot_version:1,incomplete:false},
- {id:703,imported_at:histDay(-1,15),source_name:'FOTO_FICTICIA_15.xlsx',eligible_count:5,new_count:1,updated_count:4,snapshot_version:1,incomplete:false},
- {id:704,imported_at:histDay(0,6),source_name:'FOTO_FICTICIA_HOJE.xlsx',eligible_count:3,new_count:1,updated_count:2,snapshot_version:1,incomplete:false}
-];
-const histSnapshots=histImports.filter(i=>i.snapshot_version).flatMap(i=>Array.from({length:i.eligible_count},(_,n)=>{
- const at=Date.parse(i.imported_at),treated=n===0||(i.id===703&&n===1),assigned=n<3;
- return {import_id:i.id,protocol:String(990800000+n+(i.id===704&&n===2?10:0)),opened_at:new Date(at-4*3600000).toISOString(),deadline_at:new Date(at+(n===2?-1:24)*3600000).toISOString(),assigned_to:assigned?ra.id:null,assigned_at:assigned?new Date(at-3*3600000).toISOString():null,treated_by:treated?ra.id:null,treated_at:treated?new Date(at-3600000).toISOString():null,treated_age_seconds:treated?10800:null,outcome:treated?(n===1?'Improcedente':'Procedente'):null,area_code:treated?'SACCRED':null,origin_login:treated?'LOGIN.FICTICIO':null,source_status:n===4?'CONCLUÍDO':'ABERTO',source_closed_at:n===4?i.imported_at:null,operadora:'DEMONSTRAÇÃO'};
-}));
+/* Fotografias cumulativas coerentes no tempo, sem soma de extrações. */
+const histImports=[],histSnapshots=[];let prior=new Set();
+const cutoffs=[];
+for(let d=0;d<10;d++){
+ const base=dayZero-(9-d)*DAY;
+ for(const hour of (d>=6?[10,18]:[18])){const t=base+hour*HOUR;if(t<=demoClock)cutoffs.push(t);}
+}
+if(!cutoffs.length||cutoffs.at(-1)!==demoClock)cutoffs.push(demoClock);
+for(const [idx,at] of cutoffs.entries()){
+ const id=701+idx,eligible=tables.sri_ra_protocols.filter(r=>Date.parse(r.opened_at)<=at);
+ const current=new Set(eligible.map(r=>r.protocol));
+ const added=eligible.filter(r=>!prior.has(r.protocol)).length;
+ histImports.push({id,actor:admin.id,imported_at:iso(at),source_name:'REANALISE_FICTICIA_'+id+'.xlsx',eligible_count:eligible.length,new_count:added,updated_count:eligible.length-added,conflict_count:0,snapshot_version:1,incomplete:false});
+ for(const r of eligible){
+  const assigned=!!r.assigned_at&&Date.parse(r.assigned_at)<=at,treated=!!r.treated_at&&Date.parse(r.treated_at)<=at,closed=!!r.source['Data Conclusão']&&Date.parse(r.source['Data Conclusão'])<=at;
+  histSnapshots.push({import_id:id,protocol:r.protocol,opened_at:r.opened_at,deadline_at:r.deadline_at,assigned_to:assigned?r.assigned_to:null,assigned_at:assigned?r.assigned_at:null,treated_by:treated?r.treated_by:null,treated_at:treated?r.treated_at:null,treated_age_seconds:treated?r.treated_age_seconds:null,outcome:treated?r.outcome:null,area_code:treated?r.area_code:null,origin_login:treated?r.origin_login:null,source_status:closed?'CONCLUÍDO':Date.parse(r.deadline_at)<at?'PENDENTE VENCIDO':'PENDENTE NO PRAZO',source_closed_at:closed?r.source['Data Conclusão']:null,operadora:r.source.Operadora});
+ }
+ prior=current;
+}
+for(const r of tables.sri_ra_protocols)r.last_import_id=histImports.at(-1).id;
 function readTable(t){if(t==='sri_ra_imports')return reportRole()?cache().imports:[];if(t==='sri_ra_extraction_snapshots')return reportRole()?cache().snapshots:[];if(t==='daily_result_snapshots')return reportRole()?reportSnapshots:[];if(t==='daily_result_distributions')return reportRole()?reportDistributions:[];if(t==='daily_operator_treatments')return reportRole()?[{id:'9001',notes:'Observação fictícia'}]:[];if(t==='daily_operator_tasks'){const all=returnState().rows;const role=tables.profiles.find(x=>x.id===user.id)?.role;return role==='operator'?all.filter(x=>x.operator_user_id===user.id):['admin','manager','supervisor','assistant'].includes(role)?all:[];}if(t==='sri_ra_protocols'){const rows=cache().protocols;return tables.profiles.find(x=>x.id===user.id)?.role==='operator_reanalise'?rows.filter(x=>x.assigned_to===user.id):rows;}return tables[t]||[];}
 // Exclusivo da homologação: permite repetir importações no mesmo horário.
 function localHourly(args){
