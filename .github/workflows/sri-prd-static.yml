@@ -12,6 +12,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Testar todas as frentes sem dados sensiveis
         run: |
+          node --check assets/sri-quadro-funcional.js
+          node tests/test_quadro_funcional.cjs
           node tests/test_prd_static.mjs
           node tests/test_html_production.mjs
           node tests/test_unified_operator_flow.mjs
