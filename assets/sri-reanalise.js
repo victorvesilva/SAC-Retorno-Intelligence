@@ -24,7 +24,7 @@ function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
 async function rpc(name,args={}){const {data,error}=await state.client.rpc(name,args);if(error)throw Error(error.message);return data}
 async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){let query=state.client.from(table).select('*');if(table==='sri_ra_imports')query=query.is('archived_at',null);const {data,error}=await query.order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
-function clear(){historyReset();window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.operatorPeriod=dayKey(Date.now());state.performancePeriod=dayKey(Date.now());state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
+function clear(){qfReset();historyReset();window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.operatorPeriod=dayKey(Date.now());state.performancePeriod=dayKey(Date.now());state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
 function style(){if($('ra-style'))return;const s=document.createElement('style');s.id='ra-style';s.textContent='.ra-yellow{background:#fff3bf;color:#805900}.ra-dark-red{background:#791b25;color:white}.ra-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}.ra-filter-grid .v20-field select,.ra-filter-grid .v20-field input{width:100%;min-width:0}.ra-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0}.ra-kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;color:var(--ink);cursor:pointer}.ra-kpi b{display:block;font-size:23px;color:var(--navy);margin-top:6px}.ra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ra-fields dt{font-size:11px;color:var(--muted);margin-bottom:4px}.ra-fields dd{margin:0;overflow-wrap:anywhere}.ra-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:white}.ra-modal::backdrop{background:#10274999}.ra-modal textarea{min-height:110px;width:100%;box-sizing:border-box}.ra-modal select,.ra-modal input{width:100%;box-sizing:border-box}.ra-section .table-scroll{max-height:560px}.ra-section details{margin-top:12px}.ra-section select[multiple]{min-height:100px}.ra-empty{padding:16px;color:var(--muted)}.ra-section h3{margin-top:20px}';document.head.append(s)}
 window.sriRaImportHistory=()=>canManage()?state.imports.map(({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})=>({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})):null;
 function renderImportFileState(){
@@ -156,6 +156,7 @@ async function refresh(){
   const result=await Promise.all([pageRows('sri_ra_protocols','protocol'),canManage()?rpc('sri_ra_candidates'):[],pageRows('sri_ra_areas','code'),canManage()?pageRows('sri_ra_imports','id'):[]]);
   if(e!==state.epoch)return;
   [state.rows,state.candidates,state.areas,state.imports]=result;
+  await qfLoad(state.rows);if(e!==state.epoch)return;
   state.selected=new Set([...state.selected].filter(id=>state.rows.some(r=>r.protocol===id&&!r.treated_at&&!isClosed(r))));
   state.lastUpdated=Date.now();render();window.sriRefreshImportTicker?.();
   if(!own())raNotice('Atualizado em '+dateFmt(state.lastUpdated));
@@ -319,6 +320,7 @@ function raGraphAction(kind,key){
  else if(kind==='area'){predicate=r=>r.outcome==='Procedente'&&String(r.area_code||'Não informado')===key;label='Procedente · área: '+(state.areas.find(a=>a.code===key)?.name||key);}
  else if(kind==='operadora'){predicate=r=>String(r.source.Operadora||'Não informado')===key;label='Operadora: '+key;}
  else if(kind==='operator'){const activityDay=state.operatorPeriod;predicate=r=>raOperatorDayEntry(r,activityDay)?.key===key;label='Operador: '+(state.candidates.find(o=>o.id===key)?.full_name||'Fora da lista de elegíveis')+' · '+activityDay.split('-').reverse().join('/');}
+ else if(kind==='qf-login'){const ids=new Set(state.rows.filter(r=>raQf.eligible(r)&&raQf.lookup(r,qfContext(false).index).key===key).map(r=>r.protocol));predicate=r=>ids.has(r.protocol);label='Improcedência · login SIGO: '+JSON.parse(key)[0];}
  else if(kind==='login'||kind.startsWith('daily-')){predicate=r=>raDashKey(r,kind,kind==='daily-operator'?state.performancePeriod:state.operatorPeriod)===key&&(!['daily-result','daily-operator'].includes(kind)||!!raResult(r));label=kind+': '+key;}
  else if(kind==='hour'){
   const [type,h]=key.split(':');
@@ -328,6 +330,41 @@ function raGraphAction(kind,key){
  }else return;
  raOpenDrill(label,predicate);
 }
+
+
+/* Quadro Funcional: vínculo exato por login e competência da tratativa. */
+const raQf=window.sriQfHierarchy;
+const qfContexts=[{index:new Map(),errors:[],available:[],selected:{},seq:0},{index:new Map(),errors:[],available:[],selected:{},seq:0}];
+const qfContext=history=>qfContexts[history?1:0];
+function qfReset(){for(const c of qfContexts){c.seq++;c.index=new Map();c.errors=[];c.available=[];c.selected={};}}
+async function qfLoad(rows,history=false){
+ if(!canManage()||!raQf)return;
+ const c=qfContext(history),seq=++c.seq,epoch=state.epoch;
+ const data=await raQf.load(state.client,rows);
+ if(seq===c.seq&&epoch===state.epoch)Object.assign(c,data);
+}
+function qfGroups(rows,history=false){return raQf.group(rows,qfContext(history).index);}
+function qfVisible(rows,history=false){return raQf.filter(qfGroups(rows,history),qfContext(history).selected);}
+function qfTable(rows,history=false){
+ const c=qfContext(history),groups=qfGroups(rows,history),labels={gerente:'Gerente',coordenador_operacoes:'Coordenador',responsavel_direto:'Supervisor',colaborador:'Operador'};
+ for(const k of raQf.fields){if(c.selected[k]&&!raQf.options(groups,c.selected,k).includes(c.selected[k]))delete c.selected[k];}
+ const filtered=raQf.filter(groups,c.selected),sum=a=>a.reduce((n,g)=>n+g.total,0),linked=filtered.reduce((n,g)=>n+g.linkedCount,0);
+ const controls='<div class="ra-filter-grid" aria-label="Filtros hierárquicos">'+raQf.fields.map(k=>'<label class="v20-field">'+labels[k]+'<select data-ra-qf-filter="'+k+'"><option value="">Todos</option>'+raQf.options(groups,c.selected,k).map(v=>'<option value="'+esc(v)+'"'+(c.selected[k]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>').join('')+'</div>';
+ const note='<p class="v20-muted" role="status">'+fmt(sum(filtered))+' de '+fmt(sum(groups))+' improcedências · '+fmt(linked)+' vinculadas ao quadro funcional · '+fmt(sum(filtered)-linked)+' sem vínculo. '+(c.errors.length?'Consulta indisponível para '+esc(c.errors.map(m=>m.slice(0,7)).join(', '))+'. ':'')+'Competências sem base importada não utilizam a hierarquia de outro mês.</p>';
+ const data=filtered.map(g=>[esc(g.login),esc(g.colaborador),esc(g.responsavel_direto),esc(g.coordenador_operacoes),esc(g.gerente),fmt(g.total),raDashLink('qf-login',g.key,'Ver protocolos')]);
+ return controls+'<div class="ra-actions"><button type="button" class="dist-btn" data-ra-dash-export="login">Exportar Excel</button><button type="button" class="dist-btn" data-ra-qf-clear>Limpar filtros</button></div>'+note+raDashTable(['Login SIGO','Nome do operador','Supervisor','Coordenador','Gerente','Improcedências','Consulta'],data.concat([['<b>Total</b>','—','—','—','—','<b>'+fmt(sum(filtered))+'</b>','—']]));
+}
+function qfChange(e,history=false){
+ const k=e.target.dataset.raQfFilter;if(!raQf.fields.includes(k))return;
+ const c=qfContext(history);c.selected[k]=e.target.value;
+ for(const child of raQf.fields.slice(raQf.fields.indexOf(k)+1))delete c.selected[child];
+ if(history){hist.chart=null;hist.page=0;historyRender();}else renderCharts();
+}
+window.addEventListener('sri-quadro-funcional-imported',async()=>{
+ if(!canManage())return;const epoch=state.epoch;
+ await qfLoad(state.rows);if(epoch!==state.epoch)return;renderCharts();
+ if(hist.rows){await qfLoad(hist.rows,true);if(epoch===state.epoch)historyRender();}
+});
 
 /* Dashboard: current stock or one immutable extraction; never add snapshots. */
 function raResult(row){
@@ -406,8 +443,7 @@ function raDashCards(rows,day,history=false,performanceDay=day){
  const dayControl=history?'':'<div class="ra-graph-day"><label for="ra-operator-day">Dia de atuação</label><input type="date" id="ra-operator-day" max="'+esc(dayKey(Date.now()))+'" value="'+esc(day)+'"></div>';
  const openCard=wrap('Volumetria SAC por dia','Data de abertura · '+fmt(total(open))+' protocolos únicos na base selecionada.',raDashDailyBars(open,'daily-open')+raDetailTable(open.map(g=>[g.key,g.total]),'daily-open'));
  const prodCard=wrap('Produtividade diária por colaborador','Tratativas efetivamente registradas no dia '+raDashDayLabel(day)+'; crédito ao autor da tratativa.',dayControl+raDashProductivity(prod,names)+raDetailTable(prod.map(g=>[g.key,g.total]),'daily-productivity',names));
- const loginCard=wrap('Improcedências — Visão hierárquica','Login SIGO informado na tratativa; nomes e lideranças aguardam integração futura.',
- exp('login')+raDashTable(['Login SIGO','Nome do operador','Supervisor','Coordenador','Gerente','Improcedências','Consulta'],logins.map(g=>[esc(g.key),'Não identificado','Não identificado','Não identificado','Não identificado',fmt(g.total),raDashLink('login',g.key,'Ver protocolos')]).concat([['<b>Total</b>','—','—','—','—','<b>'+fmt(total(logins))+'</b>','—']])),true);
+ const loginCard=wrap('Improcedências — Visão hierárquica','Login SIGO vinculado ao Quadro Funcional do mês da tratativa. Mudanças de liderança podem separar o mesmo login em linhas distintas.',qfTable(rows,history),true);
  const resultCard=wrap('Resultado das reanálises por dia','Coortes por data de abertura: status na carteira atual ou fotografia escolhida, não produção histórica. Concluídas no SIGO sem tratativa e resultados desconhecidos ficam fora.', 
  '<div class="ra-graph-legend"><span><i style="background:#23865e"></i>Procedentes</span><span><i style="background:#d45868"></i>Improcedentes</span><span><i style="background:#e3a046"></i>Pendentes</span></div>'+
  raDashDailyBars(results,'daily-result',true)+exp('daily-result')+raDashTable(['Data','Procedentes','Improcedentes','Pendentes','Total','Consulta'],results.map(g=>[esc(raDashDayLabel(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),raDashLink('daily-result',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(results,'proc')),fmt(sum(results,'improc')),fmt(sum(results,'pending')),fmt(total(results)),'—']])));
@@ -415,11 +451,11 @@ function raDashCards(rows,day,history=false,performanceDay=day){
  const opCard=wrap('Desempenho operacional por colaborador','Dia de atuação '+raDashDayLabel(performanceDay)+': tratativas pelo autor e pendências ainda abertas atribuídas no dia. Taxa = (procedentes + improcedentes) / total. Não reconstrói pendências históricas.',performanceControl+exp('daily-operator')+raDashTable(['Colaborador','Procedentes','Improcedentes','Pendentes','Total','Taxa de tratativa','Consulta'],ops.map(g=>[esc(label(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),fmtRate(g.proc,g.improc,g.total),raDashLink('daily-operator',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(ops,'proc')),fmt(sum(ops,'improc')),fmt(sum(ops,'pending')),fmt(total(ops)),fmtRate(sum(ops,'proc'),sum(ops,'improc'),total(ops)),'—']])));
  return openCard+prodCard+loginCard+resultCard+opCard;
 }
-function raDashExport(kind,rows,day){
+function raDashExport(kind,rows,day,history=false){
  if(!canManage()||typeof window.v195MakeXlsx!=='function')return;
  const groups=raDashGroup(rows,kind,day),names=new Map(state.candidates.map(o=>[String(o.id),o.full_name]));
  let data;
- if(kind==='login')data=[['Login SIGO','Nome do operador','Supervisor','Coordenador','Gerente','Improcedências'],...groups.map(g=>[g.key,'Não identificado','Não identificado','Não identificado','Não identificado',g.total])];
+ if(kind==='login'){const g=qfVisible(rows,history);data=[['Login SIGO','Nome do operador','Supervisor','Coordenador','Gerente','Improcedências'],...g.map(r=>[r.login,r.colaborador,r.responsavel_direto,r.coordenador_operacoes,r.gerente,r.total]),['Total','','','','',g.reduce((n,r)=>n+r.total,0)]];}
  else if(['daily-result','daily-operator'].includes(kind))data=[[kind==='daily-result'?'Data de abertura':'Colaborador','Procedentes','Improcedentes','Pendentes','Total','Taxa de tratativa (%)'],...groups.map(g=>[kind==='daily-result'?g.key:names.get(g.key)||g.key,g.proc,g.improc,g.pending,g.total,g.total?Math.round(1000*(g.proc+g.improc)/g.total)/10:0])];
  else return;
  window.v195MakeXlsx([['INDICADORES',data]],'SAC_REANALISE_'+kind+'_'+day+'.xlsx',{report:true});
@@ -443,7 +479,8 @@ function renderCharts(){
  const headline='<div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Dados da carteira atual acessível ao seu perfil. Clique em uma categoria para consultar os protocolos.</p></div>'+
   '<button id="ra-graph-to-distribution" class="dist-btn" type="button">Ir para Distribuição</button></div>';
  root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+raDashCards(rows,state.operatorPeriod,false,state.performancePeriod)+'</div><p class="ra-graph-callout">Tempo médio por tratativa: distribuição ao último operador → conclusão da tratativa; somente registros válidos. Dados da carteira autorizada, sem soma de fotografias.</p></div>';
- root.onclick=e=>{const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,rows,ex.dataset.raDashExport==='daily-operator'?state.performancePeriod:state.operatorPeriod);return;}const target=e.target.closest('[data-ra-chart-kind]');if(target&&root.contains(target))raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)};
+ root.onchange=e=>qfChange(e,false);
+ root.onclick=e=>{if(e.target.closest('[data-ra-qf-clear]')){qfContext(false).selected={};renderCharts();return;}const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,rows,ex.dataset.raDashExport==='daily-operator'?state.performancePeriod:state.operatorPeriod);return;}const target=e.target.closest('[data-ra-chart-kind]');if(target&&root.contains(target))raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)};
  root.onkeydown=e=>{if(!['Enter',' '].includes(e.key))return;const target=e.target.closest('svg [data-ra-chart-kind]');if(target&&root.contains(target)){e.preventDefault();raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)}};
 
  $('ra-operator-day').onchange=e=>{const value=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value<=dayKey(Date.now())){state.operatorPeriod=value;renderCharts();$('ra-operator-day')?.focus()}else e.target.value=state.operatorPeriod;};
@@ -484,6 +521,7 @@ async function historyLoad(item){
   }
   if(seq!==hist.seq||epoch!==state.epoch)return;
   hist.rows=rows.map(historyRow);
+  await qfLoad(hist.rows,true);if(seq!==hist.seq||epoch!==state.epoch)return;
   // Administradores/gestores têm acesso ao lote completo; uma divergência não é uma fotografia válida.
   if(['admin','manager'].includes(state.profile.role)&&hist.rows.length!==Number(item.eligible_count)){hist.rows=null;hist.error='Fotografia incompleta. Indicadores históricos indisponíveis.';}
  }catch(e){if(seq!==hist.seq||epoch!==state.epoch)return;hist.error='Não foi possível consultar a fotografia. Verifique a implantação da estrutura histórica.';}
@@ -515,6 +553,7 @@ function historyChartMatch(r,kind,key,item){
  if(kind==='critical')return !r.treated_at&&!isClosed(r)&&critical(r,now)===key;
  if(kind==='area')return r.outcome==='Procedente'&&group(r.area_code)===key;
  if(kind==='operadora')return group(r.source.Operadora)===key;
+ if(kind==='qf-login')return raQf.eligible(r)&&raQf.lookup(r,qfContext(true).index).key===key;
  if(kind==='login'||kind.startsWith('daily-'))return raDashKey(r,kind,day)===key&&(!['daily-result','daily-operator'].includes(kind)||!!raResult(r));
  if(kind==='operator')return historyOperatorEntry(r,day)?.key===key;
  if(kind==='hour'){const [type,h]=key.split(':');return ['opened','treated'].includes(type)&&historyHour(type==='opened'?r.opened_at:r.treated_at,day)===h;}
@@ -522,6 +561,7 @@ function historyChartMatch(r,kind,key,item){
 }
 function historyChartLabel(chart){
  const {kind,key}=chart;
+ if(kind==='qf-login')return 'Improcedência · login SIGO: '+JSON.parse(key)[0];
  if(kind==='operator')return 'Operador: '+(state.candidates.find(o=>o.id===key)?.full_name||'Operador fora da lista atual');
  if(kind==='area')return 'Procedência · '+(state.areas.find(a=>a.code===key)?.name||key);
  if(kind==='hour'){const [type,h]=key.split(':');return (type==='opened'?'Aberturas':'Tratativas')+' · '+h+'h';}
@@ -571,8 +611,10 @@ function historyRender(){
  const compare='<h3>Comparação de extrações</h3><p class="v20-muted">Cada barra corresponde ao volume daquela extração; não representa demandas únicas no período.</p><div class="ra-history-compare">'+all.map(i=>'<button class="ra-history-bar" type="button" data-ra-history-open="'+esc(i.id)+'"><span>'+esc(dateFmt(i.imported_at))+'</span><span class="ra-history-track"><i style="width:'+Math.min(100,Math.max(0,100*Number(i.eligible_count)/max))+'%"></i></span><b>'+fmt(i.eligible_count)+'</b><small>'+ (historyEligible(i)?'Fotografia':'Somente resumo')+'</small></button>').join('')+'</div>';
  root.innerHTML=summary+detail+compare;
  root.onkeydown=e=>{if(!['Enter',' '].includes(e.key))return;const chart=e.target.closest('svg [data-ra-chart-kind]');if(chart){e.preventDefault();hist.chart={kind:chart.dataset.raChartKind,key:chart.dataset.raChartKey};hist.page=0;historyRender();$('ra-history-view')?.querySelector('.ra-history-detail-heading')?.scrollIntoView({block:'nearest'});}};
+ root.onchange=e=>qfChange(e,true);
  root.onclick=e=>{
-  const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,hist.rows||[],dayKey(item.imported_at));return;}
+  if(e.target.closest('[data-ra-qf-clear]')){qfContext(true).selected={};hist.chart=null;hist.page=0;historyRender();return;}
+  const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,hist.rows||[],dayKey(item.imported_at),true);return;}
   const chart=e.target.closest('[data-ra-chart-kind]');if(chart&&hist.rows){hist.chart={kind:chart.dataset.raChartKind,key:chart.dataset.raChartKey};hist.page=0;historyRender();$('ra-history-view')?.querySelector('.ra-history-detail-heading')?.scrollIntoView({block:'nearest'});return;}
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.hasAttribute('data-ra-history-retry')){void historyLoad(item);return}
