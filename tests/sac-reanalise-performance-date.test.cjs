@@ -1,0 +1,9 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'../assets/sri-reanalise.js'),'utf8');
+const w={};new Function('window','document','setInterval',src.replace(/\}\)\(\);\s*$/,'window.t={raDashCards,raDashGroup,raGraphAction,raDashExport,state};})();'))(w,{getElementById:()=>null},()=>{});
+const t=w.t,d1='2026-12-08',d2='2026-12-09';
+const rows=[{opened_at:d1+'T08:00:00-03:00',treated_at:d1+'T10:00:00-03:00',treated_by:'a',outcome:'Procedente',source:{}},{opened_at:d2+'T08:00:00-03:00',treated_at:d2+'T10:00:00-03:00',treated_by:'b',outcome:'Improcedente',source:{}}];
+t.state.candidates=[{id:'a',full_name:'Operador A'},{id:'b',full_name:'Operador B'}];
+test('seletores de datas independentes e recortes distintos',()=>{const h=t.raDashCards(rows,d1,false,d2);assert.ok(h.includes('id="ra-operator-day"'));assert.ok(h.includes('id="ra-performance-day"'));assert.ok(h.includes('value="'+d1+'"'));assert.ok(h.includes('value="'+d2+'"'));assert.ok(h.includes('data-ra-chart-kind="daily-productivity" data-ra-chart-key="a"'));assert.ok(h.includes('data-ra-chart-kind="daily-operator" data-ra-chart-key="b"'));assert.ok(!h.includes('data-ra-chart-kind="daily-operator" data-ra-chart-key="a"'));});
+test('histórico mantém a data da fotografia',()=>{const h=t.raDashCards(rows,d1,true);assert.ok(!h.includes('id="ra-performance-day"'));assert.ok(h.includes('data-ra-chart-kind="daily-operator" data-ra-chart-key="a"'));});
+test('exportação respeita o dia de desempenho',()=>{t.state.profile={role:'manager'};let result;w.v195MakeXlsx=(...args)=>result=args;t.raDashExport('daily-operator',rows,d2);assert.ok(JSON.stringify(result).includes('Operador B'));assert.ok(!JSON.stringify(result).includes('Operador A'));assert.ok(result[1].includes(d2));});
