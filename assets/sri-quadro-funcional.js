@@ -36,12 +36,11 @@ const $=id=>document.getElementById(id);
 let state=null,epoch=0,busy=false,choices=new Map(),prior=0;
 const monthNow=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date());
 const message=(s)=>{if($('qf-msg'))$('qf-msg').textContent=s};
-function fileState(){const f=$('qf-file')?.files?.[0];if(!$('qf-drop'))return;$('qf-drop').classList.toggle('file-ok',!!f);$('qf-filename').textContent=f?.name||'Nenhum arquivo selecionado';$('qf-read').disabled=busy||!f;$('qf-remove').disabled=busy||!f;const check=$('qf-check-file');check.dataset.ok=String(!!f);check.textContent=(f?'✓ ':'○ ')+'Planilha Excel selecionada';}
+function fileState(){const f=$('qf-file')?.files?.[0];if(!$('qf-drop'))return;$('qf-drop').classList.toggle('file-ok',!!f);$('qf-filename').textContent=f?.name||'Nenhum arquivo selecionado';$('qf-read').disabled=busy||!f;$('qf-read').textContent=busy?'Processando…':'Importar Quadro Funcional';$('qf-remove').disabled=busy||!f;const check=$('qf-check-file');check.dataset.ok=String(!!f);check.textContent=(f?'✓ ':'○ ')+'Planilha Excel selecionada';}
 function reset(){
- epoch++;busy=false;state=null;choices=new Map();prior=0;
+ closeDialog();epoch++;busy=false;state=null;choices=new Map();prior=0;
  if($('qf-file'))$('qf-file').value='';
  if($('qf-preview'))$('qf-preview').replaceChildren();
- if($('qf-confirm'))$('qf-confirm').disabled=true;
  if($('qf-read'))$('qf-read').disabled=false;
  if($('qf-month'))$('qf-month').disabled=false;
  if($('qf-file'))$('qf-file').disabled=false;
@@ -81,57 +80,74 @@ async function latest(){
 async function refreshLatest(){
  const e=epoch;try{const row=await latest();if(e!==epoch||!permitted())return;$('qf-last').textContent=row?'Última competência: '+row.competencia.slice(0,7)+' · '+row.total+' colaboradores · revisão '+row.revisao+' · '+new Date(row.importado_em).toLocaleString('pt-BR'):'Nenhuma competência importada.';}catch(err){if(e===epoch&&$('qf-last'))$('qf-last').textContent='Histórico indisponível. Verifique a conexão e a estrutura do banco.';}
 }
-function render(){
- const d=state;if(!d)return;
- const pending=d.duplicates.filter(([id])=>!choices.has(id)).length;
- const selected=[...choices.values()].filter(x=>x!==-1).length;
- const eligible=d.groups.size-d.duplicates.length+selected;
- $('qf-count').textContent=d.total+' registros lidos · '+d.missing+' sem SIGO · '+d.invalid+' inválidos · '+d.duplicates.length+' identificações duplicadas · '+eligible+' registros selecionados · '+pending+' conflitos pendentes';
- if(pending===0){const next=resolve(d,choices),before=new Map((d.baseline||[]).map(r=>[r.login_sigo,r]));let added=0,updated=0,unchanged=0;for(const r of next){const old=before.get(r.login_sigo);if(!old)added++;else if(Object.keys(fields).some(k=>r[k]!==old[k]))updated++;else unchanged++;before.delete(r.login_sigo);} $('qf-count').textContent+=' · '+added+' novos · '+updated+' atualizados · '+unchanged+' mantidos · '+before.size+' ausentes em relação à referência';}
- $('qf-confirm').disabled=busy||pending>0||eligible===0;
+function summarize(d,rows,choices){
+ const before=new Map((d.baseline||[]).map(r=>[r.login_sigo,r]));let added=0,updated=0,unchanged=0;
+ for(const r of rows){const old=before.get(r.login_sigo);if(!old)added++;else if(Object.keys(fields).some(k=>r[k]!==old[k]))updated++;else unchanged++;before.delete(r.login_sigo);}
+ return {total:d.total,imported:rows.length,missing:d.missing,invalid:d.invalid,duplicates:d.duplicates.length,discardedDuplicates:d.total-d.missing-d.invalid-rows.length,added,updated,unchanged,absent:before.size};
 }
-function preview(){
- const root=$('qf-preview');root.innerHTML='<p id="qf-count" role="status"></p>'+state.duplicates.map(([id,items],i)=>'<fieldset style="margin:12px 0;padding:12px;border:1px solid var(--ds-border,#dce5ef);border-radius:8px"><legend>Identificação SIGO: '+esc(id)+'</legend>'+items.map((r,j)=>'<label style="display:block;margin:8px 0"><input type="radio" name="qf-dup-'+i+'" data-qf-i="'+i+'" value="'+j+'"> '+esc(r.colaborador)+' · Supervisor: '+esc(r.responsavel_direto||'—')+' · Coordenador: '+esc(r.coordenador_operacoes||'—')+' · Gerente: '+esc(r.gerente||'—')+'</label>').join('')+'<label style="display:block;margin:8px 0"><input type="radio" name="qf-dup-'+i+'" data-qf-i="'+i+'" value="-1"> Desconsiderar todos os registros desta identificação</label></fieldset>').join('');
- root.onchange=e=>{const i=e.target.dataset.qfI;if(i!==undefined){choices.set(state.duplicates[Number(i)][0],Number(e.target.value));render();}};
- render();
+let activeDialog=null;
+function closeDialog(){if(activeDialog?.open)activeDialog.close('cancel');}
+function modal(title,description,content,confirmLabel,configure){
+ closeDialog();
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');activeDialog=d;d.id='qf-dialog';d.setAttribute('aria-labelledby','qf-dialog-title');
+  d.style.cssText='width:min(780px,calc(100vw - 32px));max-height:85vh;overflow:auto;box-sizing:border-box;border:1px solid var(--line,#d7e3f6);border-radius:14px;padding:22px;background:#fff;color:var(--ink,#17355d);margin:auto';
+  d.innerHTML='<h3 id="qf-dialog-title" style="margin:0 0 10px;color:var(--navy,#174578)">'+esc(title)+'</h3><p style="line-height:1.5">'+esc(description)+'</p><div id="qf-dialog-body">'+content+'</div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px">'+(configure?'<button type="button" class="btn btn-ghost" data-qf-cancel>Cancelar</button>':'')+'<button type="button" class="btn btn-primary" data-qf-ok>'+esc(confirmLabel)+'</button></div>';
+  const style=document.createElement('style');style.textContent='#qf-dialog::backdrop{background:#122a4ca6}#qf-dialog .qf-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}#qf-dialog .qf-summary-grid>div{border:1px solid var(--line,#d7e3f6);border-radius:9px;padding:12px}#qf-dialog .qf-summary-grid strong{display:block;color:#174578;font-size:22px;margin-top:6px}#qf-dialog fieldset{min-width:0;border:1px solid var(--line,#d7e3f6);border-radius:8px;padding:12px;margin:12px 0}#qf-dialog label{display:flex;gap:8px;align-items:flex-start;padding:8px 0;overflow-wrap:anywhere}#qf-dialog input[type=radio]{flex:none;margin-top:4px}';d.append(style);
+  const ok=d.querySelector('[data-qf-ok]');ok.onclick=()=>d.close('confirm');const cancel=d.querySelector('[data-qf-cancel]');if(cancel)cancel.onclick=()=>d.close('cancel');
+  d.addEventListener('close',()=>{const accepted=d.returnValue==='confirm';if(activeDialog===d)activeDialog=null;d.remove();resolve(accepted);},{once:true});
+  document.body.append(d);try{configure?.(d,ok);d.showModal();(cancel||ok).focus();}catch(e){if(activeDialog===d)activeDialog=null;d.remove();resolve(false);}
+ });
 }
-function setBusy(value){busy=value;for(const id of ['qf-file','qf-month'])$(id).disabled=value;fileState();if(state)render();else $('qf-confirm').disabled=true;}
+const metricGrid=items=>'<div class="qf-summary-grid">'+items.map(([name,value])=>'<div><span>'+esc(name)+'</span><strong>'+Number(value).toLocaleString('pt-BR')+'</strong></div>').join('')+'</div>';
+function review(d,prior,choices){
+ const details=d.duplicates.map(([id,items],i)=>'<fieldset><legend><b>Login SIGO: '+esc(id)+'</b></legend>'+items.map((r,j)=>'<label><input type="radio" name="qf-dup-'+i+'" data-qf-i="'+i+'" value="'+j+'"><span><strong>'+esc(r.colaborador)+'</strong><br>Supervisor: '+esc(r.responsavel_direto||'—')+' · Coordenador: '+esc(r.coordenador_operacoes||'—')+' · Gerente: '+esc(r.gerente||'—')+'</span></label>').join('')+'<label><input type="radio" name="qf-dup-'+i+'" data-qf-i="'+i+'" value="-1"><span>Desconsiderar todos os registros desta identificação</span></label></fieldset>').join('');
+ return modal(d.duplicates.length?'Duplicidades identificadas':prior?'Confirmar reimportação':'Conferir registros inválidos',
+ 'Competência: '+d.month+(prior?' · Esta competência já possui uma importação. A revisão anterior será preservada.':'')+'. '+(d.duplicates.length?'Selecione o registro que deseja manter em cada conflito.':'Confira as ocorrências antes de prosseguir.'),
+ metricGrid([['Registros lidos',d.total],['Sem SIGO (ignorados)',d.missing],['Inválidos',d.invalid],['Identificações duplicadas',d.duplicates.length]])+details+'<p id="qf-review-status" role="status" style="margin-top:12px"></p>','Confirmar importação',(dialog,ok)=>{
+  const update=()=>{const pending=d.duplicates.filter(([id])=>!choices.has(id)).length;let count=d.groups.size-d.duplicates.length+[...choices.values()].filter(v=>v!==-1).length;dialog.querySelector('#qf-review-status').textContent=pending?pending+' conflito(s) pendente(s).':count+' colaborador(es) selecionado(s).';ok.disabled=pending>0||count===0;};
+  dialog.onchange=e=>{const i=e.target.dataset.qfI;if(i!==undefined){choices.set(d.duplicates[Number(i)][0],Number(e.target.value));update();}};update();
+ });
+}
+function setBusy(value){busy=value;for(const id of ['qf-file','qf-month'])if($(id))$(id).disabled=value;fileState();}
 async function inspect(){
- if(busy||!permitted())return;
+ if(busy||!permitted()||window.sriImportCenter?.isBusy())return;
  const file=$('qf-file').files[0],month=$('qf-month').value;if(!file||!month||month>monthNow()){message('Selecione a competência válida e a planilha.');return;}
- const e=++epoch;state=null;choices=new Map();$('qf-preview').replaceChildren();setBusy(true);message('Validando planilha...');
+ const e=++epoch,still=()=>e===epoch&&permitted();setBusy(true);message('Validando planilha...');
  try{
-  const d=prepare(await readRows(file));if(e!==epoch||!permitted())return;
-  if(!d.groups.size)throw Error('Nenhum colaborador elegível.');
+  const d=prepare(await readRows(file));if(!still())return;
+  if(!d.groups.size)throw Error('Nenhum colaborador elegível. Confira as identificações SIGO.');
   const c=await client(),{data,error}=await c.from('sri_qf_imports').select('revisao,total').eq('competencia',month+'-01').order('revisao',{ascending:false}).limit(1);
-  if(error)throw error;if(e!==epoch||!permitted())return;
-  prior=data?.[0]?.revisao||0;
+  if(error)throw error;if(!still())return;
+  const previous=data?.[0]?.revisao||0;
   const base=await c.from('sri_qf_imports').select('competencia,registros').lte('competencia',month+'-01').order('competencia',{ascending:false}).order('revisao',{ascending:false}).limit(1);
-  if(base.error)throw base.error;if(e!==epoch||!permitted())return;
-  state=d;state.month=month;state.baseline=base.data?.[0]?.registros||[];
-  preview();message(prior?'Competência já importada. A confirmação criará uma revisão, preservando a anterior.':'Confira a prévia e resolva as duplicidades.');
- }catch(err){if(e===epoch){state=null;message('Não foi possível validar: '+(err.message||err));}}finally{if(e===epoch)setBusy(false);}
-}
-async function commit(){
- if(busy||!state||!permitted())return;
- let rows;try{rows=resolve(state,choices);}catch(err){message(err.message);return;}
- if(!rows.length)return;
- const month=state.month;if(month!==$('qf-month').value){message('Competência alterada. Valide novamente.');return;}
- if(!confirm('Confirmar '+rows.length+' colaboradores para '+month+'? '+(prior?'A revisão anterior será preservada.':'')))return;
- const e=epoch;setBusy(true);message('Gravando competência no banco...');
- try{const c=await client(),{error}=await c.rpc('sri_qf_import',{p_competencia:month+'-01',p_registros:rows,p_revisao_anterior:prior});
-  if(error)throw error;if(e!==epoch||!permitted())return;reset();message('Importação concluída: '+rows.length+' colaboradores.');void refreshLatest();window.dispatchEvent(new Event('sri-quadro-funcional-imported'));
- }catch(err){if(e===epoch)message('Importação não concluída: '+(err.message||err));}finally{if(e===epoch)setBusy(false);}
+  if(base.error)throw base.error;if(!still())return;
+  d.month=month;d.baseline=base.data?.[0]?.registros||[];
+  const selected=new Map();
+  if(d.duplicates.length||previous||d.invalid){
+   message('Aguardando conferência...');
+   const approved=await review(d,previous,selected);if(!still())return;
+   if(!approved){message('Importação cancelada. Nenhum registro foi gravado.');return;}
+  }
+  const rows=resolve(d,selected);if(!rows.length)throw Error('Nenhum colaborador selecionado.');
+  const summary=summarize(d,rows,selected);
+  message('Gravando competência...');
+  const result=await c.rpc('sri_qf_import',{p_competencia:month+'-01',p_registros:rows,p_revisao_anterior:previous});
+  if(result.error)throw result.error;if(!still())return;
+  $('qf-file').value='';message('Importação concluída: '+rows.length+' colaboradores.');void refreshLatest();window.dispatchEvent(new Event('sri-quadro-funcional-imported'));
+  await modal('Importação concluída','Competência: '+month+' · Revisão '+(previous+1)+'. Os dados estão disponíveis para os relatórios.',
+   metricGrid([['Registros lidos',summary.total],['Colaboradores importados',summary.imported],['Sem identificação SIGO',summary.missing],['Inválidos',summary.invalid],['Duplicidades tratadas',summary.duplicates],['Linhas duplicadas descartadas',summary.discardedDuplicates],['Novos',summary.added],['Atualizados',summary.updated],['Mantidos',summary.unchanged],['Ausentes na nova base',summary.absent]]),'Concluir');
+ }catch(err){if(still()){const reason=String(err.message||err);message('Importação não concluída: '+reason);await modal('Não foi possível importar',reason,'','Fechar');}}finally{if(still())setBusy(false);}
 }
 function mount(){
  const tab=$('sri-ic-quadro');if(!tab)return;
  if(!permitted()){if($('qf-panel')){reset();$('qf-panel').remove();}return;}
  if($('qf-panel'))return;
  const panel=document.createElement('div');panel.id='qf-panel';panel.style.display='grid';panel.style.gap='14px';panel.style.minWidth='0';
- panel.innerHTML="<p class=\"v20-muted\">Importação mensal da hierarquia de colaboradores com identificação SIGO.</p><p class=\"v20-muted\"><strong>Homologação local:</strong> utilize somente dados fictícios.</p><div class=\"sri-ic-update\"><b>Última atualização</b><span id=\"qf-last\" role=\"status\">Consultando última competência...</span></div><div class=\"v3-controls\"><label for=\"qf-month\">Competência<input id=\"qf-month\" type=\"month\"></label></div><div class=\"source-upload\"><label class=\"dropzone\" id=\"qf-drop\" for=\"qf-file\" tabindex=\"0\" role=\"button\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 3h7l4 4v14H5V3h3\"/><path d=\"M15 3v5h5\"/><path d=\"M12 17V10m0 0-3 3m3-3 3 3\"/></svg><strong>Base Quadro Funcional</strong><small id=\"qf-filename\">Nenhum arquivo selecionado</small><span class=\"sri-ic-format\">XLSX</span><input id=\"qf-file\" type=\"file\" accept=\".xlsx\" hidden></label><button type=\"button\" id=\"qf-remove\" class=\"remove-file-action\" disabled>Remover Quadro Funcional</button></div><div class=\"sri-ic-checklist\"><b>Checklist de validação</b><ul><li id=\"qf-check-file\">○ Planilha Excel selecionada</li><li>Somente os cinco campos autorizados</li><li>Identificação SIGO obrigatória</li><li>Conferência manual das duplicidades</li></ul></div><div class=\"ra-actions\"><button id=\"qf-sample\" type=\"button\" class=\"btn btn-ghost\">Baixar planilha fictícia</button><button id=\"qf-read\" type=\"button\" class=\"btn btn-ghost\" disabled>Validar planilha</button><button id=\"qf-confirm\" type=\"button\" class=\"btn btn-primary\" disabled>Confirmar importação</button></div><p id=\"qf-msg\" role=\"status\" aria-live=\"polite\"></p><div id=\"qf-preview\"></div>";
+ panel.innerHTML="<p class=\"v20-muted\">Importação mensal da hierarquia de colaboradores com identificação SIGO.</p><p class=\"v20-muted\"><strong>Homologação local:</strong> utilize somente dados fictícios.</p><div class=\"sri-ic-update\"><b>Última atualização</b><span id=\"qf-last\" role=\"status\">Consultando última competência...</span></div><div class=\"v3-controls\"><label for=\"qf-month\">Competência<input id=\"qf-month\" type=\"month\"></label></div><div class=\"source-upload\"><label class=\"dropzone\" id=\"qf-drop\" for=\"qf-file\" tabindex=\"0\" role=\"button\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 3h7l4 4v14H5V3h3\"/><path d=\"M15 3v5h5\"/><path d=\"M12 17V10m0 0-3 3m3-3 3 3\"/></svg><strong>Base Quadro Funcional</strong><small id=\"qf-filename\">Nenhum arquivo selecionado</small><span class=\"sri-ic-format\">XLSX</span><input id=\"qf-file\" type=\"file\" accept=\".xlsx\" hidden></label><button type=\"button\" id=\"qf-remove\" class=\"remove-file-action\" disabled>Remover Quadro Funcional</button></div><div class=\"sri-ic-checklist\"><b>Checklist de validação</b><ul><li id=\"qf-check-file\">○ Planilha Excel selecionada</li><li>Somente os cinco campos autorizados</li><li>Identificação SIGO obrigatória</li><li>Conferência manual das duplicidades</li></ul></div><div class=\"ra-actions\"><button id=\"qf-sample\" type=\"button\" class=\"btn btn-ghost\">Baixar planilha fictícia</button><button id=\"qf-read\" type=\"button\" class=\"btn btn-primary\" disabled>Importar Quadro Funcional</button></div><p id=\"qf-msg\" role=\"status\" aria-live=\"polite\"></p><div id=\"qf-preview\"></div>";
  tab.append(panel);
- $('qf-month').value=monthNow();$('qf-month').max=monthNow();$('qf-read').onclick=inspect;$('qf-confirm').onclick=commit;
- for(const id of ['qf-month','qf-file'])$(id).onchange=()=>{epoch++;state=null;choices=new Map();$('qf-preview').replaceChildren();$('qf-confirm').disabled=true;fileState();message('Valide a planilha antes de confirmar.');};
+ $('qf-month').value=monthNow();$('qf-month').max=monthNow();$('qf-read').onclick=inspect;
+ for(const id of ['qf-month','qf-file'])$(id).onchange=()=>{epoch++;state=null;choices=new Map();$('qf-preview').replaceChildren();fileState();message('');};
  $('qf-remove').onclick=()=>{if(busy)return;$('qf-file').value='';$('qf-file').onchange();};
  $('qf-drop').onkeydown=e=>{if(!busy&&['Enter',' '].includes(e.key)){e.preventDefault();$('qf-file').click();}};
  fileState();
