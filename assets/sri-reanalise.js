@@ -347,8 +347,15 @@ function raDashLink(kind,key,label){
  return '<button type="button" class="dist-btn" data-ra-chart-kind="'+esc(kind)+'" data-ra-chart-key="'+esc(key)+'">'+esc(label)+'</button>';
 }
 function raDashTable(headers,data){
- return '<div class="table-scroll"><table class="v20-table"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ const variant=headers[0]==='Login SIGO'?'hierarchy':headers[0]==='Data'?'daily':'operator';
+ const numeric=new Set(['Procedentes','Improcedentes','Pendentes','Total','Taxa de tratativa','Improcedências']);
+ const classes=h=>numeric.has(h)?'ra-dash-number'+(h==='Procedentes'?' ra-dash-good':h==='Improcedentes'?' ra-dash-bad':h==='Pendentes'?' ra-dash-pending':h==='Total'?' ra-dash-total-value':''):h==='Consulta'?'ra-dash-action':'';
+ const total=data.length&&String(data[data.length-1][0]).startsWith('<b>Total</b>');
+ const detailRows=total?data.slice(0,-1):data;
+ const row=r=>'<tr>'+r.map((c,k)=>'<td class="'+classes(headers[k])+'">'+c+'</td>').join('')+'</tr>';
+ return '<div class="table-scroll ra-dash-table-wrap ra-dash-table-'+variant+'"><table class="v20-table ra-dash-table"><thead><tr>'+headers.map(h=>'<th scope="col" class="'+classes(h)+'">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+detailRows.map(row).join('')+'</tbody>'+(total?'<tfoot>'+row(data[data.length-1])+'</tfoot>':'')+'</table></div>';
 }
+
 function raDashDailyBars(groups,kind,stack=false){
  if(!groups.length)return raGraphEmpty();
  const peak=Math.max(1,...groups.map(g=>g.total));

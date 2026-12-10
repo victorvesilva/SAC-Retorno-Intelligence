@@ -191,3 +191,32 @@
 #overview .ra-dash-productivity-row>b{text-align:right;color:#294b73;font-variant-numeric:tabular-nums;font-weight:750}
 #overview .ra-graph-card .ra-graph-legend i{width:9px;height:9px;border-radius:3px}
 @media(max-width:520px){#overview .ra-dash-plot-wide .ra-dash-plot{height:148px}#overview .ra-dash-plot{height:140px}#overview .ra-dash-plot-shell{padding-right:7px}#overview .ra-dash-productivity-row{gap:6px}}
+
+/* Dense analytical tables — only SAC Reanálise overview; distribution unchanged. */
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table-wrap{max-width:100%;max-height:365px;overflow:auto;margin:8px 0 0;border:1px solid #e2eaf4;border-radius:8px;scrollbar-width:thin}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table{width:100%;min-width:550px;table-layout:auto;border-spacing:0;border-collapse:separate;font-size:11.5px;line-height:1.3;margin:0}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table-hierarchy{max-width:1140px}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table-hierarchy .ra-dash-table{min-width:800px}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table-daily{max-width:880px}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table-operator{max-width:1060px}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table-operator .ra-dash-table{min-width:700px}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table :is(th,td){padding:5px 9px!important;height:auto;line-height:1.3;vertical-align:middle;border-bottom:1px solid #e8eef5;white-space:nowrap}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table thead th{position:sticky;top:0;z-index:2;background:#eaf1fb!important;color:#214b7d!important;font-size:11px;font-weight:750;padding:8px 9px!important;border-bottom:1px solid #d7e3f3;text-transform:none;letter-spacing:0}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table tbody tr:nth-child(even) td{background:#f8fafd}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table tbody tr:hover td{background:#edf4fc}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table td:first-child{font-weight:650;color:#284c76}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table .ra-dash-number{text-align:right;font-variant-numeric:tabular-nums;width:1%;white-space:nowrap}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table td.ra-dash-good{color:#23865e;font-weight:650}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table td.ra-dash-bad{color:#bd4658;font-weight:650}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table td.ra-dash-pending{color:#9c6519;font-weight:650}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table td.ra-dash-total-value{color:#214b7d;font-weight:750}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table .ra-dash-action{text-align:right;width:1%;white-space:nowrap}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table tfoot td{position:sticky;bottom:0;background:#edf3fb!important;z-index:1;border-top:1px solid #d7e3f3;border-bottom:0;font-weight:750;color:#214b7d;padding:7px 9px!important}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table .dist-btn{padding:3px 7px!important;min-height:23px!important;font-size:10.5px;line-height:1.25;border-radius:5px!important;white-space:nowrap}
+#overview :is(#ra-overview-charts,#ra-history-view) [data-ra-dash-export]{padding:5px 9px!important;min-height:28px!important;font-size:11px}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-chart-detail .table-scroll{margin-top:6px;max-height:250px}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-chart-detail table :is(td,th){padding:5px 8px!important;line-height:1.3}
+#overview :is(#ra-overview-charts,#ra-history-view) .ra-chart-detail table .dist-btn{min-height:23px!important;padding:3px 6px!important;font-size:10.5px}
+#overview #ra-history-view>.table-scroll{max-height:365px;overflow:auto;scrollbar-width:thin}
+#overview #ra-history-view>.table-scroll .v20-table :is(td,th){padding:5px 9px!important;line-height:1.3;font-size:11.5px}
+@media(max-width:520px){#overview :is(#ra-overview-charts,#ra-history-view) .ra-dash-table :is(th,td){padding-left:7px!important;padding-right:7px!important}}
