@@ -86,6 +86,7 @@ function render(){
  const selected=[...choices.values()].filter(x=>x!==-1).length;
  const eligible=d.groups.size-d.duplicates.length+selected;
  $('qf-count').textContent=d.total+' registros lidos · '+d.missing+' sem SIGO · '+d.invalid+' inválidos · '+d.duplicates.length+' identificações duplicadas · '+eligible+' registros selecionados · '+pending+' conflitos pendentes';
+ if(pending===0){const next=resolve(d,choices),before=new Map((d.baseline||[]).map(r=>[r.login_sigo,r]));let added=0,updated=0,unchanged=0;for(const r of next){const old=before.get(r.login_sigo);if(!old)added++;else if(Object.keys(fields).some(k=>r[k]!==old[k]))updated++;else unchanged++;before.delete(r.login_sigo);} $('qf-count').textContent+=' · '+added+' novos · '+updated+' atualizados · '+unchanged+' mantidos · '+before.size+' ausentes em relação à referência';}
  $('qf-confirm').disabled=busy||pending>0||eligible===0;
 }
 function preview(){
@@ -103,7 +104,10 @@ async function inspect(){
   if(!d.groups.size)throw Error('Nenhum colaborador elegível.');
   const c=await client(),{data,error}=await c.from('sri_qf_imports').select('revisao,total').eq('competencia',month+'-01').order('revisao',{ascending:false}).limit(1);
   if(error)throw error;if(e!==epoch||!permitted())return;
-  prior=data?.[0]?.revisao||0;state=d;state.month=month;state.previousTotal=data?.[0]?.total||0;
+  prior=data?.[0]?.revisao||0;
+  const base=await c.from('sri_qf_imports').select('competencia,registros').lte('competencia',month+'-01').order('competencia',{ascending:false}).order('revisao',{ascending:false}).limit(1);
+  if(base.error)throw base.error;if(e!==epoch||!permitted())return;
+  state=d;state.month=month;state.baseline=base.data?.[0]?.registros||[];
   preview();message(prior?'Competência já importada. A confirmação criará uma revisão, preservando a anterior.':'Confira a prévia e resolva as duplicidades.');
  }catch(err){if(e===epoch){state=null;message('Não foi possível validar: '+(err.message||err));}}finally{if(e===epoch)setBusy(false);}
 }
