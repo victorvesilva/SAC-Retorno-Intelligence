@@ -19,7 +19,7 @@
   --ds-radius-sm:8px; --ds-radius:12px; --ds-radius-lg:16px; --ds-radius-pill:999px;
   --ds-text-xs:12px; --ds-text-sm:13px; --ds-text-base:14px; --ds-title-sm:16px; --ds-title-md:20px; --ds-title-lg:28px; --ds-kpi:32px;
   --ds-control:40px; --ds-shadow:0 3px 14px rgb(11 69 183 / 6%); --ds-dialog-shadow:0 20px 60px rgb(8 54 142 / 24%);
-  --ds-fast:220ms; --ds-enter:380ms; --ds-layout:340ms; --ds-spin:900ms; --ds-ease:cubic-bezier(.22,.61,.36,1); --ds-close:150ms;
+  --ds-fast:250ms; --ds-enter:500ms; --ds-layout:440ms; --ds-spin:900ms; --ds-ease:cubic-bezier(.22,.61,.36,1); --ds-close:150ms;
   --font-ui:var(--ds-font); --v51-font:var(--ds-font);
   --navy:var(--ds-brand); --navy2:var(--ds-brand-deep); --blue:var(--ds-brand); --orange:var(--ds-accent);
   --ink:var(--ds-text); --muted:var(--ds-muted); --line:var(--ds-border); --bg:var(--ds-bg); --card:var(--ds-surface); --surface:var(--ds-bg); --radius:var(--ds-radius); --shadow:var(--ds-shadow);
