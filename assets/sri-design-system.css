@@ -19,7 +19,7 @@
   --ds-radius-sm:8px; --ds-radius:12px; --ds-radius-lg:16px; --ds-radius-pill:999px;
   --ds-text-xs:12px; --ds-text-sm:13px; --ds-text-base:14px; --ds-title-sm:16px; --ds-title-md:20px; --ds-title-lg:28px; --ds-kpi:32px;
   --ds-control:40px; --ds-shadow:0 3px 14px rgb(11 69 183 / 6%); --ds-dialog-shadow:0 20px 60px rgb(8 54 142 / 24%);
-  --ds-fast:165ms; --ds-enter:200ms; --ds-layout:220ms; --ds-spin:900ms; --ds-ease:cubic-bezier(.2,.7,.2,1);
+  --ds-fast:250ms; --ds-enter:500ms; --ds-layout:440ms; --ds-spin:900ms; --ds-ease:cubic-bezier(.22,.61,.36,1); --ds-close:150ms;
   --font-ui:var(--ds-font); --v51-font:var(--ds-font);
   --navy:var(--ds-brand); --navy2:var(--ds-brand-deep); --blue:var(--ds-brand); --orange:var(--ds-accent);
   --ink:var(--ds-text); --muted:var(--ds-muted); --line:var(--ds-border); --bg:var(--ds-bg); --card:var(--ds-surface); --surface:var(--ds-bg); --radius:var(--ds-radius); --shadow:var(--ds-shadow);
@@ -168,7 +168,15 @@ html[data-sri-theme="dark"] #ra-modal .ra-modern-head h2{color:var(--ds-on-brand
 .v5-app .fade-in{animation-duration:var(--ds-enter)!important;animation-timing-function:var(--ds-ease)!important}
 .v5-app :is(.kpi-card,.v20-stat,.vop-kpi){animation-duration:var(--ds-layout);animation-timing-function:var(--ds-ease)}
 #ra-modal.ra-modern-modal[open]:not(.ra-closing){animation-duration:var(--ds-enter)}
-#ra-modal.ra-closing,#ra-modal.ra-closing::backdrop{animation-duration:var(--ds-fast)}
+/* The dialog close handler uses a 150ms timer; keep its exit in sync. */
+#ra-modal.ra-closing,#ra-modal.ra-closing::backdrop{animation-duration:var(--ds-close)}
+@media(prefers-reduced-motion:no-preference){
+  .app.v5-app{transition-duration:var(--ds-layout);transition-timing-function:var(--ds-ease)}
+  #sri-mobile-backdrop{transition-duration:var(--ds-layout);transition-timing-function:var(--ds-ease)}
+  .v49-pane.active,.multi-panel{animation-duration:var(--ds-enter);animation-timing-function:var(--ds-ease)}
+  #ra-modal.ra-modern-modal[open]:not(.ra-closing)::backdrop{animation-duration:var(--ds-enter);animation-timing-function:var(--ds-ease)}
+  #v20-reanalise details[open]>.ra-filter-grid,#ra-modal .ra-condition:not(:empty),#ra-modal .ra-history[open] .ra-timeline{animation-duration:var(--ds-layout);animation-timing-function:var(--ds-ease)}
+}
 @media(max-width:760px){
  body .v5-app :is(.v20-panel,.vop-panel,.v20-stat,.vop-kpi,.kpi-card,.ra-kpi){padding:var(--ds-space-3)}
  body .v5-app :is(.v20-module-tab,.vop-tabs button,.ra-quick-tab,.sri-overview-tab){min-height:var(--ds-control)}
