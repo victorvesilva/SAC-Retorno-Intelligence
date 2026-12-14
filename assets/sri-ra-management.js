@@ -23,15 +23,15 @@ function build(rows,index,qf,filter={},maxDay=day(Date.now())){
  const series=[...by].map(([name,counts])=>({name,values:dates.map(d=>counts.get(d)||0),total:[...counts.values()].reduce((a,b)=>a+b,0)})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'pt-BR')).map((s,i)=>({...s,color:color(i)}));
  return {from,to,invalid,options,dates,series,selected,total:selected.length,leader:series[0]||null};
 }
-function svg(m,interactive=true){
+function svg(m,interactive=true,availableWidth=0){
  if(!m.series.length)return '<p>Nenhum registro encontrado para este indicador.</p>';
- const w=interactive?Math.max(680,m.dates.length*38+70):900,h=270,left=42,right=20,top=18,bottom=42,plotW=w-left-right,plotH=h-top-bottom,max=Math.max(1,...m.series.flatMap(s=>s.values)),step=Math.max(1,Math.ceil(max/4)),ceiling=step*4;
+ const minW=Math.max(320,m.dates.length*38+70),w=interactive?Math.max(minW,Math.floor(availableWidth)||680):900,h=interactive?190:270,left=42,right=20,top=18,bottom=interactive?32:42,plotW=w-left-right,plotH=h-top-bottom,max=Math.max(1,...m.series.flatMap(s=>s.values)),step=Math.max(1,Math.ceil(max/4)),ceiling=step*4;
  const x=i=>left+(m.dates.length===1?plotW/2:i*plotW/(m.dates.length-1)),y=v=>top+plotH*(1-v/ceiling);
  const grid=Array.from({length:5},(_,i)=>'<line x1="'+left+'" y1="'+y(i*step)+'" x2="'+(w-right)+'" y2="'+y(i*step)+'" stroke="#d9e3ef"/><text x="'+(left-8)+'" y="'+(y(i*step)+4)+'" font-size="11" text-anchor="end" fill="#64748b">'+i*step+'</text>').join('');
  const interval=Math.max(1,Math.ceil(m.dates.length/(interactive?Math.max(8,Math.floor(w/55)):12)));
  const labels=m.dates.map((d,i)=>i%interval===0||i===m.dates.length-1?'<text x="'+x(i)+'" y="'+(h-15)+'" text-anchor="middle" font-size="10" fill="#64748b">'+esc(d.slice(8,10)+'/'+d.slice(5,7))+'</text>':'').join('');
  const series=m.series.map(s=>'<polyline fill="none" stroke="'+s.color+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="'+s.values.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>'+s.values.map((v,i)=>v||m.dates.length===1?'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="'+s.color+'" stroke="white" stroke-width="1.2"'+(interactive?' tabindex="0" role="button" style="cursor:pointer" data-ra-chart-kind="management" data-ra-chart-key="'+esc(JSON.stringify([s.name,m.dates[i]]))+'" aria-label="'+esc(s.name+' · '+m.dates[i]+' · '+v+' improcedências')+'"':'')+'><title>'+esc(s.name+' · '+m.dates[i]+': '+v)+'</title></circle>':'').join('')).join('');
- return '<svg viewBox="0 0 '+w+' '+h+'" '+(interactive?'style="width:100%;min-width:'+w+'px;display:block"':'style="width:100%;display:block"')+' role="img" aria-label="Evolução diária de improcedências por gerência">'+grid+labels+series+'</svg>';
+ return '<svg viewBox="0 0 '+w+' '+h+'" '+(interactive?'style="width:100%;height:190px;min-width:'+minW+'px;display:block"':'style="width:100%;display:block"')+' role="img" aria-label="Evolução diária de improcedências por gerência">'+grid+labels+series+'</svg>';
 }
 function legend(m){return '<div style="display:flex;flex-wrap:wrap;gap:8px 15px;margin:8px 0">'+m.series.map(s=>'<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;overflow-wrap:anywhere"><i style="width:10px;height:10px;background:'+s.color+';border-radius:50%;display:inline-block"></i>'+esc(s.name)+'</span>').join('')+'</div>';}
 function report(m,context=''){

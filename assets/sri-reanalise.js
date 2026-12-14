@@ -448,7 +448,9 @@ function managementCard(rows,history,maxDay){
  const kpis='<div class="dist-kpis ra-top-kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+[['Total de improcedências',fmt(m.total)],['Maior concentração',leader],['Participação da líder',share]].map(([k,v])=>'<div class="dist-kpi"><span>'+esc(k)+'</span><strong style="font-size:20px;overflow-wrap:anywhere">'+esc(v)+'</strong></div>').join('')+'</div>';
  const actions='<div class="ra-actions"><button class="dist-btn" type="button" data-ra-management-export="excel"'+(m.invalid?' disabled':'')+'>Exportar Excel</button><button class="dist-btn" type="button" data-ra-management-export="pdf"'+(m.invalid?' disabled':'')+'>Exportar PDF</button><button class="dist-btn" type="button" data-ra-management-clear>Limpar filtros</button></div>';
  if(m.invalid)return controls+actions+'<p role="alert">Informe um período válido de até 366 dias, dentro da data de referência.</p>';
- const chart='<div style="overflow-x:auto">'+api.svg(m)+'</div>'+api.legend(m);
+ const chartRoot=history?$('ra-history-view'):$('ra-overview-charts');
+ const chartWidth=Math.max(0,(chartRoot?.clientWidth||0)-64);
+ const chart='<div style="overflow-x:auto">'+api.svg(m,true,chartWidth)+'</div>'+api.legend(m);
  const rank=m.series.map((s,i)=>[fmt(i+1),esc(s.name),fmt(s.total),m.total?(100*s.total/m.total).toFixed(1).replace('.',',')+'%':'—',raDashLink('management',JSON.stringify([s.name,'']),'Ver protocolos')]);
  return controls+actions+kpis+chart+'<h4>Ranking de improcedências por gerência</h4>'+raDashTable(['Posição','Gerência','Quantidade','Participação','Consulta'],rank)+(history?'<p class="v20-muted">Motivos não disponíveis nas fotografias históricas. A classificação por gerência usa o mês da tratativa.</p>':'')+'<p class="v20-muted">Volume absoluto de aberturas improcedentes, não taxa de erro. Gerências sem vínculo são identificadas separadamente.</p>';
 }
