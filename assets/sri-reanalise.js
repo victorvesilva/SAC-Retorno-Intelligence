@@ -317,6 +317,7 @@ function raGraphAction(kind,key){
  const sameHour=(value,h)=>!!value&&dayKey(value)===date&&new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(new Date(value))===h;
  let predicate,label;
  if(kind==='critical'){predicate=r=>pending(r)&&critical(r)===key;label='Criticidade: '+key;}
+ else if(kind==='reason'){predicate=r=>r.outcome==='Improcedente'&&(r.reason_code||'legacy')===key;label='Improcedência · '+(window.sriRaReasons.get(key)?.name||'Histórico sem motivo padronizado');}
  else if(kind==='area'){predicate=r=>r.outcome==='Procedente'&&String(r.area_code||'Não informado')===key;label='Procedente · área: '+(state.areas.find(a=>a.code===key)?.name||key);}
  else if(kind==='operadora'){predicate=r=>String(r.source.Operadora||'Não informado')===key;label='Operadora: '+key;}
  else if(kind==='operator'){const activityDay=state.operatorPeriod;predicate=r=>raOperatorDayEntry(r,activityDay)?.key===key;label='Operador: '+(state.candidates.find(o=>o.id===key)?.full_name||'Fora da lista de elegíveis')+' · '+activityDay.split('-').reverse().join('/');}
@@ -449,7 +450,10 @@ function raDashCards(rows,day,history=false,performanceDay=day,maxDay=dayKey(Dat
  raDashDailyBars(results,'daily-result',true)+exp('daily-result')+raDashTable(['Data','Procedentes','Improcedentes','Pendentes','Total','Consulta'],results.map(g=>[esc(raDashDayLabel(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),raDashLink('daily-result',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(results,'proc')),fmt(sum(results,'improc')),fmt(sum(results,'pending')),fmt(total(results)),'—']])));
  const performanceControl='<div class="ra-graph-day"><label for="'+(history?'ra-history-performance-day':'ra-performance-day')+'">Dia de atuação</label><input type="date" id="'+(history?'ra-history-performance-day':'ra-performance-day')+'" max="'+esc(maxDay)+'" value="'+esc(performanceDay)+'"></div>';
  const opCard=wrap('Desempenho operacional por colaborador','Dia de atuação '+raDashDayLabel(performanceDay)+': tratativas pelo autor e pendências ainda abertas atribuídas no dia. Taxa = (procedentes + improcedentes) / total. Não reconstrói pendências históricas.',performanceControl+exp('daily-operator')+raDashTable(['Colaborador','Procedentes','Improcedentes','Pendentes','Total','Taxa de tratativa','Consulta'],ops.map(g=>[esc(label(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),fmtRate(g.proc,g.improc,g.total),raDashLink('daily-operator',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(ops,'proc')),fmt(sum(ops,'improc')),fmt(sum(ops,'pending')),fmt(total(ops)),fmtRate(sum(ops,'proc'),sum(ops,'improc'),total(ops)),'—']])));
- return openCard+prodCard+loginCard+resultCard+opCard;
+ const reasonRows=raGroup(rows.filter(r=>r.treated_at&&r.outcome==='Improcedente'),r=>r.reason_code||'legacy');
+ const reasonTotal=reasonRows.reduce((n,g)=>n+g[1],0);
+ const reasonCard=history?'':wrap('Improcedências por motivo','Carteira atual · motivos padronizados; justificativas antigas preservadas separadamente.',raDashTable(['Motivo','Quantidade','% das improcedências','Consulta'],reasonRows.map(([k,n])=>[esc(window.sriRaReasons.get(k)?k+' - '+window.sriRaReasons.get(k).name:'Histórico sem motivo padronizado'),fmt(n),reasonTotal?(n*100/reasonTotal).toFixed(1).replace('.',',')+'%':'—',raDashLink('reason',k,'Ver protocolos')])),true);
+ return openCard+prodCard+loginCard+reasonCard+resultCard+opCard;
 }
 function raDashExport(kind,rows,day,history=false){
  if(!canManage()||typeof window.v195MakeXlsx!=='function')return;
@@ -890,6 +894,47 @@ function raAreaPicker(root,areas){
  });
  root.addEventListener('focusout',()=>{setTimeout(()=>{if(!root.contains(document.activeElement))close()},0)});
 }
+function raReasonPicker(root,areas){
+ root.innerHTML='<div class="ra-field"><label for="ra-reason-search">Motivo da improcedência <span aria-hidden="true">*</span></label><div class="ra-combobox"><div class="ra-combo-input"><span aria-hidden="true">⌕</span><input id="ra-reason-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ra-reason-list" aria-describedby="ra-reason-hint" autocomplete="off" placeholder="Pesquisar motivo por palavras-chave ou código..." required><button type="button" class="ra-combo-clear" id="ra-reason-clear" aria-label="Limpar motivo">×</button></div><input id="ra-reason" type="hidden" value=""><div id="ra-reason-list" class="ra-area-list" role="listbox" aria-label="Motivos disponíveis" hidden></div></div><small id="ra-reason-hint" class="ra-field-hint">Selecione um motivo da lista.</small></div><div id="ra-other-field"></div>';
+ const input=$('ra-reason-search'),list=$('ra-reason-list'),hidden=$('ra-reason'),hint=$('ra-reason-hint'),clear=$('ra-reason-clear');
+ let visible=[],active=-1;
+ function toggleOther(code){const target=$('ra-other-field');if(code!=='22'){target.replaceChildren();return;}if($('ra-observation'))return;target.innerHTML='<div class="ra-field"><label for="ra-observation">Observação / justificativa *</label><textarea id="ra-observation" required maxlength="4000" placeholder="Descreva a justificativa da improcedência..."></textarea><small id="ra-count" class="ra-field-hint">0 / 4000 caracteres</small></div>';$('ra-observation').oninput=()=>{$('ra-count').textContent=$('ra-observation').value.length+' / 4000 caracteres';};}
+
+ function close(){list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1}
+ function mark(index){
+  active=index;
+  const opts=list.querySelectorAll('[role="option"]');
+  opts.forEach((el,i)=>{el.classList.toggle('active',i===index);el.setAttribute('aria-selected',String(i===index))});
+  if(index>=0&&opts[index]){input.setAttribute('aria-activedescendant',opts[index].id);opts[index].scrollIntoView({block:'nearest'})}else input.removeAttribute('aria-activedescendant');
+ }
+ function choose(a){
+  if(!a||!areas.some(x=>String(x.code)===String(a.code)))return;
+  hidden.value=String(a.code);toggleOther(hidden.value);input.value=String(a.code)+' - '+String(a.name);input.setCustomValidity('');hint.textContent='Motivo selecionado: '+a.name+' ('+a.code+')';hint.classList.add('ra-field-valid');close();input.focus({preventScroll:true});
+ }
+ function paint(query){
+  visible=window.sriRaReasons.search(query);active=-1;input.removeAttribute('aria-activedescendant');
+  list.innerHTML=visible.length?visible.map((a,i)=>'<div role="option" id="ra-reason-option-'+i+'" aria-selected="false" data-ra-reason-index="'+i+'" class="ra-area-option"><strong>'+esc(a.code)+' - '+esc(a.name)+'</strong></div>').join(''):'<div class="ra-area-empty">Nenhum motivo encontrado.</div>';
+  list.hidden=false;input.setAttribute('aria-expanded','true');
+  hint.textContent=visible.length+' motivo(s) encontrado(s)';hint.classList.remove('ra-field-valid');
+ }
+ function invalidate(){hidden.value='';toggleOther('');input.setCustomValidity(input.value.trim()?'Selecione um motivo válido na lista.':'');hint.classList.remove('ra-field-valid')}
+ input.addEventListener('input',()=>{invalidate();paint(input.value)});
+ input.addEventListener('focus',()=>{if(!hidden.value)paint(input.value)});
+ input.addEventListener('click',()=>{if(list.hidden)paint(hidden.value?'':input.value)});
+ clear.onclick=()=>{input.value='';invalidate();paint('');input.focus()};
+ list.addEventListener('pointerdown',e=>{if(e.target.closest('[data-ra-reason-index]'))e.preventDefault()});
+ list.addEventListener('click',e=>{const opt=e.target.closest('[data-ra-reason-index]');if(opt)choose(visible[Number(opt.dataset.raReasonIndex)])});
+ input.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();close();return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();if(list.hidden)paint(hidden.value?'':input.value);
+   if(visible.length)mark(active<0?(e.key==='ArrowDown'?0:visible.length-1):(active+(e.key==='ArrowDown'?1:-1)+visible.length)%visible.length);
+  }else if(e.key==='Enter'&&!list.hidden){
+   e.preventDefault();if(active>=0)choose(visible[active]);else if(visible.length===1)choose(visible[0]);
+  }else if(e.key==='Tab')close();
+ });
+ root.addEventListener('focusout',()=>{setTimeout(()=>{if(!root.contains(document.activeElement))close()},0)});
+}
 function raModalDate(value){return value?dateFmt(value).replace(',',''):'—'}
 function raFieldData(row,keys){return '<dl class="ra-detail-grid">'+keys.map(k=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(sourceDisplay(row,k))+'</dd></div>').join('')+'</dl>'}
 function openModal(id){
@@ -904,10 +949,10 @@ function openModal(id){
  raFieldData(row,['Nº do Registro','Status Fechamento','Operadora','UF','Cidade Endereço','Código Usuário'])+
  '<div class="ra-detail-subtitle">Classificação da demanda</div>'+raFieldData(row,['Setor','Motivo','Assunto','SubAssunto'])+
  '<div class="ra-detail-subtitle">Datas e prazos</div>'+raFieldData(row,['Data Abertura','Data Hora Abertura','Data Limite Conclusão','Data Conclusão'])+'</section>';
- const treatment=editable?'<section class="ra-modal-section ra-treatment-section"><div class="ra-section-label"><span>02</span><div><h3>Registro da tratativa</h3><p>Preencha os campos obrigatórios para concluir.</p></div></div><form id="ra-form"><div class="ra-field"><label for="ra-login">Login SIGO que realizou a abertura <span aria-hidden="true">*</span></label><input id="ra-login" required maxlength="100" placeholder="Informe o login SIGO" autocomplete="off"></div><fieldset class="ra-outcome-group"><legend>Resultado da análise *</legend><div class="ra-outcome-grid"><label class="ra-outcome-option ra-outcome-proc"><input type="radio" name="ra-outcome-choice" value="Procedente" required><span class="ra-outcome-symbol" aria-hidden="true">✓</span><span><strong>Procedente</strong><small>Indique a área responsável</small></span></label><label class="ra-outcome-option ra-outcome-improc"><input type="radio" name="ra-outcome-choice" value="Improcedente" required><span class="ra-outcome-symbol" aria-hidden="true">×</span><span><strong>Improcedente</strong><small>Registre a justificativa</small></span></label></div></fieldset><div id="ra-condition" class="ra-condition"></div><div id="ra-form-msg" class="ra-form-message" role="alert"></div></form></section>':
+ const treatment=editable?'<section class="ra-modal-section ra-treatment-section"><div class="ra-section-label"><span>02</span><div><h3>Registro da tratativa</h3><p>Preencha os campos obrigatórios para concluir.</p></div></div><form id="ra-form"><div class="ra-field"><label for="ra-login">Login SIGO que realizou a abertura <span aria-hidden="true">*</span></label><input id="ra-login" required maxlength="100" placeholder="Informe o login SIGO" autocomplete="off"></div><fieldset class="ra-outcome-group"><legend>Resultado da análise *</legend><div class="ra-outcome-grid"><label class="ra-outcome-option ra-outcome-proc"><input type="radio" name="ra-outcome-choice" value="Procedente" required><span class="ra-outcome-symbol" aria-hidden="true">✓</span><span><strong>Procedente</strong><small>Indique a área responsável</small></span></label><label class="ra-outcome-option ra-outcome-improc"><input type="radio" name="ra-outcome-choice" value="Improcedente" required><span class="ra-outcome-symbol" aria-hidden="true">×</span><span><strong>Improcedente</strong><small>Selecione o motivo</small></span></label></div></fieldset><div id="ra-condition" class="ra-condition"></div><div id="ra-form-msg" class="ra-form-message" role="alert"></div></form></section>':
  '<section class="ra-modal-section ra-result-section"><div class="ra-section-label"><span>02</span><div><h3>Resultado da análise</h3><p>'+ (row.treated_at?'Tratativa registrada no Intelligence':'Protocolo disponível apenas para consulta')+'</p></div></div>'+
  '<div class="ra-result-banner '+(row.outcome==='Procedente'?'ra-result-proc':row.outcome==='Improcedente'?'ra-result-improc':'')+'"><span aria-hidden="true">'+(row.treated_at?'✓':'i')+'</span><div><small>Resultado registrado</small><strong>'+esc(result)+'</strong></div><small>'+esc(raModalDate(row.treated_at))+'</small></div>'+
- '<dl class="ra-detail-grid ra-result-data"><div><dt>Login SIGO de abertura</dt><dd>'+esc(row.origin_login||'—')+'</dd></div><div><dt>Área responsável</dt><dd>'+esc(state.areas.find(a=>a.code===row.area_code)?.name||row.area_code||'—')+'</dd></div><div class="ra-detail-wide"><dt>Observação</dt><dd>'+esc(row.observation||'—')+'</dd></div></dl></section>';
+ '<dl class="ra-detail-grid ra-result-data"><div><dt>Login SIGO de abertura</dt><dd>'+esc(row.origin_login||'—')+'</dd></div><div><dt>Área responsável</dt><dd>'+esc(state.areas.find(a=>a.code===row.area_code)?.name||row.area_code||'—')+'</dd></div>'+(row.outcome==='Improcedente'?'<div class="ra-detail-wide"><dt>Motivo da improcedência</dt><dd>'+esc(row.reason_code?row.reason_code+' - '+window.sriRaReasons.label(row):'Histórico sem motivo padronizado')+'</dd></div>':'')+'<div class="ra-detail-wide"><dt>Observação / justificativa</dt><dd>'+esc(window.sriRaReasons.observation(row)||'—')+'</dd></div></dl></section>';
  d.innerHTML='<header class="ra-modern-head"><div><span class="ra-modal-eyebrow">SAC REANÁLISE · '+esc(title.toUpperCase())+'</span><h2 id="ra-modal-title">Protocolo '+esc(row.protocol)+'</h2><div class="ra-modal-badges">'+critHTML(row)+raStatusBadge(row)+'<span class="ra-modal-time">'+esc(mins(row))+' desde a abertura'+(row.treated_at?' até a tratativa':'')+'</span></div></div><button type="button" class="ra-modal-close" id="ra-close" aria-label="Fechar modal">×</button></header>'+
  '<div class="ra-modal-body">'+overview+treatment+'<details class="ra-modal-section ra-history"><summary><span class="ra-section-label"><span>03</span><span><strong>Histórico de movimentações</strong><small>Acompanhe os eventos deste protocolo</small></span></span><span aria-hidden="true" class="ra-history-arrow">⌄</span></summary><div id="ra-event-list" role="status" class="ra-timeline">Carregando histórico…</div></details></div>'+
  '<footer class="ra-modern-footer"><span>'+ (editable?'* Campos obrigatórios':'Modo consulta · sem edição')+'</span><div><button type="button" class="dist-btn" id="ra-cancel">'+(editable?'Cancelar':'Fechar')+'</button>'+(editable?'<button type="submit" form="ra-form" class="dist-btn primary" id="ra-save">Concluir tratativa</button>':'')+'</div></footer>';
@@ -932,20 +977,19 @@ function openModal(id){
   form.querySelectorAll('.ra-outcome-option').forEach(label=>label.classList.toggle('selected',label.querySelector('input').checked));
   if(el.value==='Procedente')raAreaPicker(root,state.areas);
   else{
-   root.innerHTML='<div class="ra-field"><label for="ra-observation">Observação / justificativa *</label><textarea id="ra-observation" required maxlength="4000" placeholder="Descreva a justificativa da improcedência..."></textarea><small id="ra-count" class="ra-field-hint">0 / 4000 caracteres</small></div>';
-   $('ra-observation').oninput=()=>{$('ra-count').textContent=$('ra-observation').value.length+' / 4000 caracteres'};
+   raReasonPicker(root,window.sriRaReasons.catalog);
   }
  });
  form.onsubmit=async e=>{
   e.preventDefault();if(saving||closing)return;
-  const outcome=form.querySelector('[name="ra-outcome-choice"]:checked')?.value,login=$('ra-login').value.trim(),area=$('ra-area')?.value||null,observation=$('ra-observation')?.value.trim()||null;
+  const outcome=form.querySelector('[name="ra-outcome-choice"]:checked')?.value,login=$('ra-login').value.trim(),area=$('ra-area')?.value||null,reason=$('ra-reason')?.value||null,observation=$('ra-observation')?.value.trim()||null;
   if(!login){message.textContent='Informe o login SIGO.';$('ra-login').focus();return}
   if(!['Procedente','Improcedente'].includes(outcome)){message.textContent='Selecione o resultado da análise.';return}
   if(outcome==='Procedente'&&!state.areas.some(a=>String(a.code)===area)){message.textContent='Selecione uma área válida na lista.';$('ra-area-search')?.focus();return}
-  if(outcome==='Improcedente'&&!observation){message.textContent='Informe a justificativa da improcedência.';$('ra-observation')?.focus();return}
+  if(outcome==='Improcedente'){const error=window.sriRaReasons.validate(reason,observation);if(error){message.textContent=error;(reason==='22'?$('ra-observation'):$('ra-reason-search'))?.focus();return}}
   saving=true;btn.disabled=true;btn.textContent='Salvando…';message.textContent='';$('ra-close').disabled=true;$('ra-cancel').disabled=true;d.setAttribute('aria-busy','true');
   try{
-   await rpc('sri_ra_treat',{p_protocol:id,p_login:login,p_outcome:outcome,p_area:outcome==='Procedente'?area:null,p_observation:outcome==='Improcedente'?observation:null});
+   await rpc('sri_ra_treat_v2',{p_protocol:id,p_login:login,p_outcome:outcome,p_area:outcome==='Procedente'?area:null,p_reason:outcome==='Improcedente'?reason:null,p_observation:outcome==='Improcedente'&&reason==='22'?observation:null});
   }catch(err){if(d.isConnected){message.textContent='Não foi possível concluir: '+String(err?.message||err);saving=false;btn.disabled=false;btn.textContent='Concluir tratativa';$('ra-close').disabled=false;$('ra-cancel').disabled=false;d.removeAttribute('aria-busy')}return}
   if(epoch!==state.epoch)return;
   saving=false;d.close();
