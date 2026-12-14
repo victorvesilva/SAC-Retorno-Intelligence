@@ -317,6 +317,7 @@ function raGraphAction(kind,key){
  const sameHour=(value,h)=>!!value&&dayKey(value)===date&&new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(new Date(value))===h;
  let predicate,label;
  if(kind==='critical'){predicate=r=>pending(r)&&critical(r)===key;label='Criticidade: '+key;}
+ else if(kind==='management'){const ids=managementIds(state.rows,false,dayKey(Date.now()),key);predicate=r=>ids.has(String(r.protocol));const [name,date]=JSON.parse(key);label='Improcedências · '+name+(date?' · '+raDashDayLabel(date):'');}
  else if(kind==='reason'){predicate=r=>r.outcome==='Improcedente'&&(r.reason_code||'legacy')===key;label='Improcedência · '+(window.sriRaReasons.get(key)?.name||'Histórico sem motivo padronizado');}
  else if(kind==='area'){predicate=r=>r.outcome==='Procedente'&&String(r.area_code||'Não informado')===key;label='Procedente · área: '+(state.areas.find(a=>a.code===key)?.name||key);}
  else if(kind==='operadora'){predicate=r=>String(r.source.Operadora||'Não informado')===key;label='Operadora: '+key;}
@@ -337,7 +338,7 @@ function raGraphAction(kind,key){
 const raQf=window.sriQfHierarchy;
 const qfContexts=[{index:new Map(),errors:[],available:[],selected:{},seq:0},{index:new Map(),errors:[],available:[],selected:{},seq:0}];
 const qfContext=history=>qfContexts[history?1:0];
-function qfReset(){for(const c of qfContexts){c.seq++;c.index=new Map();c.errors=[];c.available=[];c.selected={};}}
+function qfReset(){managementFilters[0]={};managementFilters[1]={};for(const c of qfContexts){c.seq++;c.index=new Map();c.errors=[];c.available=[];c.selected={};}}
 async function qfLoad(rows,history=false){
  if(!canManage()||!raQf)return;
  const c=qfContext(history),seq=++c.seq,epoch=state.epoch;
@@ -432,6 +433,44 @@ function raDashProductivity(groups,names){
  }).join('')+'</div>';
 }
 
+/* Visão de gerência: filtros independentes em carteira e fotografia. */
+const managementFilters=[{},{}];
+function managementFilter(history){return managementFilters[history?1:0]}
+function managementModel(rows,history=false,maxDay=dayKey(Date.now())){
+ return window.sriRaManagement.build(rows,qfContext(history).index,raQf,managementFilter(history),maxDay);
+}
+function managementCard(rows,history,maxDay){
+ const api=window.sriRaManagement,m=managementModel(rows,history,maxDay),f=managementFilter(history);
+ const option=(v,label,selected)=>'<option value="'+esc(v)+'"'+(selected===v?' selected':'')+'>'+esc(label)+'</option>';
+ const controls='<div class="ra-filter-grid" aria-label="Filtros de improcedências por gerência"><label class="v20-field">Data inicial<input type="date" data-ra-management-filter="from" value="'+esc(m.from)+'" max="'+esc(maxDay)+'"></label><label class="v20-field">Data final<input type="date" data-ra-management-filter="to" value="'+esc(m.to)+'" max="'+esc(maxDay)+'"></label><label class="v20-field">Gerência<select data-ra-management-filter="manager">'+option('','Todas',f.manager)+(f.manager&&!m.options.includes(f.manager)?option(f.manager,f.manager,f.manager):'')+m.options.map(v=>option(v,v,f.manager)).join('')+'</select></label><label class="v20-field">Motivo de improcedência<select data-ra-management-filter="reason"'+(history?' disabled title="Motivo não armazenado na fotografia histórica"':'')+'>'+option('','Todos',f.reason)+(!history?window.sriRaReasons.catalog.map(r=>option(r.code,r.code+' - '+r.name,f.reason)).join('')+option('legacy','Histórico sem motivo padronizado',f.reason):'')+'</select></label></div>';
+ const top=m.leader,share=top&&m.total?(100*top.total/m.total).toFixed(1).replace('.',',')+'%':'—';
+ const tied=top?m.series.filter(s=>s.total===top.total):[],leader=tied.length>1?'Empate ('+tied.length+' gerências)':top?.name||'—';
+ const kpis='<div class="dist-kpis ra-top-kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+[['Total de improcedências',fmt(m.total)],['Maior concentração',leader],['Participação da líder',share]].map(([k,v])=>'<div class="dist-kpi"><span>'+esc(k)+'</span><strong style="font-size:20px;overflow-wrap:anywhere">'+esc(v)+'</strong></div>').join('')+'</div>';
+ const actions='<div class="ra-actions"><button class="dist-btn" type="button" data-ra-management-export="excel"'+(m.invalid?' disabled':'')+'>Exportar Excel</button><button class="dist-btn" type="button" data-ra-management-export="pdf"'+(m.invalid?' disabled':'')+'>Exportar PDF</button><button class="dist-btn" type="button" data-ra-management-clear>Limpar filtros</button></div>';
+ if(m.invalid)return controls+actions+'<p role="alert">Informe um período válido de até 366 dias, dentro da data de referência.</p>';
+ const chart='<div style="overflow-x:auto">'+api.svg(m)+'</div>'+api.legend(m);
+ const rank=m.series.map((s,i)=>[fmt(i+1),esc(s.name),fmt(s.total),m.total?(100*s.total/m.total).toFixed(1).replace('.',',')+'%':'—',raDashLink('management',JSON.stringify([s.name,'']),'Ver protocolos')]);
+ return controls+actions+kpis+chart+'<h4>Ranking de improcedências por gerência</h4>'+raDashTable(['Posição','Gerência','Quantidade','Participação','Consulta'],rank)+(history?'<p class="v20-muted">Motivos não disponíveis nas fotografias históricas. A classificação por gerência usa o mês da tratativa.</p>':'')+'<p class="v20-muted">Volume absoluto de aberturas improcedentes, não taxa de erro. Gerências sem vínculo são identificadas separadamente.</p>';
+}
+function managementChange(e,history,maxDay){
+ const k=e.target.dataset.raManagementFilter;if(!['from','to','manager','reason'].includes(k))return false;
+ if(history&&k==='reason')return true;
+ managementFilter(history)[k]=e.target.value;
+ if(history){hist.chart=null;hist.page=0;historyRender();}else renderCharts();
+ const root=history?$('ra-history-view'):$('ra-overview-charts');root?.querySelector('[data-ra-management-filter="'+k+'"]')?.focus();return true;
+}
+function managementClear(history){managementFilters[history?1:0]={};if(history){hist.chart=null;hist.page=0;historyRender();}else renderCharts();}
+function managementExport(kind,rows,history,maxDay){
+ const m=managementModel(rows,history,maxDay);if(m.invalid)return;
+ const f=managementFilter(history),context=m.from+' a '+m.to+' · Gerência: '+(f.manager||'Todas')+' · Motivo: '+(window.sriRaReasons.get(f.reason)?.name||(f.reason==='legacy'?'Histórico sem motivo padronizado':'Todos'))+(history?' · Fotografia histórica':' · Carteira atual');
+ const report=window.sriRaManagement.report(m,context);
+ if(kind==='excel')window.sriReportDocument.excel(report,'SAC_REANALISE_GERENCIAS_'+m.to+'.xlsx');
+ else if(kind==='pdf')window.sriReportDocument.print(report);
+}
+function managementIds(rows,history,maxDay,key){
+ const [name,date]=JSON.parse(key);return new Set(managementModel(rows,history,maxDay).selected.filter(r=>r.gerencia===name&&(!date||r.date===date)).map(r=>r.protocol));
+}
+
 function raDashCards(rows,day,history=false,performanceDay=day,maxDay=dayKey(Date.now())){
  const names=new Map(state.candidates.map(o=>[String(o.id),o.full_name]));
  const label=k=>names.get(k)||'Operador não identificado ('+k+')';
@@ -453,7 +492,8 @@ function raDashCards(rows,day,history=false,performanceDay=day,maxDay=dayKey(Dat
  const reasonRows=raGroup(rows.filter(r=>r.treated_at&&r.outcome==='Improcedente'),r=>r.reason_code||'legacy');
  const reasonTotal=reasonRows.reduce((n,g)=>n+g[1],0);
  const reasonCard=history?'':wrap('Improcedências por motivo','Carteira atual · motivos padronizados; justificativas antigas preservadas separadamente.',raDashTable(['Motivo','Quantidade','% das improcedências','Consulta'],reasonRows.map(([k,n])=>[esc(window.sriRaReasons.get(k)?k+' - '+window.sriRaReasons.get(k).name:'Histórico sem motivo padronizado'),fmt(n),reasonTotal?(n*100/reasonTotal).toFixed(1).replace('.',',')+'%':'—',raDashLink('reason',k,'Ver protocolos')])),true);
- return openCard+prodCard+loginCard+reasonCard+resultCard+opCard;
+ const management=window.sriRaManagement?wrap('Evolução de improcedências por gerência','Data de abertura · login SIGO vinculado ao Quadro Funcional do mês da tratativa.',managementCard(rows,history,maxDay),true):'';
+ return openCard+prodCard+management+loginCard+reasonCard+resultCard+opCard;
 }
 function raDashExport(kind,rows,day,history=false){
  if(!canManage()||typeof window.v195MakeXlsx!=='function')return;
@@ -483,8 +523,8 @@ function renderCharts(){
  const headline='<div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Dados da carteira atual acessível ao seu perfil. Clique em uma categoria para consultar os protocolos.</p></div>'+
   '<button id="ra-graph-to-distribution" class="dist-btn" type="button">Ir para Distribuição</button></div>';
  root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+raDashCards(rows,state.operatorPeriod,false,state.performancePeriod)+'</div><p class="ra-graph-callout">Tempo médio por tratativa: distribuição ao último operador → conclusão da tratativa; somente registros válidos. Dados da carteira autorizada, sem soma de fotografias.</p></div>';
- root.onchange=e=>qfChange(e,false);
- root.onclick=e=>{if(e.target.closest('[data-ra-qf-clear]')){qfContext(false).selected={};renderCharts();return;}const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,rows,ex.dataset.raDashExport==='daily-operator'?state.performancePeriod:state.operatorPeriod);return;}const target=e.target.closest('[data-ra-chart-kind]');if(target&&root.contains(target))raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)};
+ root.onchange=e=>{if(!managementChange(e,false,dayKey(Date.now())))qfChange(e,false);};
+ root.onclick=e=>{const me=e.target.closest('[data-ra-management-export]');if(me){managementExport(me.dataset.raManagementExport,rows,false,dayKey(Date.now()));return;}if(e.target.closest('[data-ra-management-clear]')){managementClear(false);return;}if(e.target.closest('[data-ra-qf-clear]')){qfContext(false).selected={};renderCharts();return;}const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,rows,ex.dataset.raDashExport==='daily-operator'?state.performancePeriod:state.operatorPeriod);return;}const target=e.target.closest('[data-ra-chart-kind]');if(target&&root.contains(target))raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)};
  root.onkeydown=e=>{if(!['Enter',' '].includes(e.key))return;const target=e.target.closest('svg [data-ra-chart-kind]');if(target&&root.contains(target)){e.preventDefault();raGraphAction(target.dataset.raChartKind,target.dataset.raChartKey)}};
 
  $('ra-operator-day').onchange=e=>{const value=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value<=dayKey(Date.now())){state.operatorPeriod=value;renderCharts();$('ra-operator-day')?.focus()}else e.target.value=state.operatorPeriod;};
@@ -497,7 +537,7 @@ function renderCharts(){
 const raOverviewFilters=window.sriRaOverviewFilters;
 const hist={day:'',id:'',operatorDay:'',performanceDay:'',rows:null,key:'',error:'',seq:0,filter:'',chart:null,page:0,pending:false};
 function historyReset(){hist.seq++;Object.assign(hist,{day:'',id:'',operatorDay:'',performanceDay:'',rows:null,key:'',error:'',filter:'',chart:null,page:0,pending:false});}
-function historySetFilter(day,id=''){if(day===hist.day&&id===hist.id)return;historyReset();hist.day=day;hist.id=day?id:'';const q=qfContext(true);q.seq++;q.index=new Map();q.errors=[];q.available=[];q.selected={};historyRender();}
+function historySetFilter(day,id=''){if(day===hist.day&&id===hist.id)return;managementFilters[1]={};historyReset();hist.day=day;hist.id=day?id:'';const q=qfContext(true);q.seq++;q.index=new Map();q.errors=[];q.available=[];q.selected={};historyRender();}
 const histItems=[
  ['total','Total de demandas',r=>true],['distributed','Distribuídas',r=>!!r.assigned_to],['unassigned','Não distribuídas',r=>!r.assigned_to&&!r.treated_at&&!isClosed(r)],
  ['treated','Tratadas',r=>!!r.treated_at],['pending','Pendentes',r=>!r.treated_at&&!isClosed(r)],['percent','Taxa de tratativa',r=>!!r.treated_at],
@@ -559,6 +599,7 @@ function historyChartMatch(r,kind,key,item){
  if(kind==='critical')return !r.treated_at&&!isClosed(r)&&critical(r,now)===key;
  if(kind==='area')return r.outcome==='Procedente'&&group(r.area_code)===key;
  if(kind==='operadora')return group(r.source.Operadora)===key;
+ if(kind==='management'){const [name,date]=JSON.parse(key),f=managementFilter(true),api=window.sriRaManagement;if(!raQf.eligible(r))return false;const d=api.day(r.opened_at),link=raQf.lookup(r,qfContext(true).index),manager=link.linked&&link.gerente!=='Não identificado'?link.gerente:api.unknown;return manager===name&&(!date||d===date)&&d>=(f.from||new Date(Date.parse(day+'T12:00:00Z')-13*86400000).toISOString().slice(0,10))&&d<=(f.to||day)&&(!f.manager||manager===f.manager);}
  if(kind==='qf-login')return raQf.eligible(r)&&raQf.lookup(r,qfContext(true).index).key===key;
  if(kind==='login'||kind.startsWith('daily-'))return raDashKey(r,kind,kind==='daily-operator'?(hist.performanceDay||day):kind==='daily-productivity'?(hist.operatorDay||day):day)===key&&(!['daily-result','daily-operator'].includes(kind)||!!raResult(r));
  if(kind==='operator')return historyOperatorEntry(r,day)?.key===key;
@@ -567,6 +608,7 @@ function historyChartMatch(r,kind,key,item){
 }
 function historyChartLabel(chart){
  const {kind,key}=chart;
+ if(kind==='management'){const [name,date]=JSON.parse(key);return 'Improcedências · '+name+(date?' · '+raDashDayLabel(date):'');}
  if(kind==='qf-login')return 'Improcedência · login SIGO: '+JSON.parse(key)[0];
  if(kind==='operator')return 'Operador: '+(state.candidates.find(o=>o.id===key)?.full_name||'Operador fora da lista atual');
  if(kind==='area')return 'Procedência · '+(state.areas.find(a=>a.code===key)?.name||key);
@@ -624,9 +666,10 @@ function historyRender(){
    const field=id==='ra-history-operator-day'?'operatorDay':'performanceDay';
    if(!raOverviewFilters.validActivityDay(e.target.value,maxDay)){e.target.value=hist[field]||maxDay;return;}
    hist[field]=e.target.value;hist.chart=null;hist.page=0;historyRender();$(id)?.focus();return;
-  }qfChange(e,true);
+  }if(!managementChange(e,true,maxDay))qfChange(e,true);
  };
  root.onclick=e=>{
+  const me=e.target.closest('[data-ra-management-export]');if(me){managementExport(me.dataset.raManagementExport,hist.rows||[],true,dayKey(item.imported_at));return;}if(e.target.closest('[data-ra-management-clear]')){managementClear(true);return;}
   if(e.target.closest('[data-ra-qf-clear]')){qfContext(true).selected={};hist.chart=null;hist.page=0;historyRender();return;}
   const ex=e.target.closest('[data-ra-dash-export]');if(ex){raDashExport(ex.dataset.raDashExport,hist.rows||[],ex.dataset.raDashExport==='daily-operator'?hist.performanceDay||dayKey(item.imported_at):hist.operatorDay||dayKey(item.imported_at),true);return;}
   const chart=e.target.closest('[data-ra-chart-kind]');if(chart&&hist.rows){hist.chart={kind:chart.dataset.raChartKind,key:chart.dataset.raChartKey};hist.page=0;historyRender();$('ra-history-view')?.querySelector('.ra-history-detail-heading')?.scrollIntoView({block:'nearest'});return;}
