@@ -39,7 +39,7 @@ for(let d=0;d<dailyVolumes.length;d++){
   const closedAt=closed?Math.min(demoClock,opened+2*HOUR):null;
   const deadline=opened+(n%6===0?24:72)*HOUR;
   const row={protocol:id,source:{...source,'Nº do Registro':id,'Motivo':['REANÁLISE DE SAC','REANÁLISE DE SAC NDI','REANÁLISE DE SAC PPO'][n%3],'Status Fechamento':closed?'CONCLUÍDO':deadline<demoClock?'PENDENTE VENCIDO':'PENDENTE NO PRAZO','Data Conclusão':closed?iso(closedAt):'','Data Abertura':iso(opened),'Data Hora Abertura':iso(opened),'Data Limite Conclusão':iso(deadline),'Operadora':['HAPVIDA TESTE','NDI TESTE','PPO TESTE'][n%3],'Setor':'TESTE','Assunto':['Autorização','Agendamento','Cadastro','Financeiro'][n%4]},opened_at:iso(opened),deadline_at:iso(deadline),assigned_to:assignedAt?op.id:null,assigned_at:assignedAt?iso(assignedAt):null,treated_by:treated?op.id:null,treated_at:treated?iso(plannedTreatment):null,treated_age_seconds:treated?Math.floor((plannedTreatment-opened)/1000):null,origin_login:treated?originLogins[(n*3+d+Math.floor(n/7))%originLogins.length]:null,outcome,area_code:outcome==='Procedente'?demoAreas[(n+d)%demoAreas.length]:null,observation:outcome==='Improcedente'?'Justificativa fictícia para homologação':null,first_seen:iso(opened),last_seen:iso(demoClock)};
-  tables.sri_ra_protocols.push(row);
+  if(outcome==='Improcedente'&&i%5!==0){row.reason_code=['04','13','06','22','15'][i%5];row.observation=row.reason_code==='22'?'Justificativa fictícia de OUTROS':null;}tables.sri_ra_protocols.push(row);
   if(assignedAt)tables.sri_ra_events.push({id:'demo-ra-assigned-'+i,protocol:id,actor:admin.id,at:iso(assignedAt),action:'assigned',detail:{to:op.id}});
   if(treated)tables.sri_ra_events.push({id:'demo-ra-treated-'+i,protocol:id,actor:op.id,at:iso(plannedTreatment),action:'treated',detail:{outcome,area:row.area_code}});
  }
@@ -188,7 +188,7 @@ window.sriLocalDemoIdentity=()=>logged?tables.profiles.find(x=>x.id===user.id):n
 
 // Quadro Funcional — persistência exclusivamente local e sem dados de produção.
 const qfCache='sri-demo-quadro-funcional-v1';
-function qfHistory(){const v=JSON.parse(localStorage.getItem(qfCache)||'[]');return Array.isArray(v)?v:[];}
+function qfHistory(){const v=JSON.parse(localStorage.getItem(qfCache)||'[]');const actual=Array.isArray(v)?v:[];const months=[...new Set(tables.sri_ra_protocols.filter(r=>r.treated_at).map(r=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date(r.treated_at))+'-01'))];const sample=months.filter(month=>!actual.some(r=>r.competencia===month)).map(month=>({id:'demo-qf-'+month,competencia:month,revisao:1,importado_em:now,importado_por:admin.id,total:18,registros:originLogins.map((login,i)=>({login_sigo:login,colaborador:'Atendente fictício '+(i+1),responsavel_direto:'Supervisor fictício '+(i%6+1),coordenador_operacoes:'Coordenação fictícia '+(i%4+1),gerente:'Gerência fictícia '+['A','B','C'][i%3]}))}));return [...actual,...sample];}
 function qfRead(){
  let rows=reportRole()?qfHistory():[],orders=[];
  const api={select(){return api},eq(k,v){rows=rows.filter(r=>r[k]===v);return api},lte(k,v){rows=rows.filter(r=>r[k]<=v);return api},order(k,o){orders.push([k,o?.ascending!==false]);return api},limit(n){rows.sort((a,b)=>{for(const [k,asc] of orders){let d=typeof a[k]==='number'?a[k]-b[k]:String(a[k]).localeCompare(String(b[k]));if(d)return d*(asc?1:-1);}return 0;});rows=rows.slice(0,n);return api},then(resolve,reject){return Promise.resolve(reportRole()?ok(structuredClone(rows)):failure()).then(resolve,reject)}};
