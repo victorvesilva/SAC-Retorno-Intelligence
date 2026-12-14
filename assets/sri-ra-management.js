@@ -23,20 +23,39 @@ function build(rows,index,qf,filter={},maxDay=day(Date.now())){
  const series=[...by].map(([name,counts])=>({name,values:dates.map(d=>counts.get(d)||0),total:[...counts.values()].reduce((a,b)=>a+b,0)})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'pt-BR')).map((s,i)=>({...s,color:color(i)}));
  return {from,to,invalid,options,dates,series,selected,total:selected.length,leader:series[0]||null};
 }
+/* Dimensões reais do painel. Períodos longos preservam a separação dos pontos com rolagem local. */
+function dimensions(width,count){
+ const viewport=Math.max(1,Math.floor(Number(width)||320));
+ return {width:Math.max(viewport,Math.min(320,viewport),count>31?count*18+58:viewport),height:Math.max(150,Math.min(200,Math.round(150+(viewport-320)*0.045)))};
+}
 function svg(m,interactive=true,availableWidth=0){
  if(!m.series.length)return '<p>Nenhum registro encontrado para este indicador.</p>';
- const minW=Math.max(320,m.dates.length*38+70),w=interactive?Math.max(minW,Math.floor(availableWidth)||680):900,h=interactive?190:270,left=42,right=20,top=18,bottom=interactive?32:42,plotW=w-left-right,plotH=h-top-bottom,max=Math.max(1,...m.series.flatMap(s=>s.values)),step=Math.max(1,Math.ceil(max/4)),ceiling=step*4;
+ const size=dimensions(availableWidth||680,m.dates.length),w=interactive?size.width:900,h=interactive?size.height:270,left=interactive?36:42,right=interactive?18:20,top=interactive?12:18,bottom=interactive?28:42,plotW=w-left-right,plotH=h-top-bottom,max=Math.max(1,...m.series.flatMap(s=>s.values)),step=Math.max(1,Math.ceil(max/4)),ceiling=step*4;
  const x=i=>left+(m.dates.length===1?plotW/2:i*plotW/(m.dates.length-1)),y=v=>top+plotH*(1-v/ceiling);
  const grid=Array.from({length:5},(_,i)=>'<line x1="'+left+'" y1="'+y(i*step)+'" x2="'+(w-right)+'" y2="'+y(i*step)+'" stroke="#d9e3ef"/><text x="'+(left-8)+'" y="'+(y(i*step)+4)+'" font-size="11" text-anchor="end" fill="#64748b">'+i*step+'</text>').join('');
- const interval=Math.max(1,Math.ceil(m.dates.length/(interactive?Math.max(8,Math.floor(w/55)):12)));
- const labels=m.dates.map((d,i)=>i%interval===0||i===m.dates.length-1?'<text x="'+x(i)+'" y="'+(h-15)+'" text-anchor="middle" font-size="10" fill="#64748b">'+esc(d.slice(8,10)+'/'+d.slice(5,7))+'</text>':'').join('');
+ const interval=Math.max(1,Math.ceil(m.dates.length/(interactive?Math.max(2,Math.floor(plotW/55)):12)));
+ const labels=m.dates.map((d,i)=>(i===m.dates.length-1||(i%interval===0&&(m.dates.length-1-i>=interval||i===0)))?'<text x="'+x(i)+'" y="'+(h-15)+'" text-anchor="middle" font-size="10" fill="#64748b">'+esc(d.slice(8,10)+'/'+d.slice(5,7))+'</text>':'').join('');
  const series=m.series.map(s=>'<polyline fill="none" stroke="'+s.color+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="'+s.values.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>'+s.values.map((v,i)=>v||m.dates.length===1?'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="'+s.color+'" stroke="white" stroke-width="1.2"'+(interactive?' tabindex="0" role="button" style="cursor:pointer" data-ra-chart-kind="management" data-ra-chart-key="'+esc(JSON.stringify([s.name,m.dates[i]]))+'" aria-label="'+esc(s.name+' · '+m.dates[i]+' · '+v+' improcedências')+'"':'')+'><title>'+esc(s.name+' · '+m.dates[i]+': '+v)+'</title></circle>':'').join('')).join('');
- return '<svg viewBox="0 0 '+w+' '+h+'" '+(interactive?'style="width:100%;height:190px;min-width:'+minW+'px;display:block"':'style="width:100%;display:block"')+' role="img" aria-label="Evolução diária de improcedências por gerência">'+grid+labels+series+'</svg>';
+ return '<svg viewBox="0 0 '+w+' '+h+'" '+(interactive?'width="'+w+'" height="'+h+'" style="width:'+w+'px;height:'+h+'px;max-width:none;display:block;flex:none"':'style="width:100%;display:block"')+' role="img" aria-label="Evolução diária de improcedências por gerência">'+grid+labels+series+'</svg>';
+}
+/* Observe the plot itself, not its outer grid or the viewport. Redraw only the SVG. */
+function mount(host,m){
+ if(!host)return ()=>{};
+ let disposed=false,last=0,observer=null;
+ const draw=()=>{if(disposed)return;const width=Math.floor(host.clientWidth||0);if(width<1||width===last)return;last=width;
+  const focused=host.querySelector?.(':focus'),key=focused?.getAttribute?.('data-ra-chart-key'),scroll=host.scrollLeft||0;
+  host.innerHTML=svg(m,true,width);host.scrollLeft=scroll;
+  if(key){const target=Array.from(host.querySelectorAll('[data-ra-chart-key]')).find(el=>el.getAttribute('data-ra-chart-key')===key);target?.focus({preventScroll:true});}
+ };
+ draw();
+ if(typeof root.ResizeObserver==='function'){observer=new root.ResizeObserver(draw);observer.observe(host);}
+ else root.addEventListener?.('resize',draw);
+ return ()=>{disposed=true;observer?.disconnect();root.removeEventListener?.('resize',draw);};
 }
 function legend(m){return '<div style="display:flex;flex-wrap:wrap;gap:8px 15px;margin:8px 0">'+m.series.map(s=>'<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;overflow-wrap:anywhere"><i style="width:10px;height:10px;background:'+s.color+';border-radius:50%;display:inline-block"></i>'+esc(s.name)+'</span>').join('')+'</div>';}
 function report(m,context=''){
  const rank=m.series.map(s=>[s.name,s.total,m.total?Math.round(s.total*1000/m.total)/10:0]);
  return {operation:'SAC Reanálise',title:'Evolução de improcedências por gerência',context,generated:new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),scope:'Data de abertura; gerência do login SIGO pela competência da tratativa. Protocolos únicos; sem soma de extrações.',sections:[{id:'management',title:'Improcedências por gerência',subtitle:'Volume de protocolos improcedentes, não taxa de erro sobre todas as aberturas.',kpis:[['Total de improcedências',m.total],['Maior concentração',m.leader?.name||'—'],['Participação (%)',m.leader&&m.total?Math.round(m.leader.total*1000/m.total)/10:0]],managementTrend:m,tables:[{name:'Ranking por gerência',headers:['Gerência','Quantidade','Participação (%)'],rows:rank},{name:'Evolução diária por gerência',headers:['Data de abertura','Gerência','Improcedências'],rows:m.dates.flatMap((d,i)=>m.series.map(s=>[d,s.name,s.values[i]]))}]}]};
 }
-const api={build,entries,day,svg,legend,report,unknown,legacy};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.sriRaManagement=api;
+const api={build,entries,day,svg,legend,report,unknown,legacy,dimensions,mount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.sriRaManagement=api;
 })(typeof window!=='undefined'?window:globalThis);
