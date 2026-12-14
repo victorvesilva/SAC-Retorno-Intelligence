@@ -5463,7 +5463,7 @@ function v195ExportCsv(){if(!v195State.comparison)return;csvDownload(v195DiffArr
 function v195ExportXlsx(){if(!v195State.comparison)return;const c=v195State.comparison,q=ui.quality||{};const tabs=[['RESUMO',[['INDICADOR','EXCEL','INTELLIGENCE','DIFERENÇA'],['Linhas totais',c.excel.total,c.tool.total,c.tool.total-c.excel.total],['SAC Retorno',c.excel.ret,c.tool.ret,c.tool.ret-c.excel.ret],['WhatsSAC',c.excel.what,c.tool.what,c.tool.what-c.excel.what],['Monitorados',c.excel.monitor,c.tool.monitor,c.tool.monitor-c.excel.monitor],['Protocolos únicos monitorados',c.excel.unique,c.tool.unique,c.tool.unique-c.excel.unique],['Divergências por ocorrência',c.diffs.length,'',''],['Protocolos ATIVO com agente divergente',q.ativoConflictingAgents||0,'',''],['BASE EXCEL',v195State.excel.name,'',''],['CSV SAC',q.sacName||'','',''],['CSV ATIVO',q.ativoName||'','',''],['REFERÊNCIA',iso(ui.reference),'','']]],['DIFERENCAS',v195DiffArray()],['FILA_DIA',[['FILA','DIAS NO AGENTE','EXCEL','INTELLIGENCE','DIFERENÇA'],...c.matrix.map(x=>[x.fila,x.day,x.x,x.t,x.diff])]],['DUPLICADOS_ATIVO',[['PROTOCOLO','OCORRENCIAS','AGENTES','DATAS','CONFLITO','CRITÉRIO'],...(q.ativoDuplicateCases||[]).map(x=>[x.id,x.count,x.agents.join(' / '),x.dates.join(' / '),x.conflict?'SIM':'NÃO',x.rule])]]];v195MakeXlsx(tabs,'SAC_CONCILIACAO_'+iso(ui.reference)+'.xlsx')}
 function makeBaseSheet(matrix){
  if(matrix.length>1048576)throw Error('O recorte excede o limite de linhas de uma aba Excel. Reduza o período.');
- if(!matrix.length||matrix.some(r=>r.length!==20))throw Error('A estrutura BASE deve conter exatamente 20 colunas.');
+ const count=matrix[0]?.length;if(![20,22].includes(count)||matrix.some(r=>r.length!==count))throw Error('Estrutura BASE inválida: as linhas devem seguir as 20 ou 22 colunas do cabeçalho.');
  const rows=matrix.map((r,i)=>({row:i+1,height:i===0?32:undefined,cells:r.map((v,col)=>{
   if(i===0)return {col,value:v,style:2};
   if(col>=6&&col<=9&&v){
@@ -5478,7 +5478,7 @@ function makeBaseSheet(matrix){
   }
   return {col,value:String(v??''),style:3};
  })}));
- return distSheetXml(rows,{maxCol:20,cols:[20,25,29,32,35,45,17,24,24,24,24,42,8,27,32,44,20,36,36,58]}).replace('</sheetView>','<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView>').replace('</sheetData>','</sheetData><autoFilter ref="A1:T'+matrix.length+'"/>');
+ return distSheetXml(rows,{maxCol:count,cols:[20,25,29,32,35,45,17,24,24,24,24,42,8,27,32,44,20,36,36,58,19,70].slice(0,count)}).replace('</sheetView>','<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView>').replace('</sheetData>','</sheetData><autoFilter ref="A1:'+distCol(count-1)+matrix.length+'"/>');
 }
 function makeBaseStyles(){
  return distStylesXml().replace('<numFmts count="1">','<numFmts count="2">').replace('</numFmts>','<numFmt numFmtId="165" formatCode="dd/mm/yyyy hh:mm:ss"/></numFmts>').replace('<cellXfs count="6">','<cellXfs count="7">').replace('</cellXfs>','<xf numFmtId="165" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1"><alignment vertical="center"/></xf></cellXfs>');
@@ -5998,7 +5998,7 @@ document.querySelectorAll('[data-v114-close]').forEach(btn=>btn.addEventListener
 })();
 
 </script>
-<script src="/assets/sri-local-demo.js?v=20261214-reasons-r1"></script>
+<script src="/assets/sri-local-demo.js?v=20261214-reasons-r2"></script>
 <script id="v20-homologation-js">/* SAC Retorno Intelligence 2.0 — autenticação de produção via Supabase Auth.
  * Algumas telas legadas utilizam estado local; carteiras publicadas e permissões são geridas pelo Supabase. */
 (function(){
@@ -8626,7 +8626,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-overview-tabs.js?v=20261202-01"></script>
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-ra-reasons.js?v=20261214-r1"></script>
-<script defer src="/assets/sri-reanalise-reports.js?v=20261214-reasons-r1"></script>
+<script defer src="/assets/sri-reanalise-reports.js?v=20261214-reasons-r2"></script>
 <script defer src="/assets/sri-hourly-control.js?v=20261204-02"></script>
 <script defer src="/assets/sri-qf-hierarchy.js?v=20261210-r1"></script>
 <script defer src="/assets/sri-ra-overview-filters.js?v=20261210-r1"></script>
@@ -8702,7 +8702,7 @@ const init=()=>{
 </script>
 <script defer src="/assets/sri-standard-header.js?v=20261207-prd-report-v2-r4"></script>
 <script defer src="/assets/sri-common-controls.js?v=20261204-equalizacao-r1"></script>
-<script defer src="/assets/sri-report-document.js?v=20261204-prd-central-relatorios"></script>
+<script defer src="/assets/sri-report-document.js?v=20261214-reasons-r2"></script>
 <script defer src="/assets/sri-clean-shell.js?v=20261203-v5"></script>
 <script defer src="/assets/sri-quadro-funcional.js?v=20261210-auto-import-r1"></script>
 </body>

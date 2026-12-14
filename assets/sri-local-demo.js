@@ -221,12 +221,12 @@ function localTreatV2(args){
   const {p_protocol,p_login,p_outcome,p_area,p_reason,p_observation}=args;
   if(!String(p_login||'').trim()||String(p_login).trim().length>100||!['Procedente','Improcedente'].includes(p_outcome))throw Error('Informe login e resultado');
   const reasons=window.sriRaReasons;
-  if(p_outcome==='Improcedente'){const error=reasons.validate(p_reason,p_observation);if(error)throw Error(error);}
+  if(p_outcome==='Improcedente'){if(p_area!=null)throw Error('Área exclusiva de procedência');const error=reasons.validate(p_reason,p_observation);if(error)throw Error(error);}
   else if(!tables.sri_ra_areas.some(a=>a.code===p_area)||p_reason||p_observation)throw Error('Selecione uma área válida');
   const old=cache(),row=old.protocols.find(r=>r.protocol===p_protocol&&r.assigned_to===user.id&&!r.treated_at&&!/^CONCLU[IÍ]DO/i.test(r.source?.['Status Fechamento']||'')&&!r.source?.['Data Conclusão']);
   if(!row)throw Error('Registro indisponível ou já tratado');
   const stamp=new Date().toISOString(),reason=p_outcome==='Improcedente'?p_reason:null;
-  Object.assign(row,{treated_by:user.id,treated_at:stamp,treated_age_seconds:Math.max(0,Math.floor((Date.parse(stamp)-Date.parse(row.opened_at))/1000)),origin_login:String(p_login).trim().toUpperCase(),outcome:p_outcome,area_code:p_outcome==='Procedente'?p_area:null,reason_code:reason,observation:reason?(reason==='22'?String(p_observation).trim():reasons.get(reason).name):null});
+  Object.assign(row,{treated_by:user.id,treated_at:stamp,treated_age_seconds:Math.max(0,Math.floor((Date.parse(stamp)-Date.parse(row.opened_at))/1000)),origin_login:String(p_login).trim().toUpperCase(),outcome:p_outcome,area_code:p_outcome==='Procedente'?p_area:null,reason_code:reason,observation:reason==='22'?String(p_observation).trim():null});
   old.reasonEvents=[...(old.reasonEvents||[]),{id:crypto.randomUUID(),protocol:row.protocol,actor:user.id,at:stamp,action:'treated',detail:{outcome:p_outcome,area:row.area_code,reason_code:reason}}];
   localStorage.setItem(cacheKey,JSON.stringify(old));return ok(null);
  }catch(e){return {data:null,error:{message:String(e.message||e)}}}
