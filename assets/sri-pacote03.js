@@ -416,9 +416,7 @@ async function init(){
   }
  })}catch(_){}
  await cycle(true);
- timer=setInterval(()=>{void cycle()},60000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)void cycle()});
- window.addEventListener('focus',()=>{void cycle()});
+ timer=window.sriAutoRefresh.register('package-profile-monitor',{interval:60000,priority:3,enabled:()=>Boolean(window.sriLocalIdentity?.id),run:()=>cycle()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
