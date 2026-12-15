@@ -2,7 +2,17 @@
 if(window.__sriP03ModuleStarted)return;window.__sriP03ModuleStarted=true;
 const version='pacote03-20261124', $=id=>document.getElementById(id);
 let client,profile,userId,epoch=0,seen=new Map(),timer;
-async function identity(){const c=await window.sriGetSupabaseClient?.();if(!c)return null;const {data}=await c.auth.getUser();if(!data?.user)return null;const {data:p,error}=await c.from('profiles').select('id,role').eq('id',data.user.id).single();if(error||!p)return null;return {c,p};}
+// Only overlapping reads share a request. User-triggered permission checks remain fresh.
+let identityFlight=null,identityRevision=0;
+function invalidateIdentity(){identityRevision++;identityFlight=null;}
+async function identity(){
+ const revision=identityRevision,actor=window.sriLocalIdentity;
+ if(identityFlight?.revision===revision&&identityFlight.actor===actor)return identityFlight.promise;
+ const pending={revision,actor,promise:null};
+ pending.promise=(async()=>{const c=await window.sriGetSupabaseClient?.();if(!c)return null;const {data,error:authError}=await c.auth.getUser();if(authError||!data?.user)return null;const {data:p,error}=await c.from('profiles').select('id,role').eq('id',data.user.id).single();if(error||!p||identityRevision!==revision||window.sriLocalIdentity!==actor)return null;return {c,p};})();
+ identityFlight=pending;
+ try{return await pending.promise}finally{if(identityFlight===pending)identityFlight=null}
+}
 function log(severity,code,module){if(!client||!profile)return;const c=client,key=severity+code+module,now=Date.now();if(now-(seen.get(key)||0)<2000)return;seen.set(key,now);Promise.resolve(c.rpc('sri_monitor_write',{p_severity:severity,p_code:code,p_module:module,p_version:version})).catch(()=>{});}
 window.addEventListener('error',()=>log('ERROR','JS_ERROR','Interface'));window.addEventListener('unhandledrejection',()=>log('ERROR','PROMISE_ERROR','Interface'));
 window.sriMonitorEvent=log;
@@ -102,7 +112,7 @@ if(monitor){
  if(measured.error)throw Error('Medições de desempenho indisponíveis.');
  if(seq!==request||sessionEpoch!==epoch||!section.isConnected)return;
  const metric=measured.data||{};
- latency.textContent=Number(metric.calls)>0?'Medições do navegador · '+metric.calls+' chamadas · '+metric.errors+' falhas · média '+metric.average_ms+' ms · P95 '+metric.p95_ms+' ms · máximo '+metric.maximum_ms+' ms':'Sem medições de desempenho registradas no período.';
+ latency.textContent=Number(metric.calls)>0?'Amostras de latência (histórico misto; sucessos amostrados, falhas integrais na nova versão) · '+metric.calls+' medições · '+metric.errors+' falhas medidas · média '+metric.average_ms+' ms · P95 '+metric.p95_ms+' ms · máximo '+metric.maximum_ms+' ms':'Sem medições de desempenho registradas no período.';
 
 }
 const batch=(data||[]).map(row=>{
@@ -368,11 +378,11 @@ function makeDashboardNavigation(){
 }
 
 function clear(){$('sri-p03-reopen')?.remove();document.querySelectorAll('.sri-p03-chart-nav,.sri-p03-chart-export').forEach(node=>node.remove());document.getElementById('overview')?.classList.remove('sri-p03-historical');$('sri-p03-reconcile')?.remove();$('sri-p03-go-history')?.remove();epoch++;client=null;profile=null;userId=null;seen.clear();$('sri-monitor-panel')?.remove();$('sri-movement-panel')?.remove();$('sri-p03-productivity')?.remove();}
-let checking=false;async function refresh(){if(checking)return;checking=true;const e=epoch;try{const a=await identity();if(e!==epoch)return;if(!a){if(profile)clear();return;}if(userId!==a.p.id||profile?.role!==a.p.role){clear();client=a.c;profile=a.p;userId=a.p.id;log('SUCCESS','AUTH_OK','Autenticação');}if(['admin','manager'].includes(profile.role))makeReopenPanel();else $('sri-p03-reopen')?.remove();if(profile.role==='operator')makePendingPanel();else $('sri-p03-reconcile')?.remove();if(profile.role==='admin')make($('v20-settings'),'sri-monitor-panel',true);else $('sri-monitor-panel')?.remove();if(['admin','manager','supervisor','assistant'].includes(profile.role)){makeManagementHistory();makeDashboardNavigation();make($('reports'),'sri-movement-panel',false);makeProductivity($('reports'));}else {$('sri-movement-panel')?.remove();$('sri-p03-productivity')?.remove();}}catch(_){}finally{checking=false;}}
-async function checkCritical(){
+let checking=false;async function refresh(verified=null){if(checking)return;checking=true;const e=epoch;try{const a=verified||await identity();if(e!==epoch)return;if(!a){if(profile)clear();return;}if(userId!==a.p.id||profile?.role!==a.p.role){clear();client=a.c;profile=a.p;userId=a.p.id;log('SUCCESS','AUTH_OK','Autenticação');}if(['admin','manager'].includes(profile.role))makeReopenPanel();else $('sri-p03-reopen')?.remove();if(profile.role==='operator')makePendingPanel();else $('sri-p03-reconcile')?.remove();if(profile.role==='admin')make($('v20-settings'),'sri-monitor-panel',true);else $('sri-monitor-panel')?.remove();if(['admin','manager','supervisor','assistant'].includes(profile.role)){makeManagementHistory();makeDashboardNavigation();make($('reports'),'sri-movement-panel',false);makeProductivity($('reports'));}else {$('sri-movement-panel')?.remove();$('sri-p03-productivity')?.remove();}}catch(_){}finally{checking=false;}}
+async function checkCritical(auth){
  const currentEpoch=epoch;
  try{
-  const auth=await identity();if(auth?.p.role!=='admin')return;
+  if(auth?.p.role!=='admin')return;
   const end=new Date(),start=new Date(end.getTime()-5*60000);
   const result=await auth.c.rpc('sri_monitor_read',{p_from:start.toISOString(),p_to:end.toISOString(),p_level:'FATAL',p_before:null});
   if(currentEpoch!==epoch||result.error)return;
@@ -382,6 +392,31 @@ async function checkCritical(){
   }
  }catch(_){}
 }
-async function init(){await refresh();try{const c=await window.sriGetSupabaseClient?.();c?.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'||event==='USER_UPDATED'){clear();setTimeout(refresh,0)}})}catch(_){}timer=setInterval(async()=>{await refresh();await checkCritical();},15000);}
+// A single scheduled cycle, no hidden-tab polling and no duplicate profile lookup for critical alerts.
+let cycleBusy=false,cyclePending=false,lastCritical=0,lastCycle=0,cycleRevision=0;
+async function cycle(force=false){
+ if(document.hidden)return;
+ if(cycleBusy){if(force)cyclePending=true;return}
+ if(!force&&Date.now()-lastCycle<60000)return;
+ const revision=cycleRevision;cycleBusy=true;lastCycle=Date.now();
+ try{
+  const verified=await identity();if(revision!==cycleRevision)return;
+  if(!verified){if(profile)clear();return}
+  await refresh(verified);
+  if(revision!==cycleRevision)return;
+  if(verified.p.role==='admin'&&(force||Date.now()-lastCritical>=120000)){lastCritical=Date.now();await checkCritical(verified)}
+ }catch(_){}finally{cycleBusy=false;if(cyclePending){cyclePending=false;setTimeout(()=>{void cycle(true)},0)}}
+}
+async function init(){
+ try{const c=await window.sriGetSupabaseClient?.();c?.auth.onAuthStateChange((event)=>{
+  if(event==='SIGNED_OUT'||event==='SIGNED_IN'||event==='USER_UPDATED'||event==='TOKEN_REFRESHED'){
+   invalidateIdentity();cycleRevision++;lastCycle=0;lastCritical=0;
+   if(event!=='TOKEN_REFRESHED'){clear();if(event==='SIGNED_OUT'){cyclePending=false;return}}
+   setTimeout(()=>{void cycle(true)},0)
+  }
+ })}catch(_){}
+ await cycle(true);
+ timer=window.sriAutoRefresh.register('package-profile-monitor',{interval:60000,priority:3,enabled:()=>Boolean(window.sriLocalIdentity?.id),run:()=>cycle()});
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
