@@ -88,17 +88,22 @@
     render();
     probe();
     setInterval(render,1300);
-    setInterval(()=>{if(!document.hidden)void probe()},45000);
-    window.addEventListener('online',()=>{remote='checking';void probe()});
+    window.sriAutoRefresh.register('connection-health',{interval:60000,priority:3,enabled:()=>Boolean(window.sriLocalIdentity?.id),run:probe});
+    window.addEventListener('online',()=>{remote='checking';render();window.sriAutoRefresh.request('connection-health')});
     window.addEventListener('offline',()=>{remote='failed';render()});
-    window.addEventListener('focus',()=>{void probe()});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void probe()});
+
     window.addEventListener('sri-cloud-saved',e=>{
       if(e.detail?.at)lastCloudSaveAt=e.detail.at;
       render();
     });
-    const obs=new MutationObserver(mutations=>{
-      if(mutations.some(m=>m.attributeName==='class'))void probe();
+    // Only session transitions, not unrelated class changes, may trigger a remote check.
+    let lastIdentity=window.sriLocalIdentity?.id||'';
+    let lastLogged=document.body.classList.contains('v20-active');
+    const obs=new MutationObserver(()=>{
+      const id=window.sriLocalIdentity?.id||'',logged=document.body.classList.contains('v20-active');
+      if(id===lastIdentity&&logged===lastLogged)return;
+      lastIdentity=id;lastLogged=logged;generation++;remote=logged?'checking':'session';render();
+      if(logged&&!document.hidden)window.sriAutoRefresh.request('connection-health');
     });
     obs.observe(document.body,{attributes:true,attributeFilter:['class']});
   }
