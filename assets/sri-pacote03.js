@@ -112,7 +112,7 @@ if(monitor){
  if(measured.error)throw Error('Medições de desempenho indisponíveis.');
  if(seq!==request||sessionEpoch!==epoch||!section.isConnected)return;
  const metric=measured.data||{};
- latency.textContent=Number(metric.calls)>0?'Medições do navegador · '+metric.calls+' chamadas · '+metric.errors+' falhas · média '+metric.average_ms+' ms · P95 '+metric.p95_ms+' ms · máximo '+metric.maximum_ms+' ms':'Sem medições de desempenho registradas no período.';
+ latency.textContent=Number(metric.calls)>0?'Amostras de latência (histórico misto; sucessos amostrados, falhas integrais na nova versão) · '+metric.calls+' medições · '+metric.errors+' falhas medidas · média '+metric.average_ms+' ms · P95 '+metric.p95_ms+' ms · máximo '+metric.maximum_ms+' ms':'Sem medições de desempenho registradas no período.';
 
 }
 const batch=(data||[]).map(row=>{
@@ -393,9 +393,11 @@ async function checkCritical(auth){
  }catch(_){}
 }
 // A single scheduled cycle, no hidden-tab polling and no duplicate profile lookup for critical alerts.
-let cycleBusy=false,lastCritical=0,lastCycle=0,cycleRevision=0;
+let cycleBusy=false,cyclePending=false,lastCritical=0,lastCycle=0,cycleRevision=0;
 async function cycle(force=false){
- if(document.hidden||cycleBusy||(!force&&Date.now()-lastCycle<60000))return;
+ if(document.hidden)return;
+ if(cycleBusy){if(force)cyclePending=true;return}
+ if(!force&&Date.now()-lastCycle<60000)return;
  const revision=cycleRevision;cycleBusy=true;lastCycle=Date.now();
  try{
   const verified=await identity();if(revision!==cycleRevision)return;
@@ -403,13 +405,13 @@ async function cycle(force=false){
   await refresh(verified);
   if(revision!==cycleRevision)return;
   if(verified.p.role==='admin'&&(force||Date.now()-lastCritical>=120000)){lastCritical=Date.now();await checkCritical(verified)}
- }catch(_){}finally{cycleBusy=false}
+ }catch(_){}finally{cycleBusy=false;if(cyclePending){cyclePending=false;setTimeout(()=>{void cycle(true)},0)}}
 }
 async function init(){
  try{const c=await window.sriGetSupabaseClient?.();c?.auth.onAuthStateChange((event)=>{
   if(event==='SIGNED_OUT'||event==='SIGNED_IN'||event==='USER_UPDATED'||event==='TOKEN_REFRESHED'){
    invalidateIdentity();cycleRevision++;lastCycle=0;lastCritical=0;
-   if(event!=='TOKEN_REFRESHED'){clear();if(event==='SIGNED_OUT')return}
+   if(event!=='TOKEN_REFRESHED'){clear();if(event==='SIGNED_OUT'){cyclePending=false;return}}
    setTimeout(()=>{void cycle(true)},0)
   }
  })}catch(_){}
