@@ -1111,9 +1111,7 @@ async function autoRefreshWallet(){
  }catch(err){if(stillCurrent())console.warn('[SRI Reanálise] Atualização automática indisponível.',err?.message||String(err));return false;}
  finally{if(autoWalletRequest===request)autoWalletRequest=null;}
 }
-setInterval(()=>{void autoRefreshWallet()},RA_WALLET_REFRESH_MS);
-window.addEventListener?.('focus',()=>{void autoRefreshWallet()});
-if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)void autoRefreshWallet()});
+window.sriAutoRefresh.register('reanalysis-wallet',{interval:RA_WALLET_REFRESH_MS,priority:0,enabled:canAutoRefreshWallet,run:autoRefreshWallet});
 setInterval(()=>{if(!state.profile||document.hidden)return;const active=$('v20-reanalise')?.classList.contains('active');if(active&&!state.refreshing&&!document.querySelector('#ra-modal[open],#ra-distribution-modal[open]')&&!$('ra-table')?.contains(document.activeElement)){renderTable();dashboard();}importHistory();},60000);
 window.sriReanaliseCore={critical,excelDate,cellValues,parse};
 })();
