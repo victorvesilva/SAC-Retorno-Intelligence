@@ -17,7 +17,7 @@ assert.match(html,/sri-p03-reporting\.js/);
 assert.match(html,/Os rascunhos de metas são salvos apenas neste navegador/);
 assert.match(html,/Plataforma de inteligência operacional/);
 assert.match(html,/document\.body\.dataset\.sriVersion='sac-retorno-2\.0-prod-20261123'/);
-assert.match(html,/src="\/sri-prd-painel\.js\?v=2\.0-prod-20261123"/);
+assert.match(html,/src="\/sri-prd-painel\.js\?v=20261215-perf-r3"/);
 assert.match(html,/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.119\.1/);
 assert.match(html,/fetch\('\/api\/supabase-config',\{cache:'no-store'\}\)/);
 assert.match(html,/window\.sriGetSupabaseClient/);

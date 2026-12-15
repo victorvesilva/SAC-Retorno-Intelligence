@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import '../assets/sri-tempo-excedido.js';
+const t=globalThis.sriTempoExcedido;
+const a={id:'1',where:'SAC RETORNO',slaRetorno:'TEMPO EXCEDIDO',sla:'D6',nip:'CLIENTE NIP',bko:'A'};
+const b={id:'2',where:'SAC RETORNO',slaRetorno:'NO PRAZO',bko:'A'};
+const c={id:'3',where:'SAC RETORNO',slaRetorno:'',bko:'B'};
+const d={id:'4',where:'WHATSSAC',slaRetorno:'TEMPO EXCEDIDO',bko:'B'};
+const e={id:'5',where:'SAC RETORNO',slaRetorno:'TEMPO EXCEDIDO',situacao:'BACKLOG',bko:'B'};
+assert.match(t.badge(a),/Tempo excedido/);assert.equal(t.badge(d),'');assert.equal(t.status(c),t.UNKNOWN);
+const s=t.summarize([a,a,b,c,d,e],r=>r.id==='1');
+assert.equal(s.exceeded,2);assert.equal(s.eligible,3);assert.equal(s.unknown,1);assert.equal(s.assigned,1);assert.equal(s.unassigned,1);assert.equal(s.backlog,1);assert.equal(s.nip,1);assert.equal(s.rate,200/3);
+assert.equal(t.summarize([d,c]).rate,null);assert.equal(t.groups([a,a,b,c,d,e],r=>r.bko).length,2);
+console.log('PASS: sinalização independente, escopo SAC Retorno, deduplicação e taxa.');
+
+const normalize=(status,agent)=>String(agent||'').toUpperCase();
+const source={status:'12',statusDesc:'AGENTE',agenteOriginal:'RETORNO',envio:10,historico:'S'};
+assert.equal(t.fromSource(source,11,normalize).status,t.OK);
+assert.equal(t.fromSource(source,12,normalize).status,t.EX);
+assert.equal(t.fromSource({...source,historico:'N',ameaca:'S'},12,normalize).status,t.OK);
+assert.equal(t.fromSource({...source,historico:'N'},13,normalize).status,t.EX);
+assert.equal(t.fromSource({...source,envio:null},13,normalize).status,null);
+assert.equal(t.fromSource({...source,agenteOriginal:'WHATSSAC'},13,normalize),null);
+const task={protocol_number:'1',channel:'SAC RETORNO',priority_reason:'Prazo D6',return_sla:t.fromSource(source,12,normalize),operational_day:'1970-01-13'};
+assert.match(t.taskBadge(task),/Tempo excedido/);assert.equal(t.taskStatus({...task,return_sla:null,priority_reason:'Tempo excedido no retorno'}),t.UNKNOWN);
+assert.equal(t.taskBadge({...task,channel:'WHATSSAC'}),'');
+const wallet=t.taskSummary([task,task,{...task,protocol_number:'2',closed:true},{...task,protocol_number:'3',return_sla:null}],r=>r.closed);
+assert.equal(wallet.exceeded,2);assert.equal(wallet.pending,1);assert.equal(wallet.done,1);assert.equal(wallet.unknown,1);assert.equal(wallet.mean,2);
+console.log('PASS: origem NIP, coexistência D6, classificação publicada, carteira e ausência de dado legado.');

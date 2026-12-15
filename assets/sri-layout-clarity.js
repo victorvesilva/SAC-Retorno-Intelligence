@@ -29,7 +29,7 @@ function wallet(){
  more.setAttribute('aria-controls',advanced.id);more.setAttribute('aria-expanded',String(advanced.open));
  more.onclick=()=>{advanced.open=!advanced.open};basic.append(more);
  advanced.addEventListener('toggle',()=>more.setAttribute('aria-expanded',String(advanced.open)));
- const groups=[['Carteira',['channel','shift_label']],['Prioridade e prazo',['sla_band','priority_reason','sri-p03-due-from','sri-p03-due-to']],['Tratativa',['treatment_status','sri-p03-state']]];
+ const groups=[['Carteira',['channel','shift_label']],['Prioridade e prazo',['sri-pack-return-sla','sla_band','priority_reason','sri-p03-due-from','sri-p03-due-to']],['Tratativa',['treatment_status','sri-p03-state']]];
  for(const [title,fields]of groups){
   const box=element('fieldset',null,'sri-wallet-filter-group');box.append(element('legend',title));
   const controls=element('div',null,'sri-pack-controls');box.append(controls);advanced.append(box);
@@ -81,7 +81,7 @@ function refreshFilters(){
   if(!values.length)continue;
   const label=input.closest('label')?.firstChild?.textContent.trim()||'Filtro';
   const chip=element('button',label+': '+values.join(', ')+' ×','v20-button secondary');chip.type='button';chip.setAttribute('aria-label','Remover filtro '+label);
-  chip.onclick=()=>{if(input.multiple)for(const o of input.options)o.selected=false;else input.value=['sri-pack-filter','sri-pack-status-filter','sri-p03-state','sri-pack-due'].includes(input.id)?'all':'';if(input.type==='search')input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));};wrap.append(chip);
+  chip.onclick=()=>{if(input.multiple)for(const o of input.options)o.selected=false;else input.value=['sri-pack-filter','sri-pack-status-filter','sri-p03-state','sri-pack-due','sri-pack-return-sla'].includes(input.id)?'all':'';if(input.type==='search')input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));};wrap.append(chip);
  }
  for(const active of document.querySelectorAll('#sri-p03-shortcuts [aria-pressed="true"]')){const chip=element('button','Atalho: '+active.textContent+' ×','v20-button secondary');chip.type='button';chip.onclick=()=>active.click();wrap.append(chip);}
  const clear=$('sri-pack-clear');if(clear)clear.hidden=!wrap.children.length;

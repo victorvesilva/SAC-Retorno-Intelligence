@@ -63,7 +63,7 @@ operatorPanel();renderPackTasks();
 window.fixture={rows:()=>taskRows,render:renderPackTasks,management:()=>{authRole='admin';authId='manager';},actor:()=>{authRole='operator';authId='operator';}};
 `;
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sri-operator-special-')),file=path.join(dir,'fixture.html');
-fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><style>'+css+'</style><body class="sri33-operator-cloud" data-sri-operator-view="active"><main class="v5-app" style="padding:16px"><section id="v20-mine" class="tab-content active"><div class="v20-between"><h2>Minha Carteira</h2></div></section><section id="distribution"><div id="dist-pane-protocols"></div><div id="details-cell"></div></section></main><script>'+setup+'</script><script>'+read('assets/sri-layout-clarity.js')+'</script><script>'+read('assets/sri-cloud-treatments.js')+'</script>');
+fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><style>'+css+'</style><body class="sri33-operator-cloud" data-sri-operator-view="active"><main class="v5-app" style="padding:16px"><section id="v20-mine" class="tab-content active"><div class="v20-between"><h2>Minha Carteira</h2></div></section><section id="distribution"><div id="dist-pane-protocols"></div><div id="details-cell"></div></section></main><script>'+read('assets/sri-tempo-excedido.js')+'</script><script>'+setup+'</script><script>'+read('assets/sri-layout-clarity.js')+'</script><script>'+read('assets/sri-cloud-treatments.js')+'</script>');
 const browser=await startChromium(process.env.CHROME_BIN||'/usr/bin/chromium',path.join(dir,'profile'));
 try{
  for(const width of [1366,768,390]){

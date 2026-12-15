@@ -52,7 +52,7 @@ function choose(parent,label,options){const wrap=node('label',label,parent);wrap
 function table(parent,columns,rows){const result=node('table',null,parent);result.className='v20-table';const head=result.createTHead().insertRow();for(const [,label] of columns)node('th',label,head);
  const body=result.createTBody();for(const row of rows){const tr=body.insertRow();for(const [field] of columns)node('td',row[field]===null||row[field]===undefined?'Não registrado':String(row[field]),tr);}return result;}
 const number=value=>value===null?'Sem base de cálculo':Number(value).toLocaleString('pt-BR',{maximumFractionDigits:2});
-const labels={executive:'Resumo Executivo',team:'Desempenho por Equipe',operator:'Produtividade por Operador',goals:'Metas e Resultados',evolution:'Evolução Operacional',closure:'Fechamento Diário',sla:'SLA e Criticidade',reconciliation:'Conciliação e Revisões',journey:'Jornada do Protocolo',imports:'Histórico de Importações',audit:'Auditoria Operacional'};
+const labels={executive:'Resumo Executivo',team:'Desempenho por Equipe',operator:'Produtividade por Operador',goals:'Metas e Resultados',evolution:'Evolução Operacional',closure:'Fechamento Diário',sla:'SLA e Criticidade',returnSla:'Evolução Tempo Excedido',reconciliation:'Conciliação e Revisões',journey:'Jornada do Protocolo',imports:'Histórico de Importações',audit:'Auditoria Operacional'};
 function makeReports(root){
  if(!root||$('sri-p03-integrated-reports'))return;
  const panel=node('section',null,root);panel.id='sri-p03-integrated-reports';panel.className='v20-panel sri-p03-integrated-report';section=panel;
@@ -90,8 +90,10 @@ function makeReports(root){
   else if(kind.value==='evolution'){exportRows=daily(list);columns=[['day','Dia'],['assigned','Atribuídos'],['treated','Trabalhados'],['conclusions','Concluídos'],['reconciliations','Conciliações'],['reopens','Reaberturas']];}
   else if(kind.value==='sla'){
    const uniqueTasks=[...new Map(list.filter(r=>r.kind==='assignment').sort(order).map(r=>[r.protocol,r])).values()],buckets=new Map();
-   for(const row of uniqueTasks){const id=[row.area||'Não registrada',row.sla||'Não registrado',row.criticality||'Não registrada'].join(' | ');buckets.set(id,(buckets.get(id)||0)+1);}
-   exportRows=[...buckets].map(([bucket,total])=>({bucket,total}));columns=[['bucket','Área | SLA | Criticidade'],['total','Protocolos distintos na última atribuição do período']];
+   for(const row of uniqueTasks){const internal=row.channel==='WHATSSAC'?'Não se aplica':row.return_sla?.status||'Sem informação';const id=[row.area||'Não registrada',row.sla||'Não registrado',row.criticality||'Não registrada',internal].join(' | ');buckets.set(id,(buckets.get(id)||0)+1);}
+   exportRows=[...buckets].map(([bucket,total])=>({bucket,total}));columns=[['bucket','Área | SLA | Criticidade | SLA de retorno'],['total','Protocolos distintos na última atribuição do período']];
+  }else if(kind.value==='returnSla'){
+   exportRows=list.filter(r=>r.kind==='import').sort(order).map(r=>({day:r.day,at:r.at?new Date(r.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):null,shift:r.shift,exceeded:r.indicators?.tempo_excedido??null,eligible:r.indicators?.tempo_excedido_elegiveis??null,rate:r.indicators?.tempo_excedido_taxa==null?null:number(r.indicators.tempo_excedido_taxa)+'%',unknown:r.indicators?.tempo_excedido_sem_info??null,backlog:r.indicators?.tempo_excedido_backlog??null,mean:r.indicators?.tempo_excedido_dias_medios??null}));columns=[['day','Dia'],['at','Extração'],['shift','Turno'],['exceeded','Excedidos'],['eligible','Elegíveis'],['rate','Taxa'],['unknown','Sem informação'],['backlog','Excedidos em backlog'],['mean','Dias médios excedidos']];node('p','Cada linha representa uma extração registrada. Não some extrações; registros anteriores à melhoria não têm SLA interno consolidado.',output);
   }else{
    const types={closure:'closure',reconciliation:'reconciliation',journey:null,imports:'import',audit:'movement'};detail=list.filter(r=>types[kind.value]?r.kind===types[kind.value]:['treatment','movement','reconciliation','assignment'].includes(r.kind)).sort(order);
    exportRows=detail.map(r=>({...r,at:r.at?new Date(r.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):null,indicators:r.indicators?JSON.stringify(r.indicators):null}));
