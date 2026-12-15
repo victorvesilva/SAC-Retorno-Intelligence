@@ -2480,7 +2480,7 @@ function* sriCsvLines(text){
  yield text.slice(from);
 }
 function parseAtivo(text){
- const map=new Map(),groups=new Map();let valid=0,bad=0,repeated=0,latest=0,conflicts=0,extraTailWarnings=0,continuations=0,lineNo=0;
+ const map=new Map(),groups=new Map(),repeats=new Map();let valid=0,bad=0,repeated=0,latest=0,conflicts=0,extraTailWarnings=0,continuations=0,lineNo=0;
  for(const line of sriCsvLines(text)){
    if(++lineNo===1)continue;
    const parts=line.split(';'),check=sriInspectAtivoFields(parts);
@@ -2488,24 +2488,25 @@ function parseAtivo(text){
    extraTailWarnings+=check.extra;
    const id=cleanText(parts[0]);
    valid++;const row={agente:cleanText(parts[4]).toUpperCase(),operadorOrigem:cleanText(parts[5]).toUpperCase(),envio:epoch(parts[3]),line:lineNo,sendText:cleanText(parts[3])};
-   let group=groups.get(id);
-   if(!group){groups.set(id,{first:row,selected:row,count:1,agents:null,dates:null,differentDates:false});continue;}
-   repeated++;group.count++;
-   if(!group.agents){group.agents=new Set(group.first.agente?[group.first.agente]:[]);group.dates=new Set(group.first.sendText?[group.first.sendText]:[]);}
+   const first=groups.get(id);
+   if(!first){groups.set(id,row);continue;}
+   repeated++;let group=repeats.get(id);
+   if(!group){group={selected:first,count:1,agents:new Set(first.agente?[first.agente]:[]),dates:new Set(first.sendText?[first.sendText]:[]),differentDates:false};repeats.set(id,group);}
+   group.count++;
    if(row.agente)group.agents.add(row.agente);
    if(row.sendText)group.dates.add(row.sendText);
-   if(row.envio!==group.first.envio)group.differentDates=true;
+   if(row.envio!==first.envio)group.differentDates=true;
    if((row.envio??-Infinity)>=(group.selected.envio??-Infinity))group.selected=row;
  }
  const duplicates=[];
- for(const [id,group] of groups){
-   const agents=group.agents?[...group.agents]:group.first.agente?[group.first.agente]:[];
-   const conflict=agents.length>1,selected=group.selected,duplicate=group.count>1;
-   if(duplicate&&selected.envio!==null&&(group.first.envio===null||selected.envio>group.first.envio))latest++;
+ for(const [id,first] of groups){
+   const group=repeats.get(id),selected=group?group.selected:first,agents=group?[...group.agents]:first.agente?[first.agente]:[];
+   const duplicate=!!group,conflict=agents.length>1,count=group?.count||1;
+   if(duplicate&&selected.envio!==null&&(first.envio===null||selected.envio>first.envio))latest++;
    if(conflict)conflicts++;
-   map.set(id,{agente:conflict?'':(selected.agente||agents[0]||''),operadorOrigem:selected.operadorOrigem||'',envio:selected.envio,conflict,duplicate,occurrences:group.count,rawAgents:agents,chosenLine:selected.line,chosenDate:selected.sendText});
-   if(duplicate)duplicates.push({id,count:group.count,agents,dates:[...group.dates],conflict,rule:conflict?'Aguardando validação: agentes distintos':group.differentDates?'Data de envio mais recente':'Mesma data: última ocorrência',chosenLine:selected.line});
-   groups.delete(id);
+   map.set(id,{agente:conflict?'':(selected.agente||agents[0]||''),operadorOrigem:selected.operadorOrigem||'',envio:selected.envio,conflict,duplicate,occurrences:count,rawAgents:agents,chosenLine:selected.line,chosenDate:selected.sendText});
+   if(duplicate)duplicates.push({id,count,agents,dates:[...group.dates],conflict,rule:conflict?'Aguardando validação: agentes distintos':group.differentDates?'Data de envio mais recente':'Mesma data: última ocorrência',chosenLine:selected.line});
+   repeats.delete(id);groups.delete(id);
  }
  return {map,valid,bad,repeated,duplicates,duplicateProtocols:duplicates.length,conflictingAgents:conflicts,latestSelected:latest,extraTailWarnings,continuations};
 }
@@ -2732,7 +2733,7 @@ let v3PendingLayoutOrder=[];
 const v3WidgetTargets=[['chart-bko','Distribuição por operadora'],['chart-days','Tempo no agente'],['chart-timeline','Movimentação por data'],['chart-areas','Áreas responsáveis'],['matrix-bko','Matriz BKO'],['chart-sla','Distribuição de SLA'],['chart-priority','Prioridade operacional'],['chart-eligibility','Elegibilidade WhatsSAC'],['chart-filial','Ranking de filiais'],['alert-stream','Central de alertas'],['future-due','Previsão de vencimentos'],['historical-chart','Histórico de extrações']];
 function v3Hide(el,hidden){el.classList.toggle('hide',hidden)}
 function v3LiveRows(){return ui.live?ui.filtered:[]}
-function v3Metrics(rows){return {total:rows.length,ret:rows.filter(r=>r.where==='SAC RETORNO').length,what:rows.filter(r=>r.where==='WHATSSAC').length,d7:rows.filter(r=>r.situacao==='VENCE HOJE').length,d6:rows.filter(r=>r.sla==='D6').length,backlog:rows.filter(r=>r.where==='SAC RETORNO'&&r.situacao==='BACKLOG').length,crit:rows.filter(r=>r.fila==='CRITICA').length}}
+function v3Metrics(rows){const result={total:rows.length,ret:0,what:0,d7:0,d6:0,backlog:0,crit:0};for(const r of rows){if(!r)continue;if(r.where==='SAC RETORNO'){result.ret++;if(r.situacao==='BACKLOG')result.backlog++;}if(r.where==='WHATSSAC')result.what++;if(r.situacao==='VENCE HOJE')result.d7++;if(r.sla==='D6')result.d6++;if(r.fila==='CRITICA')result.crit++;}return result}
 function v3Stat(name,value,desc='',tone=''){return `<div class="v3-stat"><small>${safe(name)}</small><strong class="${safe(tone)}">${fmt.format(value||0)}</strong><em>${safe(desc)}</em></div>`}
 function v3RefNum(r){return r.limite===null?Number.MAX_SAFE_INTEGER:r.limite}
 function v3StorePrevious(){if(!ui.live||!ui.apured.length)return;let rows=ui.apured.filter(r=>['SAC RETORNO','WHATSSAC'].includes(r.where));v3Previous={time:new Date().toLocaleString('pt-BR'),reference:ui.reference,counts:v3Metrics(rows),items:new Map(rows.map(r=>[r.id,{status:r.status,where:r.where,area:r.area,fila:r.fila}]))};v3Diff=null}
@@ -5866,7 +5867,7 @@ function v113ValidState(p){return !!p&&typeof p==='object'&&!Array.isArray(p)&&p
 function v113ExportPayload(){return {schema:1,latestByDay:v113State.latestByDay,rounds:v113State.rounds}}
 async function v113Restore(){const identity=window.sriLocalIdentity;const packed=v42SafeGet(V113_STORE);if(!packed)return;
  try{const parsed=await v42Uncompress(packed);if(identity===window.sriLocalIdentity&&v113ValidState(parsed))v113State={latestByDay:parsed.latestByDay,rounds:parsed.rounds.slice(-V113_MAX_ROUNDS)};}
- catch(e){console.warn('Comparações não recuperadas',e);v113StorageWarning='Não foi possível restaurar as comparações anteriores; faça backup JSON.'}
+ catch(e){if(identity!==window.sriLocalIdentity)return;console.warn('Comparações não recuperadas',e);v113StorageWarning='Não foi possível restaurar as comparações anteriores; faça backup JSON.'}
 }
 const v113Ready=v113Restore();
 window.sriLoadLocalIdentity=async identity=>{
@@ -5899,7 +5900,7 @@ function v113Save(){const ticket=++v113PersistTicket,payload=v113ExportPayload()
  v42Compress(payload).then(packed=>{if(ticket!==v113PersistTicket)return;
   if(!v42SafeSet(V113_STORE,packed))throw Error('Sem espaço no armazenamento do navegador');
   v113StorageWarning='';
- }).catch(e=>{v113StorageWarning='Histórico de extrações não foi salvo no navegador: '+e.message+'. Exporte o backup JSON.';console.warn(v113StorageWarning)});
+ }).catch(e=>{if(ticket!==v113PersistTicket)return;v113StorageWarning='Histórico de extrações não foi salvo no navegador: '+e.message+'. Exporte o backup JSON.';console.warn(v113StorageWarning)});
 }
 function v113RoundDate(){const info=v52GetPairInfo(),t=(info.sac&&info.ativo)?new Date(Math.max(+info.sac,+info.ativo)):info.sac||info.ativo||new Date();
  return {time:t.toISOString(),day:v52DayKey(t),inferred:!(info.sac&&info.ativo)};
