@@ -81,5 +81,5 @@ function mount(root){
 async function install(){if(checking)return;checking=true;const epoch=generation;try{const auth=await identity();if(epoch!==generation)return;if(!auth){if(owner)clear();return;}if(auth.id!==owner){clear();owner=auth.id;}if(!panel&&document.getElementById('distribution'))mount(document.getElementById('distribution'));
  if(!subscription){auth.client.auth.onAuthStateChange(event=>{if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){clear();setTimeout(install,0);}});subscription=true;}
 }catch(_){if(owner)clear();}finally{checking=false;}}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else void install();setInterval(install,5000);
+window.sriAutoRefresh.register('distribution-history-access',{interval:60000,priority:3,enabled:()=>['admin','manager'].includes(window.sriLocalIdentity?.role)&&!!document.getElementById('distribution')?.classList.contains('active'),run:install});
 })();
