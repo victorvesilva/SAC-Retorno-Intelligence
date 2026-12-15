@@ -5,7 +5,8 @@
 (function () {
 'use strict';
 var state={all:[],visible:[],loaded:false,authorized:false,client:null,role:null,fetching:false,generation:0,loadedFrom:null,loadedTo:null,limitReached:false};
-var lastIdentity=null;
+var lastIdentity=null,roleFlight=null;
+function activePanel(){return !document.hidden&&['intelligence','reports'].includes(document.querySelector('.tab-content.active')?.id)}
 function hideSensitive(){state.generation++;state.all=[];state.visible=[];state.loaded=false;state.loadedFrom=null;state.loadedTo=null;state.limitReached=false;state.authorized=false;state.role=null;['sri-prd-analytics','sri-prd-reports'].forEach(function(id){var p=document.getElementById(id);if(p)p.style.display='none'});['sri-prd-kpis','sri-prd-bars','sri-prd-preview','sri-prd-print'].forEach(function(id){var p=document.getElementById(id);if(p)p.replaceChildren()})}
 
 function byId(x){return document.getElementById(x)}
@@ -68,24 +69,27 @@ function initialize(){
  byId('sri-prd-report-type').addEventListener('change',preview);
  var print=el('article');print.id='sri-prd-print';document.body.append(print);
  window.addEventListener('afterprint',function(){document.body.classList.remove('sri-prd-print-mode')});
- document.addEventListener('click',function(e){if(e.target.closest('[data-tab="intelligence"],[data-tab="reports"]'))setTimeout(checkRole,30)});
- checkRole();
- if(window.sriGetSupabaseClient)window.sriGetSupabaseClient().then(function(c){c.auth.onAuthStateChange(function(ev,session){var next=session?.user?.id||null;if(next!==lastIdentity||ev==='SIGNED_OUT'){lastIdentity=next;hideSensitive()}if(next&&ev!=='SIGNED_OUT')setTimeout(checkRole,0)})}).catch(function(){hideSensitive()});
- window.addEventListener('focus',checkRole);
+ window.sriAutoRefresh.register('historical-metrics-access',{interval:60000,priority:3,enabled:()=>activePanel()&&Boolean(window.sriLocalIdentity?.id)&&['admin','manager','supervisor'].includes(window.sriLocalIdentity?.role),run:checkRole});
+ var obs=new MutationObserver(()=>{if(activePanel()){window.sriAutoRefresh.request('historical-metrics-access');if(state.authorized&&state.loaded&&byId('reports')?.classList.contains('active'))preview();}});
+ for(const id of ['intelligence','reports'])obs.observe(byId(id),{attributes:true,attributeFilter:['class']});
+ if(window.sriGetSupabaseClient)window.sriGetSupabaseClient().then(function(c){c.auth.onAuthStateChange(function(ev,session){var next=session?.user?.id||null;if(next!==lastIdentity||['SIGNED_OUT','USER_UPDATED'].includes(ev)){lastIdentity=next;hideSensitive()}if(next&&ev!=='SIGNED_OUT'&&activePanel())setTimeout(()=>window.sriAutoRefresh.request('historical-metrics-access'),0)})}).catch(function(){hideSensitive()});
 }
 async function checkRole(){
- if(!window.sriGetSupabaseClient)return;
+ if(!activePanel()||!window.sriGetSupabaseClient||roleFlight)return;
+ var token=state.generation;roleFlight={token};
  try{
  var client=await window.sriGetSupabaseClient(),a=await client.auth.getUser();
+ if(token!==state.generation)return;
  if(a.error||!a.data?.user){hideSensitive();return}
  var p=await client.from('profiles').select('role').eq('id',a.data.user.id).single();
+ if(token!==state.generation)return;
  if(p.error||!p.data){hideSensitive();return}
  var allowed=['admin','manager','supervisor'].includes(p.data.role);
  if(!allowed){hideSensitive();return}
  state.client=client;state.role=p.data.role;state.authorized=allowed;
  [byId('sri-prd-analytics'),byId('sri-prd-reports')].forEach(function(node){if(node)node.style.display=allowed?'':'none'});
- if(allowed&&!state.loaded&&!state.fetching)await load();
- }catch(e){status('Não foi possível validar a sessão: '+(e.message||'erro de acesso'),true)}
+ if(allowed&&!state.loaded&&!state.fetching&&activePanel())await load();
+ }catch(e){if(token===state.generation){hideSensitive();status('Não foi possível validar a sessão: '+(e.message||'erro de acesso'),true)}}finally{roleFlight=null}
 }
 function reset(){byId('sri-prd-from').value=today(-7);byId('sri-prd-to').value=today();byId('sri-prd-team').value='';byId('sri-prd-shift').value='';load()}
 function uniqueItems(rows,key,label){var m=new Map();rows.forEach(function(r){if(r[key]!==null&&r[key]!==undefined&&String(r[key]))m.set(String(r[key]),String(r[label]||r[key]))});return [...m.entries()].sort(function(a,b){return a[1].localeCompare(b[1],'pt-BR')})}
@@ -96,7 +100,7 @@ async function load(){
  if(!start||!end||start>end){status('Informe um intervalo válido.',true);return}
  var generation=state.generation;state.fetching=true;status('Consultando apurações consolidadas...',false);
  try{
- var response=await state.client.from('sri_v_daily_operational_metrics').select('*').gte('operational_day',start).lte('operational_day',end).order('operational_day',{ascending:false}).limit(1500);
+ var response=await state.client.from('sri_v_daily_operational_metrics').select('team_id,team_name,operational_day,shift_label,protocolos_consolidados,protocolos_monitorados,vencem_hoje,backlog,sla_d6,protocolos_sinalizados,divergencias_informativas,revisao_distribuicao,tarefas_publicadas,tratativas_concluidas,status_turno,status_dia').gte('operational_day',start).lte('operational_day',end).order('operational_day',{ascending:false}).limit(1500);
  if(generation!==state.generation||!state.authorized)return;
  if(response.error)throw response.error;
  state.all=response.data||[];state.loaded=true;state.loadedFrom=start;state.loadedTo=end;state.limitReached=state.all.length>=1500;
@@ -127,7 +131,7 @@ function render(){
  var base=el('div','sri-prd-bar'),fill=el('span','sri-prd-fill');fill.style.width=(100*n/max).toFixed(2)+'%';base.append(fill);bar.append(base,el('strong','',fmt(n)));bars.append(bar);
  });
  var small=el('p','sri-prd-summary','Valores exibidos integralmente e acessíveis por mouse, teclado ou toque. Os totais somam apurações por turno e NÃO representam protocolos únicos do dia.');bars.append(small);
- preview();
+ if(byId('reports')?.classList.contains('active'))preview();
 }
 function reportRows(){return state.visible.slice().sort(function(a,b){if(a.operational_day!==b.operational_day)return b.operational_day.localeCompare(a.operational_day);var byTeam=String(a.team_name||'').localeCompare(String(b.team_name||''),'pt-BR');return byTeam||String(a.shift_label||'').localeCompare(String(b.shift_label||''),'pt-BR')})}
 function reportConfig(type){
