@@ -43,7 +43,7 @@ function filter(rows,criteria){return rows.filter(row=>Object.entries(criteria).
 window.sriP03ReportingModel=Object.freeze({unique,work,summary,daily,group,selectGoal,goalResults,filter});
 const $=id=>document.getElementById(id),roles=new Set(['admin','manager','supervisor','assistant']);
 let epoch=0,actor='',profileRole='',section=null,goalsSection=null;
-async function auth(){const c=await window.sriGetSupabaseClient?.();if(!c)throw Error('Conexão indisponível.');const {data,error}=await c.auth.getUser();if(error||!data?.user)throw Error('Entre no sistema.');
+async function auth({fresh=true}={}){const c=await window.sriGetSupabaseClient?.();if(!c)throw Error('Conexão indisponível.');if(window.sriReadIdentity&&window.sriLocalIdentity?.id){const a=await window.sriReadIdentity(c,{fresh});if(!a||!roles.has(a.profile.role))throw Error('Relatórios restritos à gestão.');return {c,p:a.profile};}const {data,error}=await c.auth.getUser();if(error||!data?.user)throw Error('Entre no sistema.');
  const result=await c.from('profiles').select('id,role').eq('id',data.user.id).single();if(result.error||!roles.has(result.data?.role))throw Error('Relatórios restritos à gestão.');return {c,p:result.data};}
 function node(tag,text,parent){const el=document.createElement(tag);if(text!==null)el.textContent=text;if(parent)parent.append(el);return el;}
 function button(parent,text,click){const el=node('button',text,parent);el.type='button';el.className='v20-button secondary';el.onclick=click;return el;}
@@ -185,7 +185,7 @@ window.sriP03GoalPerformance=root=>{if(!root)return;root.replaceChildren();node(
 function clear(){epoch++;window.sriP03OpenAudit=null;actor='';profileRole='';section?.remove();section=null;document.querySelectorAll('.sri-p03-goals-shared').forEach(el=>el.remove());goalsSection=null;}
 let refreshing=false;
 async function refresh(){if(refreshing)return;refreshing=true;const request=epoch;
- try{const a=await auth();if(request!==epoch)return;if(actor!==a.p.id||profileRole!==a.p.role){clear();actor=a.p.id;profileRole=a.p.role;}makeReports($('reports'));if(document.body.dataset.sriSettingsPage==='goals'&&document.querySelector('.tab-content.active')?.id==='v20-settings')makeGoals($('v20-settings-body'));}
+ try{const a=await auth({fresh:false});if(request!==epoch)return;if(actor!==a.p.id||profileRole!==a.p.role){clear();actor=a.p.id;profileRole=a.p.role;}makeReports($('reports'));if(document.body.dataset.sriSettingsPage==='goals'&&document.querySelector('.tab-content.active')?.id==='v20-settings')makeGoals($('v20-settings-body'));}
  catch(_){if(actor)clear();}finally{refreshing=false;}}
 function init(){
  window.sriAutoRefresh.register('reports-profile',{interval:60000,priority:3,enabled:()=>roles.has(window.sriLocalIdentity?.role)&&Boolean(window.sriLocalIdentity?.id),run:refresh});

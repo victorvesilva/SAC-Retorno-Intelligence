@@ -6,7 +6,7 @@ let mutationVersion=0,epoch=0,busy=false,refreshQueued=false,map=new Map(),scope
 const roles=['admin','manager','supervisor'];
 window.sriCloudTreatment=(id)=>{const snapshot=window.sriGetSavedDistributionContext?.()?.snapshotId;return snapshot&&scope===snapshot?map.get(String(id)):undefined};
 window.sriCloudTreatmentReset=()=>{epoch++;refreshQueued=false;map.clear();scope='';actor=null;actorRole=null;client=null;request=null;reviewRows=[];$('sri-reconcile-panel')?.remove();$('sri-cloud-treatment-toolbar')?.remove();$('sri-treatment-details')?.remove();};
-async function auth(){const c=await window.sriGetSupabaseClient?.();if(!c)return null;const {data,error}=await c.auth.getUser();if(error||!data?.user)return null;const p=await c.from('profiles').select('role').eq('id',data.user.id).single();if(p.error||!roles.includes(p.data?.role))return null;return {client:c,id:data.user.id,role:p.data.role}}
+async function auth({fresh=true}={}){const c=await window.sriGetSupabaseClient?.();if(!c)return null;if(window.sriReadIdentity&&window.sriLocalIdentity?.id){const a=await window.sriReadIdentity(c,{fresh});return a&&roles.includes(a.profile.role)?{client:c,id:a.user.id,role:a.profile.role}:null;}const {data,error}=await c.auth.getUser();if(error||!data?.user)return null;const p=await c.from('profiles').select('role').eq('id',data.user.id).single();if(p.error||!roles.includes(p.data?.role))return null;return {client:c,id:data.user.id,role:p.data.role}}
 window.sriTreatmentDetailsCell=id=>{
  const task=window.sriCloudTreatment(id);if(!task){const c=window.sriGetSavedDistributionContext?.();return c?.snapshotId&&!c.publication?.confirmed?'Publicação a conferir':'—';}
  if(!task.is_special&&(!task.treatment_status||task.treatment_status==='SEM STATUS'))return 'Sem tratativa';
@@ -87,7 +87,7 @@ async function refresh(){
 }
 window.sriCloudTreatmentRefresh=refresh;
 window.sriCloudTreatmentInit=async()=>{
- const token=epoch;const a=await auth();if(token!==epoch||!a)return;actor=a.id;actorRole=a.role;client=a.client;
+ const token=epoch;const a=await auth({fresh:false});if(token!==epoch||!a)return;actor=a.id;actorRole=a.role;client=a.client;
  const root=$('dist-pane-protocols');
  if(root&&!$('sri-cloud-treatment-toolbar')){
   root.insertAdjacentHTML('afterbegin','<div id="sri-cloud-treatment-toolbar"><p id="sri-cloud-treatment-info" class="v20-muted" role="status">Aguardando a distribuição publicada.</p><button type="button" class="v20-button secondary" id="sri-cloud-treatment-refresh">Atualizar protocolos</button></div>');

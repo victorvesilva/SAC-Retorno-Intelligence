@@ -78,10 +78,9 @@ async function checkRole(){
  if(!activePanel()||!window.sriGetSupabaseClient||roleFlight)return;
  var token=state.generation;roleFlight={token};
  try{
- var client=await window.sriGetSupabaseClient(),a=await client.auth.getUser();
- if(token!==state.generation)return;
- if(a.error||!a.data?.user){hideSensitive();return}
- var p=await client.from('profiles').select('role').eq('id',a.data.user.id).single();
+ var client=await window.sriGetSupabaseClient(),p;
+ if(window.sriReadIdentity&&window.sriLocalIdentity?.id){var identity=await window.sriReadIdentity(client,{fresh:false});p={data:identity?.profile};}
+ else{var a=await client.auth.getUser();if(token!==state.generation)return;if(a.error||!a.data?.user){hideSensitive();return}p=await client.from('profiles').select('role').eq('id',a.data.user.id).single();}
  if(token!==state.generation)return;
  if(p.error||!p.data){hideSensitive();return}
  var allowed=['admin','manager','supervisor'].includes(p.data.role);
