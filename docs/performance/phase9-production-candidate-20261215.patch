@@ -1,7 +1,7 @@
 diff --git a/index.html b/index.html
 --- a/index.html
 +++ b/index.html
-@@ -2474,37 +2474,47 @@
+@@ -2474,37 +2474,46 @@
   return {valid:true,continuation:false,invalid:false,extra:parts.length>19?1:0};
  }
  /* v1.9.5: leitura de todas as ocorrências; precedência da data mais recente quando agente é consistente. */
@@ -15,7 +15,7 @@ diff --git a/index.html b/index.html
 - const lines=text.split(/\r?\n|\r/);
 - for(let i=1;i<lines.length;i++){
 -   const parts=lines[i].split(';'),check=sriInspectAtivoFields(parts);
-+ const map=new Map(),groups=new Map(),repeats=new Map();let valid=0,bad=0,repeated=0,latest=0,conflicts=0,extraTailWarnings=0,continuations=0,lineNo=0;
++ const map=new Map(),groups=map;let valid=0,bad=0,repeated=0,latest=0,conflicts=0,extraTailWarnings=0,continuations=0,lineNo=0;
 + for(const line of sriCsvLines(text)){
 +   if(++lineNo===1)continue;
 +   const parts=line.split(';'),check=sriInspectAtivoFields(parts);
@@ -26,10 +26,10 @@ diff --git a/index.html b/index.html
 -   if(!groups.has(id))groups.set(id,[]);else repeated++;
 -   groups.get(id).push(row);
 +   valid++;const row={agente:cleanText(parts[4]).toUpperCase(),operadorOrigem:cleanText(parts[5]).toUpperCase(),envio:epoch(parts[3]),line:lineNo,sendText:cleanText(parts[3])};
-+   const first=groups.get(id);
-+   if(!first){groups.set(id,row);continue;}
-+   repeated++;let group=repeats.get(id);
-+   if(!group){group={selected:first,count:1,agents:new Set(first.agente?[first.agente]:[]),dates:new Set(first.sendText?[first.sendText]:[]),differentDates:false};repeats.set(id,group);}
++   const entry=groups.get(id);
++   if(!entry){groups.set(id,row);continue;}
++   repeated++;const first=entry.first||entry;let group=entry.first?entry:null;
++   if(!group){group={first,selected:first,count:1,agents:new Set(first.agente?[first.agente]:[]),dates:new Set(first.sendText?[first.sendText]:[]),differentDates:false};groups.set(id,group);}
 +   group.count++;
 +   if(row.agente)group.agents.add(row.agente);
 +   if(row.sendText)group.dates.add(row.sendText);
@@ -44,8 +44,8 @@ diff --git a/index.html b/index.html
 -   const ranked=[...group].sort((a,b)=>(b.envio===null?-Infinity:b.envio)-(a.envio===null?-Infinity:a.envio)||b.line-a.line);
 -   let selected=ranked[0];
 -   if(group.length>1&&selected.envio!==null&&(group[0].envio===null||selected.envio>group[0].envio))latest++;
-+ for(const [id,first] of groups){
-+   const group=repeats.get(id),selected=group?group.selected:first,agents=group?[...group.agents]:first.agente?[first.agente]:[];
++ for(const [id,entry] of groups){
++   const group=entry.first?entry:null,first=group?group.first:entry,selected=group?group.selected:first,agents=group?[...group.agents]:first.agente?[first.agente]:[];
 +   const duplicate=!!group,conflict=agents.length>1,count=group?.count||1;
 +   if(duplicate&&selected.envio!==null&&(first.envio===null||selected.envio>first.envio))latest++;
     if(conflict)conflicts++;
@@ -53,7 +53,6 @@ diff --git a/index.html b/index.html
 -   if(group.length>1)duplicates.push({id,count:group.length,agents,dates:[...new Set(group.map(r=>r.sendText).filter(Boolean))],conflict,rule:conflict?'Aguardando validação: agentes distintos':group.some(r=>r.envio!==selected.envio)?'Data de envio mais recente':'Mesma data: última ocorrência',chosenLine:selected.line});
 +   map.set(id,{agente:conflict?'':(selected.agente||agents[0]||''),operadorOrigem:selected.operadorOrigem||'',envio:selected.envio,conflict,duplicate,occurrences:count,rawAgents:agents,chosenLine:selected.line,chosenDate:selected.sendText});
 +   if(duplicate)duplicates.push({id,count,agents,dates:[...group.dates],conflict,rule:conflict?'Aguardando validação: agentes distintos':group.differentDates?'Data de envio mais recente':'Mesma data: última ocorrência',chosenLine:selected.line});
-+   repeats.delete(id);groups.delete(id);
   }
   return {map,valid,bad,repeated,duplicates,duplicateProtocols:duplicates.length,conflictingAgents:conflicts,latestSelected:latest,extraTailWarnings,continuations};
  }
@@ -68,7 +67,7 @@ diff --git a/index.html b/index.html
  function setupDrop(which){let node=document.getElementById('drop-'+which),input=document.getElementById('file-'+which);input.addEventListener('change',e=>loadFile(which,e.target.files?.[0]));node.addEventListener('dragover',e=>{e.preventDefault();node.classList.add('drag')});node.addEventListener('dragleave',()=>node.classList.remove('drag'));node.addEventListener('drop',e=>{e.preventDefault();node.classList.remove('drag');loadFile(which,e.dataTransfer.files?.[0])})}
  function loadFile(type,f){if(!f)return;if(!/\.csv$/i.test(f.name)){alert('Selecione um arquivo CSV.');return}window.sriMarkLocalUploadStaged?.();ui.files[type]=f;const node=document.getElementById('drop-'+type);node.classList.add('file-ok');node.querySelector('strong').textContent=(type==='sac'?'01 · Base SAC':'02 · Base ATIVO')+' ✓';document.getElementById('filename-'+type).textContent=f.name+' · '+(f.size/1024/1024).toFixed(1)+' MB';document.getElementById('process-btn').disabled=!(ui.files.sac&&ui.files.ativo)}
  function v46SetPane(pane){const requested=['quality','reconcile'].includes(pane)?pane:'records';document.querySelectorAll('.v46-subtab').forEach(btn=>{const active=btn.dataset.v46Pane===requested;btn.classList.toggle('active',active);btn.setAttribute('aria-selected',String(active))});document.querySelectorAll('.v46-pane').forEach(el=>el.classList.toggle('active',el.id==='v46-pane-'+requested));if(ui.tab==='details')document.getElementById('global-controls').hidden=(requested==='quality'||requested==='reconcile');}
-@@ -2723,11 +2733,11 @@
+@@ -2723,11 +2732,11 @@
  const v3WidgetTargets=[['chart-bko','Distribuição por operadora'],['chart-days','Tempo no agente'],['chart-timeline','Movimentação por data'],['chart-areas','Áreas responsáveis'],['matrix-bko','Matriz BKO'],['chart-sla','Distribuição de SLA'],['chart-priority','Prioridade operacional'],['chart-eligibility','Elegibilidade WhatsSAC'],['chart-filial','Ranking de filiais'],['alert-stream','Central de alertas'],['future-due','Previsão de vencimentos'],['historical-chart','Histórico de extrações']];
  function v3Hide(el,hidden){el.classList.toggle('hide',hidden)}
  function v3LiveRows(){return ui.live?ui.filtered:[]}
@@ -83,7 +82,7 @@ diff --git a/index.html b/index.html
  function v3PreflightFile(file,type){return file.slice(0,1500).text().then(line=>{const header=line.split(/\r?\n/)[0].replace(/^\ufeff/,'').split(';').map(x=>x.trim().toLowerCase());const needed=type==='sac'?['nu_registro','dt_servico_atendimento','dt_limite_conclusao','cd_filial','nm_filial','cd_operador']:['nu_registro','dt_status','cd_operador_agente','cd_operador_env_agente'];const absent=needed.filter(k=>!header.includes(k));return {type,filename:file.name,fields:header.length,absent,valid:!absent.length&&header.length>=(type==='sac'?37:19),expected:type==='sac'?37:19}})}
  const v3OriginalProcess=process;
  process=async function(){if(!ui.files.sac||!ui.files.ativo||ui.busy||window.sriImportCenter?.isBusy())return;const sacFile=ui.files.sac,ativoFile=ui.files.ativo;const [s,a]=await Promise.all([v3PreflightFile(sacFile,'sac'),v3PreflightFile(ativoFile,'ativo')]);if(ui.files.sac!==sacFile||ui.files.ativo!==ativoFile||ui.busy||window.sriImportCenter?.isBusy())return;v3Preflight=[s,a];v3PaintPreflight();if(!s.valid||!a.valid){switchTab('import');v2Toast('Estrutura incompatível: revise a validação dos arquivos.');return}await v3OriginalProcess()};
-@@ -3848,7 +3858,7 @@
+@@ -3848,7 +3857,7 @@
   await v42ApplyCurrent(payload);v42StorageAvailable=true;v42SetStatus('Base recuperada',true,'A última base completa foi recuperada deste navegador. Para atualizar, importe os dois novos CSVs normalmente.');return true}
   catch(err){console.warn('Falha de recuperação',err);v42SetStatus('Recuperação indisponível',false,'Não foi possível recuperar a cópia local. Importe novos CSVs ou restaure o backup completo.');return false}
  }
@@ -92,7 +91,7 @@ diff --git a/index.html b/index.html
  function v42ExportFull(){if(!ui.live&&!distRoster.length&&!distArchivedRoster.length&&!v2History.length){v2Toast('Nenhum dado para incluir no backup.');return}let content;try{content=JSON.stringify(v42FullPayload())}catch(err){return alert('Erro ao criar o backup: '+err.message)}const blob=new Blob([content],{type:'application/json;charset=utf-8'});distDownload(blob,'sac_retorno_backup_completo_'+new Date().toISOString().slice(0,10)+'.json');v2Toast('Backup completo baixado. Guarde o arquivo em local seguro.')}
  async function v42ImportFull(file){if(!file)return;const inp=document.getElementById('v42-restore-all');try{
   if(file.size>130*1024*1024)throw Error('Arquivo muito grande.');const data=JSON.parse(await file.text());if(data.kind!=='SAC_RETORNO_INTELLIGENCE_LOCAL_BACKUP'||data.version!==2||!Array.isArray(data.history)||!Array.isArray(data.roster)||!data.assignments||typeof data.assignments!=='object')throw Error('Formato de backup inválido.');
-@@ -3865,7 +3875,7 @@
+@@ -3865,7 +3874,7 @@
   distCriticities={};for(const [id,x] of Object.entries(data.criticities||{})){const val=typeof x==='string'?x:x?.value;if(/^\d{7,}$/.test(id)&&DIST_CRITICITY_CHOICES.includes(val))distCriticities[id]={value:val,updatedAt:String(x?.updatedAt||'')}}
   v194RestorePayload(data);distPersist();v47RestoreHistory(data.tratativaHistory);v53RestoreEvents(data.filialReturns);v2History=data.history.slice(-40);jsonLocalSet(V2_STORE_HISTORY,v2History);
   if(data.protocols&&typeof data.protocols==='object')v42SafeSet(V42_PROTOCOL_KEY,JSON.stringify(data.protocols));
@@ -101,7 +100,7 @@ diff --git a/index.html b/index.html
   if(data.current){await v42ApplyCurrent(data.current);v52SaveIndexFromUI();await v42SaveCurrent()}else {resetLoadedData();v42SetStatus('Histórico restaurado',true,'Histórico e distribuições restaurados. Importe as bases para ativar os indicadores.')}
   distTargetOptions();distBuildFilterOptions();distRenderRoster();distRefresh();v2RenderHistory();v3CompareRender();renderExtractionManager();v42RenderStats();v2Toast('Backup completo restaurado.');
   }catch(err){console.error(err);alert('Falha ao restaurar o backup: '+err.message)}finally{inp.value=''}}
-@@ -4184,7 +4194,7 @@
+@@ -4184,7 +4193,7 @@
  v47Render();
  
  /* SAC Retorno Intelligence 4.9 — Importação consolidada segura, sem dependências externas */
@@ -110,7 +109,7 @@ diff --git a/index.html b/index.html
  function v48CellSummary(text){return String(text??'').slice(0,180)}
  function v48Problem(type,id,owners,files,description){return {type:String(type),id:String(id||''),owners:[...new Set(owners.filter(Boolean))].join(' / ')||'Não identificado',files:[...new Set(files)].join(' / '),description:String(description)}}
  async function v48ReadOne(file){
-@@ -4232,6 +4242,8 @@
+@@ -4232,6 +4241,8 @@
  }
  async function v48ImportBatch(filesLike){
   const files=Array.from(filesLike||[]),feedback=document.getElementById('dist-status-import-feedback'),root=document.getElementById('dist-status-review');
@@ -119,7 +118,7 @@ diff --git a/index.html b/index.html
   v48Pending=null;root.hidden=true;
   try{
    if(!ui.live)throw Error('Importe SAC + ATIVO antes de atualizar as distribuições.');
-@@ -4242,7 +4254,7 @@
+@@ -4242,7 +4253,7 @@
    feedback.textContent=`Verificando ${files.length} arquivo(s) e cruzando protocolos...`;
    const parsed=[];for(let i=0;i<files.length;i++){
     feedback.textContent=`Lendo planilha ${i+1} de ${files.length}: ${files[i].name}`;
@@ -128,7 +127,7 @@ diff --git a/index.html b/index.html
    }
    const names=new Map();for(const o of distRoster){const key=distNormalize(o.name);if(!names.has(key))names.set(key,[]);names.get(key).push(o)}
    const current=new Set(distState.rows.map(r=>r.id)),registered=new Set([...current,...Object.keys(distAssignments)]);
-@@ -4290,10 +4302,11 @@
+@@ -4290,10 +4301,11 @@
     if(status||critic||owner)updates.push({id,status,critic,owner,sourceIndex:merged.sourceIndex});
    }
    const uniqueFiles=parsed.map((p,i)=>({file:p.file,sourceRows:p.records.length,unique:new Set(p.records.map(r=>r.id)).size,updates:updates.filter(u=>u.sourceIndex===i).length}));
@@ -142,7 +141,7 @@ diff --git a/index.html b/index.html
  }
  function v48Commit(){
   const d=v48Pending;if(!d)return;
-@@ -4475,14 +4488,15 @@
+@@ -4475,14 +4487,15 @@
  function v52RefreshPair(){const root=document.getElementById('v52-pair-notice'),btn=document.getElementById('process-btn');if(!root)return;const info=v52GetPairInfo(),ready=!!(ui.files.sac&&ui.files.ativo&&v52Picked.sac&&v52Picked.ativo);root.className='v52-pair '+(ready&&info.kind==='matched'?'good':info.kind==='mismatch'||(ready&&info.kind==='unverified')?'warn':'');root.textContent=(ready?'Rodada pronta. ':'Selecione SAC e ATIVO da mesma rodada. ')+v52PairText(info);if(btn)btn.disabled=ui.busy||!ready}
  function v52ValidatePairBeforeProcess(){if(!(ui.files.sac&&ui.files.ativo&&v52Picked.sac&&v52Picked.ativo)){v2Toast('Selecione os dois CSVs desta rodada: SAC e ATIVO.');v52RefreshPair();return false}const info=v52GetPairInfo();if(info.kind==='mismatch'){return confirm('Os CSVs parecem ser de rodadas diferentes.\n\nSAC: '+ui.files.sac.name+'\nATIVO: '+ui.files.ativo.name+'\nDiferença: '+info.mins+' minuto(s).\n\nConfirma expressamente que deseja processar essa combinação?')}if(info.kind==='unverified'){return confirm('O sistema não conseguiu identificar a data e o horário em ambos os nomes de arquivo.\n\nConfira se SAC e ATIVO pertencem à mesma rodada.\n\nConfirma que os dois arquivos estão corretos?')}return true}
  function v52Index(){const map={};for(const [id,r] of v42UniqueRows())map[id]=[r.where||'',r.status||'',r.area||'',r.fila||'',r.sla||'',r.situacao||'',r.limite??'',r.diasAgente??'',r.bko||'',r.agente||'',r.statusDesc||''];return map}
@@ -161,7 +160,7 @@ diff --git a/index.html b/index.html
  function v52SnapshotsForDay(day){return v2History.map((h,index)=>({h,index})).filter(({h})=>h&&h.timestamp&&v52DayKey(h.timestamp)===day)}
  function v52Stat(value,label){return `<div class="v52-stat"><b>${value===null||value===undefined?'—':fmt.format(value)}</b><span>${safe(label)}</span></div>`}
  function v52Chart(rows){if(!rows.length)return '<div class="v52-empty">Nenhuma extração registrada nesta data. Importe SAC + ATIVO para iniciar o histórico.</div>';const W=830,H=220,L=55,R=18,T=20,B=49,levels=rows.map(x=>Number(x.h.unique??x.h.total)||0),max=Math.max(1,...levels),axis=H-B,unit=(W-L-R)/rows.length;return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histórico da carteira por horário: ${rows.length} extrações">${[0,.5,1].map(v=>{const y=axis-(axis-T)*v;return `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2eaf5"/><text x="${L-8}" y="${y+4}" font-size="11" text-anchor="end" fill="#8b9bb1">${fmt.format(Math.round(max*v))}</text>`}).join('')}${rows.map((x,i)=>{const n=levels[i],w=Math.max(7,Math.min(82,unit*.60)),x0=L+unit*i+(unit-w)/2,h=(axis-T)*(n/max),hr=new Date(x.h.timestamp).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),sel=x.index===v52SelectedHistory;return `<g><rect x="${x0}" y="${axis-h}" width="${w}" height="${Math.max(1,h)}" rx="5" fill="${sel?'#ff6a00':'#0b45b7'}" opacity="${sel?1:.84}"><title>${safe(hr)} • ${fmt.format(n)} protocolos únicos</title></rect><text x="${x0+w/2}" y="${Math.max(T+9,axis-h-6)}" font-size="11" text-anchor="middle" font-weight="700" fill="#315579">${fmt.format(n)}</text><text x="${x0+w/2}" y="${axis+18}" font-size="11" text-anchor="middle" fill="#637e9c">${safe(hr)}</text></g>`}).join('')}</svg>`}
-@@ -5409,6 +5423,8 @@
+@@ -5409,6 +5422,8 @@
     Conciliação da APURAÇÃO externa e transparência do vínculo SAC/ATIVO.
     Comparador de leitura local; nenhuma divergência altera automaticamente protocolos. */
  const v195State={excel:null,comparison:null,busy:false,tab:'all',search:'',queue:'all',day:'all'};
@@ -170,7 +169,7 @@ diff --git a/index.html b/index.html
  const v195CompareKeys=['id','status','area','where','fila','dias'];
  function v195Norm(x){return String(x??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toUpperCase()}
  function v195Cell(x){return String(x??'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(Number(n)))}
-@@ -5498,10 +5514,11 @@
+@@ -5498,10 +5513,11 @@
   let header=-1,map=null;for(let i=0;i<Math.min(10,rows.length);i++){const c=rows[i],proto=getCol(c,['PROTOCOLO','NU_REGISTRO','REGISTRO','NÚMERO DO PROTOCOLO']),where=getCol(c,['ONDE ESTÁ O SAC','ONDE ESTA O SAC','CARTEIRA','CANAL','ONDE ESTA SAC']);if(proto>=0&&where>=0){header=i;map={proto,where,status:getCol(c,['CD_STATUS','STATUS','STATUS ORIGINAL']),area:getCol(c,['ÁREA','AREA','AREA DE RETORNO','CD_OPERADOR']),fila:getCol(c,['FILA','FILA TRATATIVA']),day:getCol(c,['DIAS NO AGENTE','DIAS NO AGENTE ATIVO','DIAS AGENTE']),agent:getCol(c,['AGENTE','AGENTE ATIVO'])};break}}
   if(header<0){if(rows[0].length>=55){header=2;map={proto:1,where:53,status:12,area:29,fila:54,day:45,agent:15}}else throw Error('CSV sem cabeçalho reconhecível. Exporte a aba APURAÇÃO completa (ou informe colunas PROTOCOLO, CANAL, FILA, DIAS NO AGENTE).')}
   const parsed=[];for(let j=header+1;j<rows.length;j++){const r=rows[j],get=k=>map[k]>=0?String(r[map[k]]||''):'';const id=distNormalizeProtocol(get('proto'));if(!id)continue;parsed.push({id,status:get('status'),agent:v195Norm(get('agent')),area:v195Norm(get('area')),where:v195Where(get('where')),fila:v195Norm(get('fila')),dias:v195PlainDay(get('day')),orig:j+1})}if(!parsed.length)throw Error('Nenhum protocolo foi reconhecido no CSV.');return {name:file.name,sheet:'APURAÇÃO (CSV)',rows:parsed}}
@@ -184,7 +183,7 @@ diff --git a/index.html b/index.html
  const v195PreviousPostLoad=postLoad;postLoad=function(...args){const result=v195PreviousPostLoad.apply(this,args);if(v195State.excel)v195SetMessage('A base SAC + ATIVO foi atualizada. A conciliação foi recalculada; confira se a planilha corresponde à mesma extração.','warn');else if(ui.live&&!Object.prototype.hasOwnProperty.call(ui.quality||{},'ativoDuplicateProtocols'))v195SetMessage('Base recuperada da versão anterior: reimporte SAC + ATIVO para aplicar as novas regras de duplicidades.','warn');v195UpdateQuality();return result};
  const v195PreviousReset=resetLoadedData;resetLoadedData=function(...args){const out=v195PreviousReset.apply(this,args);v195State.comparison=null;v195Render();return out};
  const v195PreviousV57=v57AgentAudit;v57AgentAudit=function(){const a=v195PreviousV57();a.ativoConflict=0;for(const r of ui.apured||[]){if(String(r.status)!=='12'||!r.ativoConflito)continue;const old=a.records.find(x=>x.id===r.id&&x.kind==='noAgent');if(old){old.kind='conflict';old.reason='Agentes diferentes no ATIVO para o mesmo protocolo; excluído preventivamente da carteira até conferência';a.noAgent=Math.max(0,a.noAgent-1);a.ativoConflict++;}else a.ativoConflict++;}return a};
-@@ -5850,12 +5867,15 @@
+@@ -5850,12 +5866,15 @@
  function v113ExportPayload(){return {schema:1,latestByDay:v113State.latestByDay,rounds:v113State.rounds}}
  async function v113Restore(){const identity=window.sriLocalIdentity;const packed=v42SafeGet(V113_STORE);if(!packed)return;
   try{const parsed=await v42Uncompress(packed);if(identity===window.sriLocalIdentity&&v113ValidState(parsed))v113State={latestByDay:parsed.latestByDay,rounds:parsed.rounds.slice(-V113_MAX_ROUNDS)};}
@@ -201,7 +200,7 @@ diff --git a/index.html b/index.html
   resetLoadedData();ui.files={sac:null,ativo:null};ui.sriPresenceEvidence=null;
   v2History=jsonLocalGet(V2_STORE_HISTORY,[]);if(!Array.isArray(v2History))v2History=[];
   const saved=identity?distReadLocal():{};
-@@ -5864,7 +5884,7 @@
+@@ -5864,7 +5883,7 @@
   v194RestorePayload(saved);distState.selected.clear();distState.filters={};distState.query='';distState.rows=[];distState.visible=[];distState.page=0;
   v47History=identity?v47ReadHistory():[];v47SelectedImport='';v47SelectedOperator='all';
   v53Events=identity?v53SafeEvents():[];v53PriorSource=new Map();v53VisibleIds=null;v53CurrentNew=[];
@@ -210,7 +209,7 @@ diff --git a/index.html b/index.html
   v113State={latestByDay:{},rounds:[]};if(identity)await v113Restore();
   if(identity&&identity!==window.sriLocalIdentity)return;
   v47DayInitialized=false;v47Render();v53CloseModal();v53UpdateAlerts();
-@@ -5880,18 +5900,18 @@
+@@ -5880,18 +5899,18 @@
   v42Compress(payload).then(packed=>{if(ticket!==v113PersistTicket)return;
    if(!v42SafeSet(V113_STORE,packed))throw Error('Sem espaço no armazenamento do navegador');
    v113StorageWarning='';
@@ -232,7 +231,7 @@ diff --git a/index.html b/index.html
   for(const id of active.keys())presences.add(id);
   return {statuses,presences,active,date:v113RoundDate(),invalid,duplicates,sacName:ui.files.sac?.name||'',ativoName:ui.files.ativo?.name||''};
  }
-@@ -8640,7 +8660,7 @@
+@@ -8640,7 +8659,7 @@
  <script defer src="/assets/sri-qf-hierarchy.js?v=20261210-r1"></script>
  <script defer src="/assets/sri-ra-management.js?v=20261214-r3"></script>
  <script defer src="/assets/sri-ra-overview-filters.js?v=20261210-r1"></script>
