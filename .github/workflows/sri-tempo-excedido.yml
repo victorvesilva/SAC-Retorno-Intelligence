@@ -26,3 +26,5 @@ jobs:
         env:
           SRI_PGLITE_MODULE: /tmp/sri-postgres/node_modules/@electric-sql/pglite/dist/index.js
         run: node tests/test_tempo_excedido_postgres.mjs
+      - name: Validar carteira e filtros no Chromium
+        run: node tests/test_p03_browser.mjs

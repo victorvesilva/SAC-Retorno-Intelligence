@@ -27,13 +27,18 @@ let p03Page=0,p03Quick='',p03History=[],p03HistoryCursor=null;
 const packLevel=row=>row.criticality||'Baixo',packDate=row=>row.due_date||'';
 const packDue=()=>0,packRank=()=>0,packDueDate=()=>0;
 let taskRows=[
- {id:'a',protocol_number:'101',treatment_status:'PENDENTE',base_name:'Base A',area_name:'Área A'},
+ {id:'a',protocol_number:'101',treatment_status:'PENDENTE',base_name:'Base A',area_name:'Área A',channel:'SAC RETORNO',sla_band:'D6',priority_reason:'Prazo D6',return_sla:{status:'TEMPO EXCEDIDO',reference:'2026-12-15',days:3}},
  {id:'b',protocol_number:'102',treatment_status:'FILIAL',base_name:'Base A',area_name:'Área B'},
  {id:'c',protocol_number:'103',treatment_status:'ACEITOU',base_name:'Base B',area_name:'Área B'}
 ];
 document.getElementById('operator').innerHTML=${JSON.stringify(renderedMarkup)};
 ${filters}
 setupP03Preferences();renderPackTasks();
+if(document.querySelectorAll('#sri33-task-table .sri-tempo-badge').length!==1)throw Error('Tag independente ausente');
+if(!$('sri-tempo-wallet').textContent.includes('Excedidos a tratar'))throw Error('Indicador não renderizado');
+$('sri-pack-return-sla').value='TEMPO EXCEDIDO';renderPackTasks();
+if(document.querySelectorAll('#sri33-task-table tbody tr').length!==1)throw Error('Filtro de Tempo Excedido incorreto');
+$('sri-pack-return-sla').value='all';renderPackTasks();
 p03PreferenceScope='synthetic-user/team-a';
 const multi=document.querySelector('[data-p03-field="treatment_status"]');
 for(const option of multi.options)option.selected=['PENDENTE','FILIAL'].includes(option.value);
@@ -149,7 +154,7 @@ window.sriGetSupabaseClient=async()=>({
 `;
 const folder=mkdtempSync(join(tmpdir(),'sri-p03-browser-'));
 const fixture=join(folder,'fixture.html');
-writeFileSync(fixture,'<!doctype html><meta charset="utf-8"><style>'+style+'</style><div id="overview"></div><div id="operator"></div><div id="v20-settings"></div><div id="v20-pending"></div><section id="agents"><div class="card"><h3>Gráfico sintético</h3><div id="chart-areas"><svg xmlns="http://www.w3.org/2000/svg" width="200" height="60"><text x="5" y="20">10</text></svg></div></div></section><script>'+mock+harness+'</script><script>'+source+'</script><script>'+probe+'</script>');
+writeFileSync(fixture,'<!doctype html><meta charset="utf-8"><style>'+style+'</style><div id="overview"></div><div id="operator"></div><div id="v20-settings"></div><div id="v20-pending"></div><section id="agents"><div class="card"><h3>Gráfico sintético</h3><div id="chart-areas"><svg xmlns="http://www.w3.org/2000/svg" width="200" height="60"><text x="5" y="20">10</text></svg></div></div></section><script>'+readFileSync(new URL('assets/sri-tempo-excedido.js',root),'utf8')+'</script><script>'+mock+harness+'</script><script>'+source+'</script><script>'+probe+'</script>');
 const chromium=process.env.CHROME_BIN||['/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
 assert.ok(chromium);
 const dom=execFileSync(chromium,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--virtual-time-budget=1500','--user-data-dir='+join(folder,'profile'),'--dump-dom','file://'+fixture],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});
