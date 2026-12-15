@@ -2,6 +2,7 @@
 
 <html lang="pt-BR">
 <head>
+<script src="/assets/sri-auto-refresh.js?v=20261215-perf-r2"></script>
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="#0B45B7" name="theme-color"/>
@@ -7156,7 +7157,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const managerRoles = new Set(['admin','manager','supervisor','assistant']);
   const ctx = {client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,initialized:false,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null,lastPublication:null,publicationError:'',saveDirty:false};
-  window.sriResetCloudSnapshot=()=>{clearTimeout(ctx.saveTimer);clearInterval(ctx.cloudTimer);Object.assign(ctx,{client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null,lastPublication:null,publicationError:'',saveDirty:false});clearSharedNotice();renderPublication();};
+  window.sriResetCloudSnapshot=()=>{clearTimeout(ctx.saveTimer);ctx.cloudTimer?.();Object.assign(ctx,{client:null,user:null,profile:null,operationalDay:null,teams:[],operations:[],snapshotId:null,revision:0,busy:false,restoring:false,saveTimer:null,fileStaged:false,localDataUnsaved:false,syncedDistributionState:null,syncedPayloadHash:null,cloudTimer:null,cloudChecking:false,cloudPendingId:null,pendingSnapshot:null,lastPublication:null,publicationError:'',saveDirty:false});clearSharedNotice();renderPublication();};
   function assertSnapshotIdentity(identity){if(identity!==window.sriLocalIdentity)throw Error('A sessão mudou. Consulte novamente os dados.');}
   window.sriGetSavedDistributionContext=()=>({snapshotId:ctx.snapshotId,revision:ctx.revision,teamId:ctx.teamId,publication:ctx.lastPublication});
   function renderPublication(){
@@ -7651,9 +7652,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   function startSharedUpdates(){
     if(ctx.cloudTimer||!managerRoles.has(ctx.profile?.role))return;
-    ctx.cloudTimer=setInterval(()=>{void checkSharedUpdates()},25000);
-    window.addEventListener('focus',()=>{void checkSharedUpdates()});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkSharedUpdates()});
+    ctx.cloudTimer=window.sriAutoRefresh.register('shared-results',{interval:30000,priority:1,enabled:()=>!!ctx.client&&managerRoles.has(ctx.profile?.role),run:checkSharedUpdates});
   }
   window.sriSnapshotAfterAuth=()=>{
     if(!ctx.initialized)makePanel();
@@ -8170,9 +8169,7 @@ body.sri33-modal-open{overflow:hidden}
   window.sriOperatorRefreshNow=()=>refreshReturnWallet(true);
   function startOperatorTaskRefresh(){
     if(operatorRefreshTimer)return;
-    operatorRefreshTimer=setInterval(()=>{void checkOperatorTaskRefresh()},15000);
-    window.addEventListener('focus',()=>{void checkOperatorTaskRefresh()});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkOperatorTaskRefresh()});
+    operatorRefreshTimer=window.sriAutoRefresh.register('return-wallet',{interval:15000,priority:0,enabled:()=>document.body.classList.contains('sri33-operator-cloud')&&!!$('v20-mine')?.classList.contains('active'),run:checkOperatorTaskRefresh});
   }
   window.sriOperatorAfterAuth=async function({startup=false}={}){
     adminBox();progressPanel();operatorPanel();
@@ -8603,12 +8600,12 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 
 </script>
 <script defer src="/sri-prd-painel.js?v=2.0-prod-20261123"></script>
-<script defer src="/assets/sri-connection-status.js?v=20261123"></script>
+<script defer src="/assets/sri-connection-status.js?v=20261215-perf-r2"></script>
 <script defer src="/assets/sri-mobile-navigation.js?v=20261202-12"></script>
 <script defer src="/assets/sri-integrated-improvements.js?v=20261130-01"></script>
-<script src="/assets/sri-cloud-treatments.js?v=20261215-perf-r1"></script>
+<script src="/assets/sri-cloud-treatments.js?v=20261215-perf-r2"></script>
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261215-perf-r1"></script>
-<script defer src="/assets/sri-pacote03.js?v=20261215-perf-r1"></script>
+<script defer src="/assets/sri-pacote03.js?v=20261215-perf-r2"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
 <script defer src="/assets/sri-p03-reporting.js?v=20261204-prd-central-relatorios"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
@@ -8617,7 +8614,7 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261204-equalizacao-r1">
 <script defer src="/assets/sri-reports-v2.js?v=20261208-retorno-parity-r1"></script>
 <script defer src="/assets/sri-layout-clarity.js?v=20261207-prd-report-v2-r4"></script>
-<script defer src="/assets/sri-distribution-history.js?v=20261125-01"></script>
+<script defer src="/assets/sri-distribution-history.js?v=20261215-perf-r2"></script>
 <script defer src="/assets/sri-import-indexing.js?v=20261127-01"></script>
 <script defer src="/assets/sri-protocol-import-history.js?v=20261127-02"></script>
 <script defer src="/assets/sri-menu-help.js?v=20261204-equalizacao-r1"></script>
@@ -8627,11 +8624,11 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <link rel="stylesheet" href="/assets/sri-reanalise-reports.css?v=20261202-01">
 <script defer src="/assets/sri-ra-reasons.js?v=20261214-r1"></script>
 <script defer src="/assets/sri-reanalise-reports.js?v=20261214-reasons-r2"></script>
-<script defer src="/assets/sri-hourly-control.js?v=20261204-02"></script>
+<script defer src="/assets/sri-hourly-control.js?v=20261215-perf-r2"></script>
 <script defer src="/assets/sri-qf-hierarchy.js?v=20261210-r1"></script>
 <script defer src="/assets/sri-ra-management.js?v=20261214-r3"></script>
 <script defer src="/assets/sri-ra-overview-filters.js?v=20261210-r1"></script>
-<script defer src="/assets/sri-reanalise.js?v=20261214-management-r3"></script>
+<script defer src="/assets/sri-reanalise.js?v=20261215-perf-r2"></script>
 <script defer src="/assets/sri-import-center.js?v=20261210-qf-tab-r1"></script>
 <script id="sri-import-ticker-script">
 (function(){
