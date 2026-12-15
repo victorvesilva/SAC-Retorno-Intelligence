@@ -2480,7 +2480,7 @@ function* sriCsvLines(text){
  yield text.slice(from);
 }
 function parseAtivo(text){
- const map=new Map(),groups=new Map(),repeats=new Map();let valid=0,bad=0,repeated=0,latest=0,conflicts=0,extraTailWarnings=0,continuations=0,lineNo=0;
+ const map=new Map(),groups=map;let valid=0,bad=0,repeated=0,latest=0,conflicts=0,extraTailWarnings=0,continuations=0,lineNo=0;
  for(const line of sriCsvLines(text)){
    if(++lineNo===1)continue;
    const parts=line.split(';'),check=sriInspectAtivoFields(parts);
@@ -2488,10 +2488,10 @@ function parseAtivo(text){
    extraTailWarnings+=check.extra;
    const id=cleanText(parts[0]);
    valid++;const row={agente:cleanText(parts[4]).toUpperCase(),operadorOrigem:cleanText(parts[5]).toUpperCase(),envio:epoch(parts[3]),line:lineNo,sendText:cleanText(parts[3])};
-   const first=groups.get(id);
-   if(!first){groups.set(id,row);continue;}
-   repeated++;let group=repeats.get(id);
-   if(!group){group={selected:first,count:1,agents:new Set(first.agente?[first.agente]:[]),dates:new Set(first.sendText?[first.sendText]:[]),differentDates:false};repeats.set(id,group);}
+   const entry=groups.get(id);
+   if(!entry){groups.set(id,row);continue;}
+   repeated++;const first=entry.first||entry;let group=entry.first?entry:null;
+   if(!group){group={first,selected:first,count:1,agents:new Set(first.agente?[first.agente]:[]),dates:new Set(first.sendText?[first.sendText]:[]),differentDates:false};groups.set(id,group);}
    group.count++;
    if(row.agente)group.agents.add(row.agente);
    if(row.sendText)group.dates.add(row.sendText);
@@ -2499,14 +2499,13 @@ function parseAtivo(text){
    if((row.envio??-Infinity)>=(group.selected.envio??-Infinity))group.selected=row;
  }
  const duplicates=[];
- for(const [id,first] of groups){
-   const group=repeats.get(id),selected=group?group.selected:first,agents=group?[...group.agents]:first.agente?[first.agente]:[];
+ for(const [id,entry] of groups){
+   const group=entry.first?entry:null,first=group?group.first:entry,selected=group?group.selected:first,agents=group?[...group.agents]:first.agente?[first.agente]:[];
    const duplicate=!!group,conflict=agents.length>1,count=group?.count||1;
    if(duplicate&&selected.envio!==null&&(first.envio===null||selected.envio>first.envio))latest++;
    if(conflict)conflicts++;
    map.set(id,{agente:conflict?'':(selected.agente||agents[0]||''),operadorOrigem:selected.operadorOrigem||'',envio:selected.envio,conflict,duplicate,occurrences:count,rawAgents:agents,chosenLine:selected.line,chosenDate:selected.sendText});
    if(duplicate)duplicates.push({id,count,agents,dates:[...group.dates],conflict,rule:conflict?'Aguardando validação: agentes distintos':group.differentDates?'Data de envio mais recente':'Mesma data: última ocorrência',chosenLine:selected.line});
-   repeats.delete(id);groups.delete(id);
  }
  return {map,valid,bad,repeated,duplicates,duplicateProtocols:duplicates.length,conflictingAgents:conflicts,latestSelected:latest,extraTailWarnings,continuations};
 }
