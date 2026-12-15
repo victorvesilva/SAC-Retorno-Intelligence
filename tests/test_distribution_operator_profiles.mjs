@@ -8,8 +8,7 @@ const legacy=fs.readFileSync(new URL('../sql/sri_operator_distribution_autolink_
 for(const marker of [
  "window.sriSyncDistributionCandidates=function(candidates,selectedTeamId)",
  "client.rpc('sri_general_distribution_candidates')",
- "client.rpc('publish_general_operator_tasks',{p_snapshot:snapshotId,p_revision:revision,p_details:details})",
- "if(Number(data?.unlinked)>0)throw Error(",
+ "window.sriReturnIntegrity.commit(client,{p_snapshot:snapshotId,p_expected:expected,p_state:state,p_details:selected",
  "window.sriUnifiedCloudEligibleIds instanceof Set&&window.sriUnifiedCloudEligibleIds.has(o.id)",
  "const team=members.get(profile.id)||null"
 ])assert.ok(html.includes(marker),'Integração de operadores ausente: '+marker);
@@ -42,29 +41,30 @@ assert.ok(refreshes>0);
 ctx.window.sriSyncDistributionCandidates([],null);
 assert.equal(window.sriUnifiedCloudEligibleIds.size,0,'Lista autenticada atualiza elegibilidade');
 
-const begin=html.indexOf('  async function publishTasks(snapshotId,revision){');
-const finish=html.indexOf('  window.sriSyncOperatorTasks=publishTasks;',begin);
+const begin=html.indexOf('  async function commitTasks(snapshotId,expected,state,token,current){');
+const finish=html.indexOf('  window.sriCommitOperatorTasks=commitTasks;',begin);
 assert.ok(begin>0&&finish>begin);
-let unlinked=0,revision=2;const calls=[];
+const integrity=fs.readFileSync(new URL('../assets/sri-return-integrity.js',import.meta.url),'utf8');
+const tempo=fs.readFileSync(new URL('../assets/sri-tempo-excedido.js',import.meta.url),'utf8');
+let unlinked=0;const calls=[];
 const client={
- from:table=>({
-   select:()=>({eq:()=>({single:async()=>table==='daily_result_snapshots'
-     ?{data:{payload_gzip:'fixture-only'},error:null}
-     :{data:{revision,state:{assignments:{'10000001':{opId:'acct:fixture'}}}},error:null}
-   })})
- }),
- rpc:async(name,args)=>{calls.push({name,args});return {data:{published:2,unlinked},error:null}}
+ from:table=>({select:()=>({eq:()=>({single:async()=>({data:{payload_gzip:'fixture-only'},error:null})})})}),
+ rpc:async(name,args)=>{calls.push({name,args});return {data:{published:2,unlinked,revision:3,confirmed:!unlinked},error:null}}
 };
 const runtime={session:async()=>({client,profile:{role:'manager'}}),
- v42Uncompress:async()=>({source:[{id:'10000001',bko:'SAC',area:'Atendimento'}]}),
- window:{sriGetDistributionDetails:()=>({})},stateMsg:()=>{},console};
-vm.runInNewContext(html.slice(begin,finish)+'\n;globalThis.publish=publishTasks;',runtime);
-await runtime.publish('snap',2);
+ v42Uncompress:async()=>({reference:13,source:[{id:'10000001',bko:'SAC',area:'Atendimento',status:'12',agente:'RETORNO',envio:10,historico:'N'}]}),
+ normalizeReturnAgent:(_,agent)=>agent,window:{sriGetDistributionDetails:()=>({'10000001':{channel:'SAC RETORNO',priority_reason:'Prazo D6'}})},stateMsg:()=>{},console};
+vm.runInNewContext(tempo+'\n'+integrity+'\n'+html.slice(begin,finish)+'\n;globalThis.publish=commitTasks;',runtime);
+const state={schema:1,assignments:{'10000001':{opId:'acct:fixture'}}};
+await runtime.publish('snap',2,state,null,()=>true);
 assert.equal(calls.length,1,'Não exigir cadastro adicional de vínculo para publicação global');
-assert.equal(calls[0].name,'publish_general_operator_tasks');
+assert.equal(calls[0].name,'sri_return_commit_distribution');
 assert.equal(calls[0].args.p_snapshot,'snap');
+assert.equal(calls[0].args.p_expected,2);
 assert.equal(calls[0].args.p_details['10000001'].base,'SAC');
 assert.equal(calls[0].args.p_details['10000001'].area,'Atendimento');
-unlinked=1;revision=3;
-await assert.rejects(runtime.publish('snap',3),/sem carteira publicada/);
-console.log('PASS: operadores cadastrados e ativos recebem distribuição geral mesmo sem equipe; segurança mantida no banco.');
+assert.equal(calls[0].args.p_details['10000001'].return_sla.status,'TEMPO EXCEDIDO');
+assert.equal(calls[0].args.p_details['10000001'].priority_reason,'Prazo D6');
+unlinked=1;
+await assert.rejects(runtime.publish('snap',3,state,null,()=>true),/Banco não confirmou/);
+console.log('PASS: operadores ativos recebem publicação geral atômica, classificação independente e confirmação obrigatória.');
