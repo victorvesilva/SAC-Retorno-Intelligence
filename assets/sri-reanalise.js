@@ -509,19 +509,8 @@ function raDashExport(kind,rows,day,history=false){
 
 function renderCharts(){
  const root=$('ra-overview-charts');if(!root||!canManage())return;
- const rows=state.rows,pend=rows.filter(r=>!r.treated_at&&!isClosed(r));
- const cs=['Baixo','Médio','Alto','Crítico'].map(k=>[k,pend.filter(r=>critical(r)===k).length]);
- const areaNames=new Map(state.areas.map(a=>[a.code,a.name]));
- const areas=raGroup(rows.filter(r=>r.outcome==='Procedente'),r=>r.area_code);
- const operadoras=raGroup(rows,r=>r.source.Operadora);
- const opLabels=new Map(state.candidates.map(o=>[o.id,o.full_name]));
- const improc=raGroup(rows.filter(r=>r.outcome==='Improcedente'),r=>r.origin_login);
- const opened=Array(24).fill(0),treated=Array(24).fill(0),day=state.period;
- const hourFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'});
- for(const row of rows){
-  if(row.opened_at&&dayKey(row.opened_at)===day)opened[Number(hourFmt.format(new Date(row.opened_at)))]++;
-  if(row.treated_at&&dayKey(row.treated_at)===day)treated[Number(hourFmt.format(new Date(row.treated_at)))]++;
- }
+ if(!$('overview')?.classList.contains('active')){overviewDirty=true;return;}
+ const rows=state.rows;
  const headline='<div class="ra-graph-head"><div><h3>Análise visual da Reanálise</h3><p>Dados da carteira atual acessível ao seu perfil. Clique em uma categoria para consultar os protocolos.</p></div>'+
   '<button id="ra-graph-to-distribution" class="dist-btn" type="button">Ir para Distribuição</button></div>';
  root.innerHTML='<div class="ra-graph-board">'+headline+'<div class="ra-graph-grid">'+raDashCards(rows,state.operatorPeriod,false,state.performancePeriod)+'</div><p class="ra-graph-callout">Tempo médio por tratativa: distribuição ao último operador → conclusão da tratativa; somente registros válidos. Dados da carteira autorizada, sem soma de fotografias.</p></div>';
@@ -566,10 +555,10 @@ async function historyLoad(item){
    const {data,error}=await state.client.from('sri_ra_extraction_snapshots').select('protocol,opened_at,deadline_at,assigned_to,assigned_at,treated_by,treated_at,treated_age_seconds,outcome,area_code,origin_login,source_status,source_closed_at,operadora').eq('import_id',item.id).order('protocol',{ascending:true}).range(start,start+499);
    if(error)throw Error(error.message);
    if(seq!==hist.seq||epoch!==state.epoch)return;
-   rows.push(...(data||[]));if((data||[]).length<500)break;
+   for(const row of data||[])rows.push(historyRow(row));if((data||[]).length<500)break;
   }
   if(seq!==hist.seq||epoch!==state.epoch)return;
-  hist.rows=rows.map(historyRow);
+  hist.rows=rows;
   await qfLoad(hist.rows,true);if(seq!==hist.seq||epoch!==state.epoch)return;
   // Administradores/gestores têm acesso ao lote completo; uma divergência não é uma fotografia válida.
   if(['admin','manager'].includes(state.profile.role)&&hist.rows.length!==Number(item.eligible_count)){hist.rows=null;hist.error='Fotografia incompleta. Indicadores históricos indisponíveis.';}
@@ -624,6 +613,7 @@ function historyCharts(item){
 
 function historyRender(){
  const panel=$('ra-overview-panel');if(!panel||!canManage())return;
+ if(!$('overview')?.classList.contains('active')){overviewDirty=true;return;}
  let controls=$('ra-history-controls'),root=$('ra-history-view');
  if(!controls){
   controls=document.createElement('div');controls.id='ra-history-controls';controls.className='ra-history-controls';
@@ -633,6 +623,7 @@ function historyRender(){
  const {days,day,item,mode}=historySelected();
  const historical=mode!=='all';
  managementUnmount(true);
+ root.onclick=null;root.onchange=null;root.onkeydown=null;
  $('ra-overview-kpis').hidden=historical;$('ra-overview-charts').hidden=historical;root.hidden=!historical;
  const unavailableDay=hist.day&&!days.includes(hist.day),unavailableId=hist.id&&!day.some(i=>String(i.id)===hist.id);
  const option=(v,l,selected)=>'<option value="'+esc(v)+'"'+(selected?' selected':'')+'>'+esc(l)+'</option>';
@@ -1091,6 +1082,14 @@ function canAutoRefreshWallet(){
   &&!document.querySelector('#ra-modal[open],#ra-distribution-modal[open]')
   &&!(focused&&root.contains(focused)&&focused.matches('input,select,textarea,[contenteditable=true]'));
 }
+function sameWalletRows(previous,next){
+ if(previous===next)return true;
+ if(previous.length!==next.length)return false;
+ for(let i=0;i<previous.length;i++){
+  if(previous[i]!==next[i]&&JSON.stringify(previous[i])!==JSON.stringify(next[i]))return false;
+ }
+ return true;
+}
 async function autoRefreshWallet(){
  if(!canAutoRefreshWallet()||autoWalletRequest?.epoch===state.epoch)return false;
  const request={epoch:state.epoch,revision:manualRefreshRevision,client:state.client,user:state.profile.id};autoWalletRequest=request;
@@ -1104,7 +1103,7 @@ async function autoRefreshWallet(){
    rows.push(...(data||[]));if((data||[]).length<500)break;
   }
   if(!stillCurrent())return false;
-  const changed=JSON.stringify(rows)!==JSON.stringify(state.rows);
+  const changed=!sameWalletRows(state.rows,rows);
   state.lastUpdated=Date.now();
   if(changed){
    state.rows=rows;
@@ -1125,6 +1124,15 @@ function refreshVisibleReanalysis(){
  renderOverviewIfActive();
 }
 window.sriAutoRefresh.register('reanalysis-visible-render',{interval:60000,priority:3,enabled:()=>Boolean(state.profile)&&['v20-reanalise','overview','import'].some(id=>$(id)?.classList.contains('active')),run:refreshVisibleReanalysis});
-const overviewRoot=$('overview');if(overviewRoot)new MutationObserver(()=>renderOverviewIfActive()).observe(overviewRoot,{attributes:true,attributeFilter:['class']});
+function releaseHiddenOverview(){
+ if($('overview')?.classList.contains('active'))return;
+ managementUnmount(false);managementUnmount(true);
+ for(const id of ['ra-overview-charts','ra-history-view']){
+  const root=$(id);if(!root)continue;
+  root.onclick=null;root.onchange=null;root.onkeydown=null;root.replaceChildren();
+ }
+ overviewDirty=true;
+}
+const overviewRoot=$('overview');if(overviewRoot)new MutationObserver(()=>{if(overviewRoot.classList.contains('active'))renderOverviewIfActive();else releaseHiddenOverview();}).observe(overviewRoot,{attributes:true,attributeFilter:['class']});
 window.sriReanaliseCore={critical,excelDate,cellValues,parse};
 })();
