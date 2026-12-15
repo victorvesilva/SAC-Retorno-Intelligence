@@ -1,0 +1,18 @@
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+let now=0,authCalls=0,profileCalls=0,listener,actor='A',role='operator',failure=false,hold=null;
+const handlers={};const window={sriLocalIdentity:{id:'A',role:'operator'},addEventListener:(name,fn)=>handlers[name]=fn};const navigator={onLine:true};
+const client={auth:{onAuthStateChange(fn){listener=fn},async getUser(){authCalls++;if(hold)await hold;return failure?{error:Error('offline')}:{data:{user:{id:actor,email:'synthetic'}}};}},from(table){assert.equal(table,'profiles');return {select(){return this},eq(key,id){assert.equal(key,'id');assert.equal(id,actor);return this},async single(){profileCalls++;return {data:{id:actor,role,full_name:'Synthetic'}};}}}};
+vm.runInNewContext(readFileSync(new URL('../assets/sri-session-identity.js',import.meta.url),'utf8'),{window,navigator,Date:{now:()=>now}});
+const read=(fresh=false)=>window.sriReadIdentity(client,{fresh});
+const all=await Promise.all(Array.from({length:20},()=>read()));assert.equal(all[0].profile.role,'operator');assert.equal(authCalls,1);assert.equal(profileCalls,1);
+now=44000;assert.equal((await read()).user.id,'A');assert.equal(authCalls,1);
+role='viewer';assert.equal((await read(true)).profile.role,'viewer');assert.equal(authCalls,2);
+now=90000;await read();assert.equal(authCalls,3);
+listener('TOKEN_REFRESHED',{user:{id:'A'},access_token:'synthetic-A'});await read();assert.equal(authCalls,4);
+failure=true;assert.equal(await read(true),null);assert.equal(await read(),null);assert.equal(authCalls,6);failure=false;
+let release;hold=new Promise(r=>release=r);const pending=read();listener('SIGNED_OUT',null);window.sriLocalIdentity={id:'',role:''};release();hold=null;assert.equal(await pending,null);assert.equal(await read(),null);
+actor='B';role='supervisor';window.sriLocalIdentity={id:'B',role};listener('SIGNED_IN',{user:{id:'B'},access_token:'synthetic-B'});assert.equal((await read()).user.id,'B');
+navigator.onLine=false;handlers.offline();assert.equal(await read(),null);navigator.onLine=true;assert.equal((await read()).profile.role,'supervisor');
+console.log('PASS: single flight, TTL, fresh reads, failures, session switch, logout and offline.');

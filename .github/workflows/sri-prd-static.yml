@@ -46,6 +46,7 @@ jobs:
           node tests/test_p03_wallet_volume.mjs
           node tests/test_p03_metadata.mjs
           node tests/test_p03_session_cache.mjs
+          node tests/test_phase10_identity.mjs
           node tests/test_p03_reporting.mjs
           node tests/test_p03_monitor_capture.mjs
       - name: Instalar PostgreSQL isolado para as migrações históricas

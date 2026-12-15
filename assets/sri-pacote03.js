@@ -5,8 +5,9 @@ let client,profile,userId,epoch=0,seen=new Map(),timer;
 // Only overlapping reads share a request. User-triggered permission checks remain fresh.
 let identityFlight=null,identityRevision=0;
 function invalidateIdentity(){identityRevision++;identityFlight=null;}
-async function identity(){
+async function identity({fresh=true}={}){
  const revision=identityRevision,actor=window.sriLocalIdentity;
+ if(window.sriReadIdentity&&actor?.id){const c=await window.sriGetSupabaseClient?.();if(!c)return null;const a=await window.sriReadIdentity(c,{fresh});if(!a||identityRevision!==revision||window.sriLocalIdentity!==actor)return null;return {c,p:a.profile};}
  if(identityFlight?.revision===revision&&identityFlight.actor===actor)return identityFlight.promise;
  const pending={revision,actor,promise:null};
  pending.promise=(async()=>{const c=await window.sriGetSupabaseClient?.();if(!c)return null;const {data,error:authError}=await c.auth.getUser();if(authError||!data?.user)return null;const {data:p,error}=await c.from('profiles').select('id,role').eq('id',data.user.id).single();if(error||!p||identityRevision!==revision||window.sriLocalIdentity!==actor)return null;return {c,p};})();
@@ -400,7 +401,7 @@ async function cycle(force=false){
  if(!force&&Date.now()-lastCycle<60000)return;
  const revision=cycleRevision;cycleBusy=true;lastCycle=Date.now();
  try{
-  const verified=await identity();if(revision!==cycleRevision)return;
+  const verified=await identity({fresh:false});if(revision!==cycleRevision)return;
   if(!verified){if(profile)clear();return}
   await refresh(verified);
   if(revision!==cycleRevision)return;
