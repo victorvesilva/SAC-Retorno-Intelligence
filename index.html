@@ -6196,7 +6196,7 @@ function sriApplyNavigation(nav,fallback){
 }
 let sriAuthClientPromise=null;
 let sriRegisterMode=false;
-async function sriClient(){if(!window.sriLocalDemoClient)throw Error('Cliente de homologação local indisponível.');return window.sriLocalDemoClient;}
+async function sriClient(){if(!/^(?:localhost|127\.0\.0\.1|sac-intelligence-.+-sac-retorno-intelligence\.vercel\.app)$/.test(location.hostname))throw Error('Esta versão é exclusiva de demonstração e não pode ser usada em produção.');if(!window.sriLocalDemoClient)throw Error('Cliente de homologação local indisponível.');return window.sriLocalDemoClient;}
 window.sriGetSupabaseClient = sriClient;
 function sriAuthMessage(err){const message=String(err?.message||err||'Falha de autenticação');
  if(/invalid login credentials/i.test(message))return 'E-mail ou senha incorretos.';
@@ -8706,5 +8706,6 @@ const init=()=>{
 <script defer src="/assets/sri-report-document.js?v=20261214-management-r1"></script>
 <script defer src="/assets/sri-clean-shell.js?v=20261203-v5"></script>
 <script defer src="/assets/sri-quadro-funcional.js?v=20261210-auto-import-r1"></script>
+<script defer src="/assets/sri-motion-smooth.js?v=20261215-r1"></script>
 </body>
 </html>
