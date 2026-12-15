@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import '../assets/sri-tempo-excedido.js';
+const t=globalThis.sriTempoExcedido;
+const a={id:'1',where:'SAC RETORNO',slaRetorno:'TEMPO EXCEDIDO',sla:'D6',nip:'CLIENTE NIP',bko:'A'};
+const b={id:'2',where:'SAC RETORNO',slaRetorno:'NO PRAZO',bko:'A'};
+const c={id:'3',where:'SAC RETORNO',slaRetorno:'',bko:'B'};
+const d={id:'4',where:'WHATSSAC',slaRetorno:'TEMPO EXCEDIDO',bko:'B'};
+const e={id:'5',where:'SAC RETORNO',slaRetorno:'TEMPO EXCEDIDO',situacao:'BACKLOG',bko:'B'};
+assert.match(t.badge(a),/Tempo excedido/);assert.equal(t.badge(d),'');assert.equal(t.status(c),t.UNKNOWN);
+const s=t.summarize([a,a,b,c,d,e],r=>r.id==='1');
+assert.equal(s.exceeded,2);assert.equal(s.eligible,3);assert.equal(s.unknown,1);assert.equal(s.assigned,1);assert.equal(s.unassigned,1);assert.equal(s.backlog,1);assert.equal(s.nip,1);assert.equal(s.rate,200/3);
+assert.equal(t.summarize([d,c]).rate,null);assert.equal(t.groups([a,a,b,c,d,e],r=>r.bko).length,2);
+console.log('PASS: sinalização independente, escopo SAC Retorno, deduplicação e taxa.');
