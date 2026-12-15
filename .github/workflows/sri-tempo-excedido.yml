@@ -1,0 +1,28 @@
+name: Tempo Excedido - validacao isolada
+on:
+  pull_request:
+    paths:
+      - 'assets/sri-tempo-excedido.js'
+      - 'index.html'
+      - 'assets/sri-operator-view.js'
+      - 'assets/sri-p03-reporting.js'
+      - 'sql/2026-12-15_sri_return_sla.sql'
+      - 'tests/test_tempo_excedido*.mjs'
+      - '.github/workflows/sri-tempo-excedido.yml'
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tempo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Testar regra e carteira
+        run: node tests/test_tempo_excedido.mjs
+      - name: Instalar PostgreSQL sintético
+        run: npm install --prefix /tmp/sri-postgres --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.6.0
+      - name: Validar migração e publicação sintética
+        env:
+          SRI_PGLITE_MODULE: /tmp/sri-postgres/node_modules/@electric-sql/pglite/dist/index.js
+        run: node tests/test_tempo_excedido_postgres.mjs
