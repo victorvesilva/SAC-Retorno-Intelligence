@@ -57,10 +57,9 @@ async function renew(){
  for(const [op,l]of leases){if(l.token&&l.actor===who()?.id)try{await rpc(op,'renew',{p_token:l.token})}catch(e){console.warn('Renovação de reserva:',e.message);}}
 }
 window.sriHourly={acquire,release,token,has,refresh};
-function countdown(){for(const [op,s] of states){const el=$('sri-hourly-status-'+op);if(!el||!s.enabled||s.available||s.busy)continue;const seconds=Math.max(0,Math.ceil((Date.parse(s.nextAt)-Date.parse(s.now)-(Date.now()-s.receivedAt))/1000));const pending=s.requests.some(r=>r.requester===s.actor&&r.slot===s.slot&&r.status==='pending');el.textContent=seconds?'Limite desta hora atingido. Próxima liberação: '+fmt(s.nextAt)+' ('+Math.floor(seconds/60)+'min '+String(seconds%60).padStart(2,'0')+'s).'+(pending?' Solicitação aguardando aprovação.':''):'Nova faixa de horário. Consultando liberação…';if(!seconds)void refresh();}}
-setInterval(()=>void refresh(),15000);setInterval(countdown,1000);
+function countdown(){for(const [op,s] of states){const el=$('sri-hourly-status-'+op);if(!el||!s.enabled||s.available||s.busy)continue;const seconds=Math.max(0,Math.ceil((Date.parse(s.nextAt)-Date.parse(s.now)-(Date.now()-s.receivedAt))/1000));const pending=s.requests.some(r=>r.requester===s.actor&&r.slot===s.slot&&r.status==='pending');el.textContent=seconds?'Limite desta hora atingido. Próxima liberação: '+fmt(s.nextAt)+' ('+Math.floor(seconds/60)+'min '+String(seconds%60).padStart(2,'0')+'s).'+(pending?' Solicitação aguardando aprovação.':''):'Nova faixa de horário. Consultando liberação…';if(!seconds)window.sriAutoRefresh.request('hourly-import-status');}}
+window.sriAutoRefresh.register('hourly-import-status',{interval:30000,priority:1,enabled:()=>!!who()?.id&&roles.includes(who()?.role)&&!!$('import')?.classList.contains('active'),run:refresh});setInterval(countdown,1000);
 setInterval(()=>void renew(),60000);
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-tab="import"],#sri-ic-tabs'))void refresh(true);});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
-setInterval(()=>{if(!document.hidden&&$('import')?.classList.contains('active')&&roles.includes(who()?.role)&&!$('sri-hourly-retorno'))void refresh(true);},2000);
+
 })();

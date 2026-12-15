@@ -187,7 +187,9 @@ let refreshing=false;
 async function refresh(){if(refreshing)return;refreshing=true;const request=epoch;
  try{const a=await auth();if(request!==epoch)return;if(actor!==a.p.id||profileRole!==a.p.role){clear();actor=a.p.id;profileRole=a.p.role;}makeReports($('reports'));if(document.body.dataset.sriSettingsPage==='goals'&&document.querySelector('.tab-content.active')?.id==='v20-settings')makeGoals($('v20-settings-body'));}
  catch(_){if(actor)clear();}finally{refreshing=false;}}
-function init(){void refresh();window.sriGetSupabaseClient?.().then(c=>c.auth.onAuthStateChange(event=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){clear();setTimeout(refresh,0);}})).catch(()=>{});
- setInterval(refresh,15000);}
+function init(){
+ window.sriAutoRefresh.register('reports-profile',{interval:60000,priority:3,enabled:()=>roles.has(window.sriLocalIdentity?.role)&&Boolean(window.sriLocalIdentity?.id),run:refresh});
+ window.sriGetSupabaseClient?.().then(c=>c.auth.onAuthStateChange(event=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){clear();if(event!=='SIGNED_OUT')setTimeout(()=>window.sriAutoRefresh.request('reports-profile'),0);}})).catch(()=>{});
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

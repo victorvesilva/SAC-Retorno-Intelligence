@@ -23,7 +23,7 @@ function canManage(){return managers.has(state.profile?.role)}
 function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
 async function rpc(name,args={}){const {data,error}=await state.client.rpc(name,args);if(error)throw Error(error.message);return data}
-async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){let query=state.client.from(table).select('*');if(table==='sri_ra_imports')query=query.is('archived_at',null);const {data,error}=await query.order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
+async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){let query=state.client.from(table).select('*');if(table==='sri_ra_imports')query=query.is('archived_at',null);if(table==='sri_ra_protocols'&&own())query=query.eq('assigned_to',state.profile.id);const {data,error}=await query.order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
 function clear(){qfReset();historyReset();window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.operatorPeriod=dayKey(Date.now());state.performancePeriod=dayKey(Date.now());state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
 function style(){if($('ra-style'))return;const s=document.createElement('style');s.id='ra-style';s.textContent='.ra-yellow{background:#fff3bf;color:#805900}.ra-dark-red{background:#791b25;color:white}.ra-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}.ra-filter-grid .v20-field select,.ra-filter-grid .v20-field input{width:100%;min-width:0}.ra-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0}.ra-kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;color:var(--ink);cursor:pointer}.ra-kpi b{display:block;font-size:23px;color:var(--navy);margin-top:6px}.ra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ra-fields dt{font-size:11px;color:var(--muted);margin-bottom:4px}.ra-fields dd{margin:0;overflow-wrap:anywhere}.ra-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:white}.ra-modal::backdrop{background:#10274999}.ra-modal textarea{min-height:110px;width:100%;box-sizing:border-box}.ra-modal select,.ra-modal input{width:100%;box-sizing:border-box}.ra-section .table-scroll{max-height:560px}.ra-section details{margin-top:12px}.ra-section select[multiple]{min-height:100px}.ra-empty{padding:16px;color:var(--muted)}.ra-section h3{margin-top:20px}';document.head.append(s)}
 window.sriRaImportHistory=()=>canManage()?state.imports.map(({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})=>({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})):null;
@@ -687,6 +687,11 @@ function historyRender(){
  };
 }
 
+let overviewDirty=true;
+function renderOverviewIfActive(){
+ if(!overviewDirty||document.hidden||!canManage()||!$('overview')?.classList.contains('active')||!$('ra-overview-panel'))return;
+ overviewDirty=false;renderCharts();historyRender();
+}
 function dashboard(){
  const rows=state.rows,root=$('ra-dashboard');if(!root)return;
  const m=metrics(rows);
@@ -705,8 +710,8 @@ function dashboard(){
   '<button type="button" class="dist-kpi '+(own()?(filter==='Pendente'?'ra-kpi-pending':label==='Tratativas realizadas'?'ra-kpi-treated':'ra-kpi-neutral'):'')+'" data-ra-kpi="'+esc(filter)+'"><span>'+esc(label)+'</span><strong>'+fmt(value)+(own()&&label==='Percentual de tratativa'?'%':'')+'</strong>'+(own()&&label==='Percentual de tratativa'?'<div class="ra-progress-track"><i style="width:'+Math.min(100,Math.max(0,m.percent))+'%"></i></div>':'')+'<small class="ra-kpi-note">'+esc(note)+'</small></button>').join('')+'</div>';
  const overview=$('ra-overview-kpis');if(overview)overview.innerHTML=kpis(rows);
  window.sriOverviewSetReanaliseSummary?.(canManage()?m:null);
- renderCharts();
- historyRender();
+ // The consolidated metrics remain current; heavy charts and history are built when the overview opens.
+ overviewDirty=true;renderOverviewIfActive();
  for(const el of document.querySelectorAll('[data-ra-kpi]'))el.onclick=()=>{
   if(el.dataset.raKpi==='__tmt'){const now=Date.now();raOpenDrill('Tempo médio por tratativa · registros válidos',r=>raTmtSeconds(r,now)!==null);return;}
   state.filters={};state.query='';state.chartDrill=null;
@@ -1111,9 +1116,15 @@ async function autoRefreshWallet(){
  }catch(err){if(stillCurrent())console.warn('[SRI Reanálise] Atualização automática indisponível.',err?.message||String(err));return false;}
  finally{if(autoWalletRequest===request)autoWalletRequest=null;}
 }
-setInterval(()=>{void autoRefreshWallet()},RA_WALLET_REFRESH_MS);
-window.addEventListener?.('focus',()=>{void autoRefreshWallet()});
-if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)void autoRefreshWallet()});
-setInterval(()=>{if(!state.profile||document.hidden)return;const active=$('v20-reanalise')?.classList.contains('active');if(active&&!state.refreshing&&!document.querySelector('#ra-modal[open],#ra-distribution-modal[open]')&&!$('ra-table')?.contains(document.activeElement)){renderTable();dashboard();}importHistory();},60000);
+window.sriAutoRefresh.register('reanalysis-wallet',{interval:RA_WALLET_REFRESH_MS,priority:0,enabled:canAutoRefreshWallet,run:autoRefreshWallet});
+function refreshVisibleReanalysis(){
+ if(!state.profile||document.hidden)return;
+ const active=$('v20-reanalise')?.classList.contains('active');
+ if(active&&!state.refreshing&&!document.querySelector('#ra-modal[open],#ra-distribution-modal[open]')&&!$('ra-table')?.contains(document.activeElement)){renderTable();dashboard();}
+ if($('import')?.classList.contains('active'))importHistory();
+ renderOverviewIfActive();
+}
+window.sriAutoRefresh.register('reanalysis-visible-render',{interval:60000,priority:3,enabled:()=>Boolean(state.profile)&&['v20-reanalise','overview','import'].some(id=>$(id)?.classList.contains('active')),run:refreshVisibleReanalysis});
+const overviewRoot=$('overview');if(overviewRoot)new MutationObserver(()=>renderOverviewIfActive()).observe(overviewRoot,{attributes:true,attributeFilter:['class']});
 window.sriReanaliseCore={critical,excelDate,cellValues,parse};
 })();
