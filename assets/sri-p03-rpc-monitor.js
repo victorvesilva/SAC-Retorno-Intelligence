@@ -7,6 +7,8 @@
   if(!client||clients.has(client)||typeof client.rpc!=='function')return client;
   clients.add(client);
   const rpc=client.rpc.bind(client);
+  // Sample successful latency observations; retain every failure and every technical error.
+  let successful=0;const sampleEvery=10;
   const reportError=(isRpc,error,status)=>{
    const code=/^[A-Z0-9]{5,10}$/.test(error?.code||'')?error.code:null;
    if(code)Promise.resolve(rpc('sri_p03_monitor_error',{p_rpc:isRpc,p_error_code:code,p_http_status:Number.isInteger(status)&&status>=400&&status<=599?status:null})).catch(()=>window.sriMonitorEvent?.('ERROR',isRpc?'RPC_ERROR':'REST_ERROR','Supabase'));
@@ -20,7 +22,7 @@
    const record=(failed,error,status)=>{
     if(recorded)return;recorded=true;
     const duration=Math.min(2147483647,Math.max(0,Math.round(performance.now()-started)));
-    Promise.resolve(rpc('sri_p03_rpc_measure',{p_duration:duration,p_failed:failed})).catch(()=>{});
+    if(failed||++successful%sampleEvery===0)Promise.resolve(rpc('sri_p03_rpc_measure',{p_duration:duration,p_failed:failed})).catch(()=>{});
     if(failed)reportError(true,error,status);
    };
    request.then=function(resolve,reject){
