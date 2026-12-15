@@ -2962,7 +2962,7 @@ function sriPackPriorityReason(r){
 }
 window.sriGetDistributionDetails = () => {
   const details={}; const assigned=distAssignments||{};
-  for(const r of distRows()){
+  for(const r of [...distRows(),...(ui.apured||[])]){
     const id=String(r.id||'');if(!assigned[id]||details[id])continue;
     details[id]={criticality:String(distCriticity(r).name).slice(0,80),priority_reason:sriPackPriorityReason(r),due_date:iso(r.limite)||null,
       situation:String(r.situacao||'').slice(0,80),sla:String(r.sla||'').slice(0,50),
@@ -3140,15 +3140,15 @@ function distSheetXml(rows,opts={}){const maxCol=opts.maxCol||Math.max(8,...rows
 function distSheetDistribution(rows,operatorList,channel,dateLabel,distributionDay){
  // Nove campos por operador + uma coluna de separação. Mantém a linha 1 com o nome do operador
  // e REGISTRO / STATUS / CRITICIDADE nas posições reconhecidas pela reimportação do Excel.
- const head=[dateLabel,'REGISTRO','BASE','AREA','SITUAÇÃO','PERFIL DO CLIENTE','STATUS','CRITICIDADE','DIAS NO AGENTE','CANAL'];
- const stride=11,all=[],merges=[],widths=[];
+ const head=[dateLabel,'REGISTRO','BASE','AREA','SITUAÇÃO','PERFIL DO CLIENTE','STATUS','CRITICIDADE','DIAS NO AGENTE','CANAL','SLA DE RETORNO'];
+ const stride=12,all=[],merges=[],widths=[];
  const grouped=operatorList.map(o=>({operator:o,items:rows.filter(r=>distAssignments[r.id]?.opId===o.id&&(!channel||r.where===channel))})).filter(g=>g.items.length);
  let max=2;const head1=[],head2=[];
  grouped.forEach((g,i)=>{const col=i*stride;
   head1.push({col,value:'DATA',style:2},{col:col+1,value:g.operator.name,style:1});
   for(let j=0;j<head.length;j++)head2.push({col:col+j,value:head[j],style:2});
-  merges.push(`${distCol(col+1)}1:${distCol(col+9)}1`);
-  widths.push(14,19,16,17,18,20,16,17,18,18,3);
+  merges.push(`${distCol(col+1)}1:${distCol(col+10)}1`);
+  widths.push(14,19,16,17,18,20,16,17,18,18,24,3);
   max=Math.max(max,2+g.items.length)
  });
  all.push({row:1,cells:head1,height:31},{row:2,cells:head2,height:27});
@@ -3157,13 +3157,13 @@ function distSheetDistribution(rows,operatorList,channel,dateLabel,distributionD
   for(let i=0;i<grouped.length;i++){
    const rec=grouped[i].items[r-3];if(!rec)continue;
    const col=i*stride,days=rec.diasAgente;
-   const vals=[distributionDay,rec.id,rec.bko,rec.area,rec.situacao,rec.nip||'DEMAIS CLIENTES',distStatus(rec.id),distCriticity(rec).name,days===null||days===undefined?'':Number(days),rec.where];
+   const vals=[distributionDay,rec.id,rec.bko,rec.area,rec.situacao,rec.nip||'DEMAIS CLIENTES',distStatus(rec.id),distCriticity(rec).name,days===null||days===undefined?'':Number(days),rec.where,sriTempoExcedido.status(rec)];
    for(let j=0;j<vals.length;j++)line.push({col:col+j,value:vals[j],style:j===0?4:j===6?5:3,date:j===0});
   }
   if(line.length)all.push({row:r,cells:line});
  }
  if(!grouped.length){all[0]={row:1,cells:[{col:0,value:'SEM PROTOCOLOS ATRIBUÍDOS',style:1}]};all[1]={row:2,cells:[{col:0,value:'Atribua protocolos a operadores para preencher esta aba.',style:3}]}}
- return {xml:distSheetXml(all,{maxCol:Math.max(10,grouped.length*stride),ranges:merges,cols:widths,freeze:true,validations:grouped.map((_,i)=>`${distCol(i*stride+6)}3:${distCol(i*stride+6)}${Math.max(max,500)}`)}),grouped};
+ return {xml:distSheetXml(all,{maxCol:Math.max(11,grouped.length*stride),ranges:merges,cols:widths,freeze:true,validations:grouped.map((_,i)=>`${distCol(i*stride+6)}3:${distCol(i*stride+6)}${Math.max(max,500)}`)}),grouped};
 }
 function distSimpleSheet(matrix,widths){return distSheetXml(matrix.map((r,i)=>({row:i+1,cells:r.map((v,col)=>({col,value:v,style:i===0?2:3}))})),{maxCol:Math.max(2,...matrix.map(x=>x.length)),cols:widths||[]})}
 const DIST_STATUS_DEFS=[
@@ -8668,9 +8668,9 @@ document.addEventListener('change',e=>{if(e.target?.id==='sri-daily-team'||e.tar
 <script defer src="/assets/sri-p03-rpc-monitor.js?v=20261215-perf-r1"></script>
 <script defer src="/assets/sri-pacote03.js?v=20261215-perf-r2"></script>
 <link rel="stylesheet" href="/assets/sri-p03-reporting.css?v=20261125-02">
-<script defer src="/assets/sri-p03-reporting.js?v=20261215-perf-r2"></script>
+<script defer src="/assets/sri-p03-reporting.js?v=20261215-tempo-r1"></script>
 <script defer src="/assets/sri-daily-performance.js?v=20261203-01"></script>
-<script defer src="/assets/sri-operator-view.js?v=20261204-equalizacao-r1"></script>
+<script defer src="/assets/sri-operator-view.js?v=20261215-tempo-r1"></script>
 <script defer src="/assets/sri-p03-navigation.js?v=20261127-01"></script>
 <link rel="stylesheet" href="/assets/sri-layout-clarity.css?v=20261204-equalizacao-r1">
 <script defer src="/assets/sri-reports-v2.js?v=20261208-retorno-parity-r1"></script>
