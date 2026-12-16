@@ -1,4 +1,4 @@
-/* SAC Reanálise | Base histórica independente. Homologação local. */
+/* SAC Reanálise | Importação histórica complementar, com auditoria da origem. */
 (function(root){
 'use strict';
 const headers=['Nº do Registro','Status Fechamento','Setor','Motivo','Assunto','SubAssunto','Data Abertura','Data Hora Abertura','Data Limite Conclusão','Data Conclusão','Código Usuário','Operadora','UF','Cidade Endereço','AUDITOR SAC RETORNO','LOGIN SIGO QUE FEZ ABERTURA SAC REANALISE','STATUS','ÁREA QUE FINALIZOU A DEMANDA','ÁREA ENVIADA PARA TRATATIVAS','MOTIVO DE IMPROCEDENCIA','DATA DA TRATATIVA'];
@@ -194,7 +194,7 @@ function mount(pane,hasRA){
  <button type="button" class="remove-file-action" id="rah-remove" disabled>Remover arquivo</button>
  <div class="ra-upload-footer"><p class="ra-upload-footnote">Aba BASE ATUAL · colunas A a U · até 50 MB e 50.000 linhas</p>
  <button type="button" id="rah-read" class="btn btn-primary" disabled>Conferir base histórica</button></div></div>
- <p class="v20-muted">Base acumulada e compartilhada entre perfis autorizados. A importação diária e as carteiras operacionais permanecem separadas.</p>
+ <p class="v20-muted">Base acumulada e compartilhada entre perfis autorizados. Os protocolos elegíveis complementam a carteira, o dashboard e os relatórios do SAC Reanálise. A base diária continua preservada.</p>
  <p role="status" id="rah-note" aria-live="polite"></p><div id="rah-view"></div></section>`);
  const icon=$('ra-drop')?.querySelector('svg')?.cloneNode(true);if(icon)$('rah-drop').prepend(icon);
  function mode(historical){
@@ -236,13 +236,15 @@ async function processFile(confirming){
   if(!draft)return;
   const combined=classify([...(saved?.rows||[]).map(r=>({line:r.line,v:r.v})),...draft.rows.map(r=>({line:r.line,v:r.v}))],root.sriRaReasons.catalog);
   const compare=ic.compare(draft.unique,saved?.unique||[],'id');
-  const ok=await ic.confirmPreview('reanalise',{...compare,files:draft.name,description:'Importação histórica acumulada. Registros anteriores são preservados. Total previsto de protocolos consolidados após a carga: '+n(combined.unique.length)+'.',warning:'Versões diferentes de um protocolo ficam disponíveis para conferência, fora dos indicadores consolidados. Repetições idênticas são ignoradas.'});
+  const ok=await ic.confirmPreview('reanalise',{...compare,files:draft.name,description:'Carga histórica complementar. Registros operacionais e tratativas existentes são preservados. Protocolos históricos únicos previstos: '+n(combined.unique.length)+'.',warning:'Versões divergentes ficam para conferência; registros sem situação confirmada não serão distribuídos até validação por uma extração diária. Repetições idênticas são ignoradas.'});
   if(!ok||!live())return;
   const result=await call('ingest',{p_filename:draft.name,p_rows:draft.rows.map(r=>({line:r.line,v:r.v})),p_revision:revision});
   if(!live())return;
   draft=null;file=null;revision=null;
   select(null);
-  try{await readSaved(token);if(!live())return;render();shortcut();$('rah-note').textContent=result.already_imported?'Arquivo já importado. Nenhum registro duplicado.':'Importação histórica concluída. '+n(result.inserted)+' novas versões salvas e '+n(result.submitted-result.inserted)+' repetições ignoradas.';}
+  let refreshed=true;try{await root.sriReanaliseRefreshHistorical?.();}catch(e){refreshed=false;}
+  if(!live())return;
+  try{await readSaved(token);if(!live())return;render();shortcut();const i=result.integration;const detail=i?' Integração da carteira: '+n(i.new)+' novos protocolos, '+n(i.enriched)+' complementados, '+n(i.preserved)+' preservados; '+n(i.conflicts)+' conflitos, '+n(i.invalid)+' inválidos e '+n(i.review)+' registros aguardando confirmação da situação. '+n(i.without_treatment_date)+' tratativas sem data informada.':'';$('rah-note').textContent=(result.already_imported?'Arquivo já importado. Nenhum registro duplicado.':'Importação histórica concluída. '+n(result.inserted)+' novas versões salvas e '+n(result.submitted-result.inserted)+' repetições ignoradas.')+detail+(refreshed?'':' Atualize a carteira para visualizar a integração.');}
   catch(e){if(live())$('rah-note').textContent='Carga confirmada no banco. Atualize a consulta para visualizar os dados. '+e.message;}
  }catch(e){if(live())$('rah-note').textContent='Importação não realizada. '+e.message;}
  finally{ic.end('reanalise');if(current(token))$('rah-read').disabled=!file||revision===null;}
@@ -278,7 +280,7 @@ function render(){
  <div class="rah-actions">
  ${draft?'<button type="button" class="btn btn-primary" id="rah-save">Confirmar base histórica</button><button type="button" class="v20-button secondary" id="rah-cancel">Cancelar prévia</button>':meta?.can_archive?'<button type="button" class="v20-button secondary" id="rah-clear">Arquivar base histórica</button>':''}
  <button type="button" class="v20-button secondary" id="rah-csv" ${alerts.length?'':'disabled'}>Exportar conferência CSV (${n(alerts.length)})</button></div>
- <h3>Indicadores históricos</h3><p class="v20-muted">Os filtros abaixo afetam apenas esta consulta. A confirmação considera a planilha completa.</p>
+ <h3>Indicadores históricos</h3><p class="v20-muted">Os filtros abaixo afetam apenas esta consulta de origem. O dashboard e a distribuição utilizam a carteira consolidada.</p>
  <div class="rah-tools">
  <label>Exibir<select id="rah-scope"><option value="unique">Consolidado</option><option value="all">Todas as linhas</option><option value="outside">Fora do consolidado</option><option value="alerts">Com alertas</option><option value="conflicts">Conflitos</option></select></label>
  <label>Protocolo ou auditor<input type="search" id="rah-query" placeholder="Pesquisar"></label>
@@ -294,9 +296,9 @@ function render(){
   $('rah-save').onclick=()=>processFile(true);
   $('rah-cancel').onclick=()=>select(null);
  }else if($('rah-clear'))$('rah-clear').onclick=async()=>{
-  if(!owner||owner!==identity()||loading||revision===null||root.sriImportCenter.isBusy()||!root.confirm('Arquivar toda a base histórica? Ela sairá dos indicadores e permanecerá no banco para recuperação. A carteira operacional será preservada.'))return;
+  if(!owner||owner!==identity()||loading||revision===null||root.sriImportCenter.isBusy()||!root.confirm('Arquivar a consulta histórica? As versões de origem serão arquivadas, mas os protocolos já consolidados na carteira e nos indicadores operacionais serão preservados.'))return;
   const token=epoch,ic=root.sriImportCenter;if(!ic.begin('reanalise'))return;
-  try{await call('archive',{p_revision:revision});if(!current(token))return;revision=null;saved=null;await readSaved(token);if(current(token)){render();shortcut();$('rah-note').textContent='Base histórica arquivada. Os dados operacionais foram preservados.';}}
+  try{await call('archive',{p_revision:revision});if(!current(token))return;revision=null;saved=null;await readSaved(token);if(current(token)){render();shortcut();$('rah-note').textContent='Consulta histórica arquivada. Os protocolos consolidados e as informações operacionais foram preservados.';}}
   catch(e){if(current(token))$('rah-note').textContent='Não foi possível concluir a consulta ou o arquivamento. '+e.message;}
   finally{ic.end('reanalise');}
  };
