@@ -71,6 +71,28 @@ async function ensureHistoryToken(){
  if(!refreshRequest)refreshRequest=(async()=>{const r=await hmlRequest('/auth/v1/token?grant_type=refresh_token',{refresh_token:historySession.refresh_token});if(r.error){historyToken(null);throw Error('Sessão expirada. Entre novamente.');}historyToken({...r.data,expires_at:r.data.expires_at||Math.floor(Date.now()/1000)+r.data.expires_in});return historySession.access_token;})().finally(()=>refreshRequest=null);
  return refreshRequest;
 }
+// Operational Reanálise reads/writes use the real isolated HML database.
+// Other modules remain synthetic. No connection to the production API.
+const hmlRaTables=new Set(['sri_ra_protocols','sri_ra_areas','sri_ra_imports','sri_ra_events','sri_ra_extraction_snapshots']);
+const hmlRaRpcs=new Set(['sri_ra_assign','sri_ra_candidates','sri_ra_import','sri_ra_import_hourly','sri_ra_treat','sri_ra_treat_v2','sri_ra_archive_history']);
+function hmlRaQuery(table){
+ const params=new URLSearchParams();let lo=null,hi=null;
+ const b={
+  select(cols='*'){params.set('select',cols);return b;},
+  eq(k,v){params.append(k,'eq.'+String(v));return b;},
+  is(k,v){params.append(k,'is.'+String(v));return b;},
+  in(k,vs){params.append(k,'in.('+vs.map(v=>String(v)).join(',')+')');return b;},
+  gte(k,v){params.append(k,'gte.'+String(v));return b;},
+  lte(k,v){params.append(k,'lte.'+String(v));return b;},
+  order(k,o={}){const val=k+'.'+(o.ascending===false?'desc':'asc');params.set('order',params.has('order')?params.get('order')+','+val:val);return b;},
+  range(start,end){lo=start;hi=end;return b;},
+  limit(n){params.set('limit',String(n));return b;},
+  async run(){if(lo!==null){params.set('offset',String(lo));params.set('limit',String(hi-lo+1));}return hmlRequest('/rest/v1/'+table+'?'+params.toString(),undefined,await ensureHistoryToken());},
+  then(resolve,reject){return b.run().then(resolve,reject);},
+  async single(){const r=await b.run();return r.error?r:r.data?.length===1?ok(r.data[0]):{data:null,error:{message:'Registro não encontrado na homologação.'}};}
+ };
+ return b;
+}
 const historicalClient={
  auth:{
   async signInWithPassword({email,password}){const r=await hmlRequest('/auth/v1/token?grant_type=password',{email,password});if(r.error)return r;historyToken({...r.data,expires_at:r.data.expires_at||Math.floor(Date.now()/1000)+r.data.expires_in});return ok({user:r.data.user});},
@@ -270,7 +292,7 @@ function localTreatV2(args){
   localStorage.setItem(cacheKey,JSON.stringify(old));return ok(null);
  }catch(e){return {data:null,error:{message:String(e.message||e)}}}
 }
-const client={auth,from:t=>t==='sri_qf_imports'?qfRead():query(t),rpc:(name,args)=>name==='sri_ra_treat_v2'?Promise.resolve(localTreatV2(args)):name==='sri_ra_archive_history'?deleteOldRaImport(args):name==='sri_qf_import'?qfImport(args):name==='sri_return_publication_state'?(reportRole()&&reportSnapshots.some(x=>x.id===args?.p_snapshot)?Promise.resolve(ok({revision:1,published_revision:1,confirmed:true,assigned:2,delivered:2})):Promise.resolve(failure())):name==='sri_demo_sync_manifest'?localSyncManifest(args):name==='sri_hourly_action'?Promise.resolve(localHourly(args)):name==='sri_ra_import_hourly'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
+const client={auth,from:t=>hmlRaTables.has(t)?hmlRaQuery(t):t==='sri_qf_imports'?qfRead():query(t),rpc:(name,args)=>hmlRaRpcs.has(name)?ensureHistoryToken().then(token=>hmlRequest('/rest/v1/rpc/'+name,args||{},token)):name==='sri_ra_treat_v2'?Promise.resolve(localTreatV2(args)):name==='sri_ra_archive_history'?deleteOldRaImport(args):name==='sri_qf_import'?qfImport(args):name==='sri_return_publication_state'?(reportRole()&&reportSnapshots.some(x=>x.id===args?.p_snapshot)?Promise.resolve(ok({revision:1,published_revision:1,confirmed:true,assigned:2,delivered:2})):Promise.resolve(failure())):name==='sri_demo_sync_manifest'?localSyncManifest(args):name==='sri_hourly_action'?Promise.resolve(localHourly(args)):name==='sri_ra_import_hourly'?Promise.resolve(localImport(args)):name==='sri_demo_ra_delete_history'?deleteOldRaImport(args):query(name,true,args),channel(){const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>Promise.resolve('ok')};return c},removeChannel:()=>Promise.resolve('ok')};
 window.sriLocalDemoClient=client;
 window.supabase={createClient:()=>client};
 })();
