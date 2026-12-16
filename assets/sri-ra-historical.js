@@ -62,7 +62,7 @@ function classify(rows,catalog){
   }else for(const r of group.slice(1)){r.duplicate=true;r.issues.unshift('Repetição idêntica');duplicates++;}
  }
  const unique=rows.filter(r=>!r.excluded&&!r.conflict&&!r.duplicate);
- if(!unique.length)throw Error('Nenhum protocolo de SAC Reanálise pôde ser consolidado. Confira a origem e as duplicidades.');
+ if(!rows.some(r=>!r.excluded))throw Error('Nenhum registro elegível de SAC Reanálise. Confira a origem.');
  return {rows,unique,protocols:groups.size,conflicts,duplicates};
 }
 async function parse(file,zip,values,catalog){
@@ -92,21 +92,50 @@ async function parse(file,zip,values,catalog){
  return {...classify(rows,catalog),name:file.name};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={headers,parse,day,classify,sheetPath};return;}
-if(!root.sriLocalDemoClient)return;
+
 const $=id=>document.getElementById(id);
 const n=x=>x.toLocaleString('pt-BR');
 const br=s=>s?s.split('-').reverse().join('/'):'—';
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const key=id=>'sri-demo-ra-history-v1:'+id;
-let owner='',saved=null,draft=null,file=null,epoch=0;
+let owner='',saved=null,draft=null,file=null,epoch=0,revision=null,meta=null,loading=false;
+const managerRoles=['admin','manager','assistant','supervisor'];
+async function call(name,args={}){
+ const client=root.sriHistoricalHmlClient?await root.sriHistoricalHmlClient():await root.sriGetSupabaseClient();
+ const {data,error}=await client.rpc('sri_rah_'+name,args);
+ if(error)throw Error(error.message||'Conexão com a base histórica indisponível.');
+ return data;
+}
+function current(token){return token===epoch&&owner&&identity()===owner&&$('rah-panel');}
+async function readSaved(token){
+ const info=await call('state');if(!current(token))return;
+ const rows=[];let after=0;
+ while(rows.length<info.count){
+  const page=await call('page',{p_revision:info.revision,p_after:after,p_limit:1000});
+  if(!current(token))return;
+  if(!Array.isArray(page)||!page.length||page.at(-1).id<=after)throw Error('Leitura incompleta. Atualize a consulta.');
+  rows.push(...page.map(r=>({line:r.line,v:r.v})));after=page.at(-1).id;
+ }
+ if(rows.length!==info.count)throw Error('Leitura incompleta. Atualize a consulta.');
+ const next=rows.length?{name:'Base histórica acumulada',at:info.last?.at,...classify(rows,root.sriRaReasons.catalog)}:null;
+ if(!current(token))return;
+ meta=info;revision=info.revision;saved=next;
+}
+async function refreshHistory(){
+ if(loading||!owner||identity()!==owner)return;
+ const token=epoch;loading=true;
+ $('rah-refresh').disabled=true;$('rah-read').disabled=true;
+ $('rah-note').textContent='Consultando a base histórica no banco…';
+ try{await readSaved(token);if(current(token)){$('rah-note').textContent='';render();shortcut();}}
+ catch(e){if(current(token)){$('rah-note').textContent='Não foi possível consultar o histórico. '+e.message;revision=null;}}
+ finally{if(current(token)){loading=false;$('rah-refresh').disabled=false;$('rah-read').disabled=!file||revision===null;}}
+}
 function identity(){
- const p=root.sriLocalDemoIdentity?.();
- return p&&['admin','manager','assistant','supervisor'].includes(p.role)&&!document.body.classList.contains('v20-not-logged')?p.id:'';
+ const p=root.sriLocalDemoIdentity?.()||root.sriLocalIdentity;
+ return p&&managerRoles.includes(p.role)&&!document.body.classList.contains('v20-not-logged')?p.id:'';
 }
 function reset(){
  epoch++;
- if(owner)try{sessionStorage.removeItem(key(owner));}catch{}
- owner='';saved=draft=file=null;
+ owner='';saved=draft=file=meta=null;revision=null;loading=false;
  for(const id of ['rah-modes','rah-panel','rah-shortcut'])$(id)?.remove();
  $('sri-ic-reanalise')?.removeAttribute('data-historical');
 }
@@ -152,17 +181,12 @@ function mount(pane,hasRA){
  if(!id||owner&&owner!==id){if(owner)reset();if(!id)return;}
  if($('rah-panel')?.parentElement===pane){if(!$('rah-shortcut')&&$('v20-reanalise')?.querySelector('.ra-intro'))shortcut();return;}
  owner=id;css();
- let note='';
- try{
-  const data=JSON.parse(sessionStorage.getItem(key(id))||'null');
-  if(data)saved={name:data.name,at:data.at,...classify(data.rows.map(([line,v])=>({line,v})),root.sriRaReasons.catalog)};
- }catch{note='Não foi possível recuperar a base desta sessão. Selecione o arquivo novamente.';}
  pane.querySelector('h3').insertAdjacentHTML('afterend',`
  <div id="rah-modes" class="sri-common-tabs" role="group" aria-label="Tipo de importação de SAC Reanálise">
  <button type="button" class="v20-button" id="rah-daily" aria-pressed="true" aria-controls="ra-import-panel">Importação diária</button>
  <button type="button" class="v20-button secondary" id="rah-history" aria-pressed="false" aria-controls="rah-panel">Importação histórica</button></div>
  <section id="rah-panel" hidden aria-label="Importação histórica">
- <div class="sri-ic-update"><strong>Base histórica</strong><span id="rah-saved"></span></div>
+ <div class="sri-ic-update"><strong>Base histórica</strong><span id="rah-saved"></span><button type="button" class="v20-button secondary" id="rah-refresh">Atualizar base</button></div>
  <div class="source-upload ra-source-upload">
  <label class="dropzone" id="rah-drop" for="rah-file" tabindex="0" role="button">
  <strong>Base histórica SAC Reanálise</strong><small id="rah-name">Selecione ou arraste a planilha</small><span class="sri-ic-format">XLSX</span>
@@ -170,7 +194,7 @@ function mount(pane,hasRA){
  <button type="button" class="remove-file-action" id="rah-remove" disabled>Remover arquivo</button>
  <div class="ra-upload-footer"><p class="ra-upload-footnote">Aba BASE ATUAL · colunas A a U · até 50 MB e 50.000 linhas</p>
  <button type="button" id="rah-read" class="btn btn-primary" disabled>Conferir base histórica</button></div></div>
- <p class="v20-muted">Homologação local. A base fica nesta aba do navegador até sair da conta ou fechar a aba. A importação diária, as carteiras e os indicadores operacionais permanecem separados.</p>
+ <p class="v20-muted">Base acumulada e compartilhada entre perfis autorizados. A importação diária e as carteiras operacionais permanecem separadas.</p>
  <p role="status" id="rah-note" aria-live="polite"></p><div id="rah-view"></div></section>`);
  const icon=$('ra-drop')?.querySelector('svg')?.cloneNode(true);if(icon)$('rah-drop').prepend(icon);
  function mode(historical){
@@ -179,29 +203,30 @@ function mount(pane,hasRA){
    $(id).setAttribute('aria-pressed',String(on));$(id).classList.toggle('secondary',!on);
   }
  }
- $('rah-daily').onclick=()=>mode(false);$('rah-history').onclick=()=>mode(true);
+ $('rah-daily').onclick=()=>mode(false);$('rah-history').onclick=()=>{mode(true);if(!draft)refreshHistory();};
  $('rah-file').onchange=e=>select(e.target.files[0]);
  $('rah-drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('rah-file').click();}};
  $('rah-drop').ondragover=e=>e.preventDefault();
  $('rah-drop').ondrop=e=>{e.preventDefault();e.stopPropagation();select(e.dataTransfer.files[0]);};
  $('rah-remove').onclick=()=>select(null);
  $('rah-read').onclick=()=>processFile(false);
- $('rah-note').textContent=note;mode(false);render();shortcut();
+ $('rah-refresh').onclick=()=>{draft=null;refreshHistory();};mode(false);render();shortcut();
 }
 function select(next){
  file=next||null;draft=null;
  $('rah-file').value='';$('rah-name').textContent=file?file.name:'Selecione ou arraste a planilha';
  $('rah-drop').classList.toggle('file-ok',!!file);
- $('rah-remove').disabled=$('rah-read').disabled=!file;
+ $('rah-remove').disabled=!file;$('rah-read').disabled=!file||loading||revision===null;
  $('rah-note').textContent='';render();
 }
 async function processFile(confirming){
  const ic=root.sriImportCenter,token=epoch;
- if(!file||!owner||identity()!==owner||!ic.begin('reanalise'))return;
+ if(!file||!owner||identity()!==owner||loading||revision===null||!ic.begin('reanalise'))return;
  const live=()=>token===epoch&&owner&&identity()===owner&&$('rah-panel');
  try{
   if(!confirming){
    $('rah-note').textContent='Conferindo a estrutura, as datas e as TAGs…';
+   draft=null;await readSaved(token);if(!live())return;
    const data=await parse(file,root.distZipRead,root.sriReanaliseCore?.cellValues,root.sriRaReasons?.catalog);
    if(!live())return;
    draft=data;render();$('rah-note').textContent='Prévia pronta. Confira os protocolos antes de confirmar.';
@@ -209,16 +234,18 @@ async function processFile(confirming){
    return;
   }
   if(!draft)return;
+  const combined=classify([...(saved?.rows||[]).map(r=>({line:r.line,v:r.v})),...draft.rows.map(r=>({line:r.line,v:r.v}))],root.sriRaReasons.catalog);
   const compare=ic.compare(draft.unique,saved?.unique||[],'id');
-  const ok=await ic.confirmPreview('reanalise',{...compare,files:draft.name,description:'Importação histórica · BASE ATUAL. Somente os protocolos consolidados entram nos indicadores históricos. As demais linhas ficam disponíveis para conferência.',warning:saved?'Ao confirmar, você substituirá toda a base histórica desta sessão, inclusive os protocolos ausentes no novo arquivo.':'Os dados ficam somente nesta sessão de homologação.'});
+  const ok=await ic.confirmPreview('reanalise',{...compare,files:draft.name,description:'Importação histórica acumulada. Registros anteriores são preservados. Total previsto de protocolos consolidados após a carga: '+n(combined.unique.length)+'.',warning:'Versões diferentes de um protocolo ficam disponíveis para conferência, fora dos indicadores consolidados. Repetições idênticas são ignoradas.'});
   if(!ok||!live())return;
-  const at=new Date().toISOString();
-  try{sessionStorage.setItem(key(owner),JSON.stringify({name:draft.name,at,rows:draft.rows.map(r=>[r.line,r.v])}));}
-  catch{throw Error('Espaço insuficiente ou armazenamento indisponível nesta aba. A base anterior foi preservada.');}
-  saved={...draft,at};select(null);shortcut();
-  $('rah-note').textContent='Importação histórica concluída. '+n(saved.unique.length)+' protocolos consolidados.';
+  const result=await call('ingest',{p_filename:draft.name,p_rows:draft.rows.map(r=>({line:r.line,v:r.v})),p_revision:revision});
+  if(!live())return;
+  draft=null;file=null;revision=null;
+  select(null);
+  try{await readSaved(token);if(!live())return;render();shortcut();$('rah-note').textContent=result.already_imported?'Arquivo já importado. Nenhum registro duplicado.':'Importação histórica concluída. '+n(result.inserted)+' novas versões salvas e '+n(result.submitted-result.inserted)+' repetições ignoradas.';}
+  catch(e){if(live())$('rah-note').textContent='Carga confirmada no banco. Atualize a consulta para visualizar os dados. '+e.message;}
  }catch(e){if(live())$('rah-note').textContent='Importação não realizada. '+e.message;}
- finally{ic.end('reanalise');}
+ finally{ic.end('reanalise');if(current(token))$('rah-read').disabled=!file||revision===null;}
 }
 function issuesCSV(rows){
  const safe=s=>'"'+String(s).replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g,'""')+'"';
@@ -231,7 +258,7 @@ function kpis(items){
 }
 function render(){
  const data=draft||saved,host=$('rah-view');
- $('rah-saved').textContent=saved?saved.name+' · '+new Date(saved.at).toLocaleString('pt-BR')+' · '+n(saved.unique.length)+' protocolos':'Nenhuma base confirmada nesta sessão';
+ $('rah-saved').textContent=saved?n(saved.unique.length)+' protocolos consolidados · '+n(meta?.batches||0)+' cargas · Última importação '+new Date(saved.at).toLocaleString('pt-BR'):revision===null?'Aguardando consulta ao banco':'Nenhuma base histórica confirmada';
  if(!data){host.replaceChildren();return;}
  const {rows,unique,protocols,conflicts,duplicates}=data;
  const excluded=rows.filter(r=>r.excluded).length,alerts=rows.filter(r=>r.issues.length);
@@ -240,18 +267,18 @@ function render(){
  const catalog=root.sriRaReasons.catalog;
  host.innerHTML=`
  <h3>${draft?'Prévia da importação histórica':'Consulta da base histórica'}</h3>
- <p>${esc(data.name)} · BASE ATUAL${range}</p>
- ${kpis([['Linhas lidas',rows.length],['Protocolos distintos',protocols],['Consolidados',unique.length],['Linhas fora do consolidado',rows.length-unique.length]])}
+ <p>${esc(data.name)}${draft?' · BASE ATUAL':''}${range}</p>
+ ${kpis([[draft?'Linhas lidas':'Versões armazenadas',rows.length],['Protocolos distintos',protocols],['Consolidados',unique.length],['Linhas fora do consolidado',rows.length-unique.length]])}
  <div class="sri-ic-checklist"><strong>Conferência da base</strong>
  <ul><li>${n(conflicts)} protocolos com versões diferentes ficaram fora dos indicadores. Todas as versões estão disponíveis para revisão.</li>
- <li>${n(duplicates)} repetições idênticas e ${n(excluded)} linhas com origem ou registro inválido.</li>
+ <li>${draft?n(duplicates)+' repetições idênticas no arquivo. ':''}${n(excluded)} linhas com origem ou registro inválido. Repetições idênticas são ignoradas na gravação.</li>
  <li>A abertura segue a coluna G. Divergências com H, datas ausentes de tratativa e TAGs pendentes ficam sinalizadas.</li>
  <li>O status vem de Q. Somente improcedências com motivo reconhecido em T recebem uma TAG. As demais mantêm o texto original.</li></ul></div>
- ${draft&&saved?'<p class="rah-warning">A confirmação substituirá a base histórica anterior por este arquivo completo.</p>':''}
+ ${draft&&saved?'<p class="rah-warning">A carga será acumulada com a base existente. Protocolos com versões diferentes serão sinalizados para revisão.</p>':''}
  <div class="rah-actions">
- ${draft?'<button type="button" class="btn btn-primary" id="rah-save">Confirmar base histórica</button><button type="button" class="v20-button secondary" id="rah-cancel">Cancelar prévia</button>':'<button type="button" class="v20-button secondary" id="rah-clear">Limpar base histórica local</button>'}
+ ${draft?'<button type="button" class="btn btn-primary" id="rah-save">Confirmar base histórica</button><button type="button" class="v20-button secondary" id="rah-cancel">Cancelar prévia</button>':meta?.can_archive?'<button type="button" class="v20-button secondary" id="rah-clear">Arquivar base histórica</button>':''}
  <button type="button" class="v20-button secondary" id="rah-csv" ${alerts.length?'':'disabled'}>Exportar conferência CSV (${n(alerts.length)})</button></div>
- <h3>Indicadores históricos</h3><p class="v20-muted">Os filtros abaixo afetam apenas esta consulta. A confirmação sempre considera a planilha completa.</p>
+ <h3>Indicadores históricos</h3><p class="v20-muted">Os filtros abaixo afetam apenas esta consulta. A confirmação considera a planilha completa.</p>
  <div class="rah-tools">
  <label>Exibir<select id="rah-scope"><option value="unique">Consolidado</option><option value="all">Todas as linhas</option><option value="outside">Fora do consolidado</option><option value="alerts">Com alertas</option><option value="conflicts">Conflitos</option></select></label>
  <label>Protocolo ou auditor<input type="search" id="rah-query" placeholder="Pesquisar"></label>
@@ -266,10 +293,12 @@ function render(){
  if(draft){
   $('rah-save').onclick=()=>processFile(true);
   $('rah-cancel').onclick=()=>select(null);
- }else $('rah-clear').onclick=()=>{
-  if(!owner||owner!==identity()||!root.confirm('Limpar somente a base histórica desta aba? A carteira operacional será preservada.'))return;
-  try{sessionStorage.removeItem(key(owner));}catch{$('rah-note').textContent='Não foi possível limpar a base.';return;}
-  saved=null;render();shortcut();$('rah-note').textContent='Base histórica local removida.';
+ }else if($('rah-clear'))$('rah-clear').onclick=async()=>{
+  if(!owner||owner!==identity()||loading||revision===null||root.sriImportCenter.isBusy()||!root.confirm('Arquivar toda a base histórica? Ela sairá dos indicadores e permanecerá no banco para recuperação. A carteira operacional será preservada.'))return;
+  const token=epoch,ic=root.sriImportCenter;if(!ic.begin('reanalise'))return;
+  try{await call('archive',{p_revision:revision});if(!current(token))return;revision=null;saved=null;await readSaved(token);if(current(token)){render();shortcut();$('rah-note').textContent='Base histórica arquivada. Os dados operacionais foram preservados.';}}
+  catch(e){if(current(token))$('rah-note').textContent='Não foi possível concluir a consulta ou o arquivamento. '+e.message;}
+  finally{ic.end('reanalise');}
  };
  $('rah-csv').onclick=()=>issuesCSV(alerts);
  let page=0,chosen=[];
