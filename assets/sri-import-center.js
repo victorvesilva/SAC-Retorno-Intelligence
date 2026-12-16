@@ -122,8 +122,8 @@ function mount(){
  const hasQF=['admin','manager','supervisor','assistant'].includes(document.body.dataset.v20Role);$('sri-ic-tab-quadro').hidden=!hasQF;
  if((active==='reanalise'&&!hasRA)||(active==='quadro'&&!hasQF)){active='retorno';if(modal)modal.close('cancel');}
  global.sriQuadroFuncionalMount?.();
- if(global.sriLocalDemoClient&&hasRA&&!global.sriRaHistorical&&!$('sri-rah-module')){
-  const js=node('script');js.id='sri-rah-module';js.src='/assets/sri-ra-historical.js?v=20261216-r1';
+ if(hasRA&&!global.sriRaHistorical&&!$('sri-rah-module')){
+  const js=node('script');js.id='sri-rah-module';js.src='/assets/sri-ra-historical.js?v=20261216-db-r1';
   js.onload=()=>mount();
   js.onerror=()=>{const msg=node('p','v20-muted','A importação histórica não carregou. Atualize a página para tentar novamente.');msg.role='alert';ra.append(msg);};
   document.head.append(js);
