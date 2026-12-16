@@ -29,10 +29,12 @@ function style(){if($('ra-style'))return;const s=document.createElement('style')
 window.sriRaImportHistory=()=>canManage()?state.imports.map(({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})=>({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})):null;
 function renderImportFileState(){
  const input=$('ra-file'),selected=input?.files?.[0]||null,drop=$('ra-drop');
- if(drop)drop.classList.toggle('file-ok',!!selected);
+ const valid=!!selected&&/\.(csv|xlsx)$/i.test(selected.name)&&selected.size>0&&selected.size<=50*1024*1024;
+ if(drop)drop.classList.toggle('file-ok',valid);
  if($('ra-file-name'))$('ra-file-name').textContent=selected?selected.name:'Nenhum arquivo selecionado';
  if($('ra-remove'))$('ra-remove').disabled=!selected||state.busy;
- if($('ra-import'))$('ra-import').disabled=!selected||state.busy;
+ if($('ra-import'))$('ra-import').disabled=!valid||state.busy;
+ if(selected&&!valid&&$('ra-import-message'))$('ra-import-message').textContent='Selecione um arquivo CSV ou XLSX válido de até 50 MB.';
 }
 function install(){
  style();
@@ -53,9 +55,9 @@ function install(){
    const card=document.createElement('div');card.className='source-upload ra-source-upload';card.id='ra-import-panel';
    card.innerHTML='<label class="dropzone" id="ra-drop" for="ra-file">'+
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h7l4 4v14H5V3h3"/><path d="M15 3v5h5"/><path d="M12 17V10m0 0-3 3m3-3 3 3"/></svg>'+
-    '<strong>Base SAC Reanálise</strong><small id="ra-file-name">Nenhum arquivo selecionado</small><input id="ra-file" type="file" accept=".xlsx" hidden></label>'+
+    '<strong>Base SAC Reanálise</strong><small id="ra-file-name">Nenhum arquivo selecionado</small><input id="ra-file" type="file" accept=".csv,.xlsx" hidden></label>'+
     '<button type="button" id="ra-remove" class="remove-file-action" disabled>Remover Reanálise</button>'+
-    '<div class="ra-upload-footer"><p class="ra-upload-footnote">Importação independente dos arquivos SAC + ATIVO. Formato XLSX.</p><button class="btn btn-primary" id="ra-import" type="button" disabled>Processar Reanálise</button><p id="ra-import-message" role="status" aria-live="polite"></p></div>';
+    '<div class="ra-upload-footer"><p class="ra-upload-footnote">CSV bruto do SIGO convertido automaticamente ou XLSX estruturado. Até 50 MB.</p><button class="btn btn-primary" id="ra-import" type="button" disabled>Processar Reanálise</button><p id="ra-import-message" role="status" aria-live="polite"></p></div>';
    grid.append(card);
    const history=document.createElement('details');history.id='ra-import-history-details';history.className='source-details';history.innerHTML='<summary>Histórico de importações SAC Reanálise <span class="mini-pill">Atualizações por hora</span></summary><div id="ra-import-history"></div>';
    grid.after(history);
@@ -65,7 +67,7 @@ function install(){
    const drop=$('ra-drop');
    for(const name of ['dragenter','dragover'])drop.addEventListener(name,e=>{e.preventDefault();drop.classList.add('drag')});
    for(const name of ['dragleave','drop'])drop.addEventListener(name,e=>{e.preventDefault();drop.classList.remove('drag')});
-   drop.addEventListener('drop',e=>{if(state.busy||window.sriImportCenter?.isBusy())return;const file=e.dataTransfer?.files?.[0];if(!file)return;if(!/\.xlsx$/i.test(file.name)){$('ra-import-message').textContent='Selecione um arquivo XLSX.';return}const dt=new DataTransfer();dt.items.add(file);$('ra-file').files=dt.files;renderImportFileState()});
+   drop.addEventListener('drop',e=>{if(state.busy||window.sriImportCenter?.isBusy())return;const file=e.dataTransfer?.files?.[0];if(!file)return;if(!/\.(csv|xlsx)$/i.test(file.name)||!file.size||file.size>50*1024*1024){$('ra-import-message').textContent='Selecione um arquivo CSV ou XLSX válido de até 50 MB.';return}const dt=new DataTransfer();dt.items.add(file);$('ra-file').files=dt.files;renderImportFileState()});
   }
  }
  if(canManage()&&!$('ra-overview-panel')){
@@ -82,7 +84,7 @@ function tags(xml,tag){const re=new RegExp('<(?:[\\w.-]+:)?'+tag+'\\b[^>]*>([\\s
 function cellValues(row,ss){let result=[],pos=0;for(const m of row.matchAll(/<(?:[\w.-]+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?c\s*>)/g)){const a=m[1],body=m[2]||'',ref=a.match(/\br="([^"]+)"/)?.[1],t=a.match(/\bt="([^"]+)"/)?.[1];if(ref)pos=column(ref);const v=tags(body,'v')[0]||'';result[pos++]=t==='s'?(ss[Number(v)]||''):t==='inlineStr'?tags(body,'t').join(''):v;}return result}
 function excelDate(v){if(v===undefined||v===null||String(v).trim()==='')return '';const s=String(v).trim();if(/^\d+(?:\.\d+)?$/.test(s)){const n=Number(s);if(n<1||n>100000)throw Error('Data Excel inválida');return new Date(Math.round((n-25569)*86400000)).toISOString().slice(0,19).replace('T',' ')}if(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(s))return s.replace('T',' ');if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s+' 00:00:00';const m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}:\d{2}:\d{2}))?$/);if(m)return m[3]+'-'+m[2]+'-'+m[1]+' '+(m[4]||'00:00:00');throw Error('Formato de data não reconhecido: '+s)}
 function stamp(v){if(!v)return null;const iso=v.replace(' ','T')+'-03:00';if(!Number.isFinite(Date.parse(iso)))throw Error('Data inválida');return iso;}
-async function parse(file,onProgress=()=>{}){if(!/\.xlsx$/i.test(file.name)||file.size>50*1024*1024)throw Error('Selecione XLSX de até 50 MB.');if(typeof distZipRead!=='function')throw Error('Leitor Excel não disponível.');let read=await distZipRead(file);const xml=await read('xl/worksheets/sheet1.xml');let shared=await read('xl/sharedStrings.xml');read=null;if(!xml)throw Error('A primeira aba não foi encontrada.');const ss=shared?Array.from(shared.matchAll(/<(?:[\w.-]+:)?si\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?si\s*>/g),m=>tags(m[1],'t').join('')):[];shared=null;let header=null,n=0,eligible=0,incomplete=false,conflicts=new Set(),found=new Map();const rowRE=/<(?:[\w.-]+:)?row\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?row\s*>/g;const hasSharedReason=ss.some(x=>reasons.has(x.trim()));let modeIndex;
+async function parseXlsx(file,onProgress=()=>{}){if(!/\.xlsx$/i.test(file.name)||file.size>50*1024*1024)throw Error('Selecione XLSX de até 50 MB.');if(typeof distZipRead!=='function')throw Error('Leitor Excel não disponível.');let read=await distZipRead(file);const xml=await read('xl/worksheets/sheet1.xml');let shared=await read('xl/sharedStrings.xml');read=null;if(!xml)throw Error('A primeira aba não foi encontrada.');const ss=shared?Array.from(shared.matchAll(/<(?:[\w.-]+:)?si\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?si\s*>/g),m=>tags(m[1],'t').join('')):[];shared=null;let header=null,n=0,eligible=0,incomplete=false,conflicts=new Set(),found=new Map();const rowRE=/<(?:[\w.-]+:)?row\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?row\s*>/g;const hasSharedReason=ss.some(x=>reasons.has(x.trim()));let modeIndex;
 for(const m of xml.matchAll(rowRE)){n++;const raw=m[1];if(!header){header=cellValues(raw,ss).map(v=>String(v).trim());const missing=fields.filter(v=>!header.includes(v));if(missing.length)throw Error('Colunas ausentes: '+missing.join(', '));modeIndex=header.indexOf('Motivo');continue;}
 if(/limite|exced|omitid/i.test(raw)&&/exporta|volume|registros|dados/i.test(raw)&&raw.length<3500){const txt=cellValues(raw,ss).join(' ');if(/exporta|omitid|excedeu/i.test(txt)&&/limite|volume|registros|dados/i.test(txt))incomplete=true;}
 if(!hasSharedReason&&!raw.includes('REANÁLISE DE SAC')){if(n%10000===0){onProgress(n);await new Promise(r=>setTimeout(r,0));}continue;}
@@ -93,6 +95,23 @@ const prev=found.get(id);if(prev){if(fields.some(k=>prev.source[k]!==source[k]))
 if(n%10000===0){onProgress(n);await new Promise(r=>setTimeout(r,0));}
 }if(!header)throw Error('Planilha vazia.');return {rows:[...found.values()],eligible,conflicts:[...conflicts],incomplete:incomplete||n>=150001||/Exported data exceeded the allowed volume/i.test(xml.slice(-5000)),total:n-1};}
 
+// O leitor do XLSX permanece inalterado. A nova extração usa o mesmo contrato de origem.
+let dailyCsvLoad=null;
+async function loadDailyCsv(){
+ if(window.sriRaDailyCsv)return window.sriRaDailyCsv;
+ if(!dailyCsvLoad)dailyCsvLoad=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='/assets/sri-ra-daily-csv.js?v=20261216-r1';
+  script.onload=()=>{if(window.sriRaDailyCsv)resolve(window.sriRaDailyCsv);else reject(Error('Conversor do CSV indisponível.'));};
+  script.onerror=()=>{script.remove();reject(Error('Não foi possível carregar o conversor CSV. Atualize a página.'));};
+  document.head.append(script);
+ }).catch(error=>{dailyCsvLoad=null;throw error;});
+ return dailyCsvLoad;
+}
+async function parse(file,onProgress=()=>{}){
+ if(/\.csv$/i.test(file.name)){const converter=await loadDailyCsv();return converter.parse(file,onProgress);}
+ return parseXlsx(file,onProgress);
+}
+
 /* Conferência pós-importação — somente dados da rodada confirmada, sem alterar a RPC. */
 function raImportSummary(data){
  if(!canManage())return;
@@ -100,14 +119,17 @@ function raImportSummary(data){
  const number=v=>Number.isSafeInteger(v)&&v>=0?fmt(v):'Não informado';
  const imported=Number.isSafeInteger(data.newCount)&&Number.isSafeInteger(data.updatedCount)?data.newCount+data.updatedCount:null;
  const warnings=[];
+ const conversion=data.conversion;const conversionText=conversion?window.sriRaDailyCsv.describe(conversion):'';
+ if(conversion?.ambiguous||conversion?.invalid||conversion?.noSector||conversion?.noDeadline||conversion?.statusUncertain||conversion?.dayMismatch)warnings.push('Confira as ressalvas da conversão automática.');
  if(data.conflicts.length)warnings.push(fmt(data.conflicts.length)+' protocolo(s) com conflito de origem foram excluídos da atualização.');
  if(data.incomplete)warnings.push('Extração possivelmente incompleta: registros ausentes não serão encerrados automaticamente.');
  if(imported===null)warnings.push('O retorno do servidor não informou todos os quantitativos de gravação.');
  else if(imported!==data.unique)warnings.push('O total informado pelo servidor difere dos protocolos elegíveis únicos; confira o histórico.');
  if(data.refreshFailed)warnings.push('Importação gravada, mas não foi possível atualizar a carteira na tela. Atualize a carteira antes de distribuir.');
  const at=dateFmt(data.at);
- const cards=[['Linhas da planilha',data.total,'Linhas lidas após o cabeçalho'],['Protocolos elegíveis',data.unique,'Únicos, sem conflitos de origem'],['Novos protocolos',data.newCount,'Incluídos nesta importação'],['Protocolos atualizados',data.updatedCount,'Já existentes na base']];
+ const cards=[[conversion?'Linhas do CSV':'Linhas da planilha',data.total,'Linhas lidas após o cabeçalho'],['Protocolos elegíveis',data.unique,'Únicos, sem conflitos de origem'],['Novos protocolos',data.newCount,'Incluídos nesta importação'],['Protocolos atualizados',data.updatedCount,'Já existentes na base']];
  const checks=[['Linhas com motivos elegíveis',data.eligible],['Linhas fora dos motivos elegíveis',Math.max(0,data.total-data.eligible)],['Protocolos com conflito de informações',data.conflicts.length],['Protocolos gravados (novos + atualizados)',imported]];
+ if(conversion)checks.push(['Repetições idênticas ignoradas',conversion.duplicates],['Linhas retidas por dados inválidos',conversion.invalid],['Assunto de Reanálise com motivo divergente',conversion.ambiguous]);
  const extraction=data.incomplete?'Possivelmente incompleta':'Sem indícios de incompletude';
  const dialog=document.createElement('dialog');dialog.id='ra-import-summary';dialog.className='v58-dialog';dialog.setAttribute('aria-labelledby','ra-import-summary-title');
  dialog.innerHTML='<div class="v58-head"><div><div class="v58-kicker">CONFERÊNCIA AUTOMÁTICA · SAC REANÁLISE</div><h2 id="ra-import-summary-title">Resumo da importação</h2><p>Confira os quantitativos e possíveis pendências antes de iniciar a distribuição. Os dados abaixo representam a rodada importada, sem filtros da tela.</p></div><button class="v58-x" type="button" data-ra-summary-close aria-label="Fechar conferência da importação">×</button></div>'+
@@ -115,8 +137,8 @@ function raImportSummary(data){
  '<div class="v58-title">Conferência e integridade da base</div><div class="v58-compact">'+checks.map(([label,value],i)=>'<div class="v58-mini'+(i===2&&value?' warning':'')+'"><strong>'+esc(number(value))+'</strong><span>'+esc(label)+'</span></div>').join('')+'</div>'+
  '<p class="v58-note">Linhas e protocolos únicos são unidades diferentes: um mesmo protocolo pode aparecer em várias linhas.</p>'+
  '<div class="v58-status'+(warnings.length?' warning':'')+'" role="status"><b>'+(warnings.length?'Importação concluída com ressalvas:':'Conferência concluída:')+'</b> '+esc(warnings.length?warnings.join(' · '):'Não foram identificadas pendências nas verificações desta importação.')+'</div>'+
- '<div class="v58-files"><strong>Arquivo:</strong> '+esc(data.fileName)+'<br><strong>Conferência gerada:</strong> '+esc(at)+'<br><strong>Extração:</strong> '+esc(extraction)+'</div>'+
- '<details id="ra-import-summary-details" hidden><summary>Detalhes da conferência</summary><p>Motivos elegíveis: '+esc([...reasons].join(' · '))+'.</p><p>'+esc(data.conflicts.length?'Protocolos excluídos por conflito: '+data.conflicts.join(', '):'Nenhum protocolo excluído por conflito de origem.')+'</p></details></div>'+
+ '<div class="v58-files"><strong>Arquivo:</strong> '+esc(data.fileName)+'<br><strong>Conferência gerada:</strong> '+esc(at)+'<br><strong>Extração:</strong> '+esc(extraction)+'</div>'+(conversion?'<div class="v58-files"><strong>Conversão do CSV bruto</strong><br>'+esc(conversionText)+'</div>':'')+
+ '<details id="ra-import-summary-details" hidden><summary>Detalhes da conferência</summary><p>Motivos elegíveis: '+esc([...reasons].join(' · '))+'.</p><p>'+esc(data.conflicts.length?'Protocolos excluídos por conflito: '+data.conflicts.join(', '):'Nenhum protocolo excluído por conflito de origem.')+'</p>'+(conversion?.issueRows?.length?'<p><strong>Pendências da conversão (até 50 linhas):</strong></p><ul>'+conversion.issueRows.map(r=>'<li>Linha '+esc(r.line)+(r.protocol?' · Registro '+esc(r.protocol):'')+' · '+esc(r.reason)+'</li>').join('')+'</ul>':'')+'</details></div>'+
  '<div class="v58-actions"><button type="button" class="v58-btn" data-ra-summary-export>Exportar conferência CSV</button><div class="v58-actions-right"><button type="button" class="v58-btn" data-ra-summary-details aria-expanded="false" aria-controls="ra-import-summary-details">Ver detalhes</button><button type="button" class="v58-btn primary" data-ra-summary-close autofocus>Concluir conferência</button></div></div>';
  // Reutiliza o padrão SAC + ATIVO; tokens de tema aplicados exclusivamente a este diálogo.
  const css=document.createElement('style');
@@ -129,7 +151,7 @@ function raImportSummary(data){
   if(!canManage())return;
   // CSV agregado: não exporta identificadores de beneficiários ou protocolos. Neutraliza fórmulas.
   const cell=v=>{let t=String(v??'Não informado');if(/^[\s]*[=+\-@]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
-  const rows=[['Indicador','Valor'],...cards.map(([l,v])=>[l,v]),...checks,['Arquivo',data.fileName],['Conferência',at],['Extração',extraction],['Ressalvas',warnings.join(' · ')||'Nenhuma nas verificações']];
+  const rows=[['Indicador','Valor'],...cards.map(([l,v])=>[l,v]),...checks,['Arquivo',data.fileName],['Conferência',at],['Extração',extraction],...(conversion?[['Conversão do CSV',conversionText]]:[]),['Ressalvas',warnings.join(' · ')||'Nenhuma nas verificações']];
   const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='conferencia-sac-reanalise.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
@@ -138,7 +160,7 @@ function raImportSummary(data){
  try{dialog.showModal();}catch(e){dialog.remove();console.error('Conferência SAC Reanálise:',e);}
 }
 
-async function importFile(){if(!canManage()||state.busy)return;const file=$('ra-file')?.files?.[0];if(!file)throw Error('Selecione uma extração XLSX.');const center=window.sriImportCenter;if(center&&!center.begin('reanalise'))return;const epoch=state.epoch;const b=$('ra-import'),msg=$('ra-import-message');b.disabled=true;state.busy=true;try{await window.sriHourly.acquire('reanalise');msg.textContent='Lendo planilha localmente…';const p=await parse(file,n=>{if(epoch===state.epoch)msg.textContent=fmt(n)+' linhas verificadas…'});if(epoch!==state.epoch)return;const summary=fmt(p.rows.length)+' protocolos elegíveis únicos; '+fmt(p.conflicts.length)+' registros com conflito excluídos da atualização.'+(p.incomplete?' Extração possivelmente incompleta: nenhum registro ausente será encerrado.':'');msg.textContent=summary;if(!p.rows.length)return;const preview=center?.compare(p.rows,state.lastUpdated?state.rows:null,'protocol');if(center?!(await center.confirmPreview('reanalise',{...preview,files:file.name,description:'Protocolos elegíveis únicos da planilha, excluídos os conflitos de origem.',warning:summary})):!confirm(summary+'\nConfirmar importação?'))return;if(epoch!==state.epoch||!canManage())return;const r=await rpc('sri_ra_import_hourly',{p_name:file.name,p_rows:p.rows,p_incomplete:p.incomplete,p_conflicts:p.conflicts.length,p_token:window.sriHourly.token('reanalise')});if(epoch!==state.epoch)return;let refreshFailed=false;try{await refresh()}catch(e){refreshFailed=true;console.error('Importação Reanálise gravada; atualização da tela falhou:',e)}if(epoch!==state.epoch||!canManage())return;$('ra-file').value='';renderImportFileState();msg.textContent=summary+' Importados: '+fmt(r?.new)+' novos; '+fmt(r?.updated)+' atualizados.';if(p.conflicts.length)msg.textContent+=' Revisar registros: '+p.conflicts.join(', ');if(refreshFailed)msg.textContent+=' Atualize a carteira antes de distribuir.';raImportSummary({total:p.total,eligible:p.eligible,unique:p.rows.length,conflicts:p.conflicts.slice(),incomplete:p.incomplete,newCount:r?.new,updatedCount:r?.updated,fileName:file.name,at:Date.now(),refreshFailed});}finally{if(epoch===state.epoch){state.busy=false;renderImportFileState();}await window.sriHourly.release('reanalise');center?.end('reanalise');}}
+async function importFile(){if(!canManage()||state.busy)return;const file=$('ra-file')?.files?.[0];if(!file)throw Error('Selecione uma extração CSV ou XLSX.');const center=window.sriImportCenter;if(center&&!center.begin('reanalise'))return;const epoch=state.epoch;const b=$('ra-import'),msg=$('ra-import-message');b.disabled=true;state.busy=true;try{await window.sriHourly.acquire('reanalise');msg.textContent=/\.csv$/i.test(file.name)?'Lendo e convertendo o CSV bruto…':'Lendo planilha localmente…';const p=await parse(file,n=>{if(epoch===state.epoch)msg.textContent=fmt(n)+' linhas verificadas…'});if(epoch!==state.epoch)return;const conversionNote=p.conversion?window.sriRaDailyCsv.describe(p.conversion):'';const summary=(p.conversion?'CSV convertido: '+fmt(p.total)+' linhas lidas. ':'')+fmt(p.rows.length)+' protocolos elegíveis únicos; '+fmt(p.conflicts.length)+' registros com conflito excluídos da atualização.'+(p.incomplete?' Extração possivelmente incompleta: nenhum registro ausente será encerrado.':'')+(conversionNote?' '+conversionNote:'');msg.textContent=summary;if(!p.rows.length)return;const preview=center?.compare(p.rows,state.lastUpdated?state.rows:null,'protocol');if(center?!(await center.confirmPreview('reanalise',{...preview,files:file.name,description:p.conversion?'Conversão automática do CSV de Reanálise. Confira os registros elegíveis antes de publicar.':'Protocolos elegíveis únicos da planilha, excluídos os conflitos de origem.',warning:summary})):!confirm(summary+'\nConfirmar importação?'))return;if(epoch!==state.epoch||!canManage())return;const r=await rpc('sri_ra_import_hourly',{p_name:file.name,p_rows:p.rows,p_incomplete:p.incomplete,p_conflicts:p.conflicts.length,p_token:window.sriHourly.token('reanalise')});if(epoch!==state.epoch)return;let refreshFailed=false;try{await refresh()}catch(e){refreshFailed=true;console.error('Importação Reanálise gravada; atualização da tela falhou:',e)}if(epoch!==state.epoch||!canManage())return;$('ra-file').value='';renderImportFileState();msg.textContent=summary+' Importados: '+fmt(r?.new)+' novos; '+fmt(r?.updated)+' atualizados.';if(p.conflicts.length)msg.textContent+=' Revisar registros: '+p.conflicts.join(', ');if(refreshFailed)msg.textContent+=' Atualize a carteira antes de distribuir.';raImportSummary({total:p.total,eligible:p.eligible,unique:p.rows.length,conflicts:p.conflicts.slice(),incomplete:p.incomplete,newCount:r?.new,updatedCount:r?.updated,fileName:file.name,at:Date.now(),refreshFailed,conversion:p.conversion});}finally{if(epoch===state.epoch){state.busy=false;renderImportFileState();}await window.sriHourly.release('reanalise');center?.end('reanalise');}}
 function raNotice(message,kind='info'){
  const el=$('ra-message');if(!el)return;
  el.textContent=message;el.className=message?'ra-notice ra-notice-'+kind:'';
