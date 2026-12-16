@@ -49,7 +49,22 @@ const demoSessionKey='sri-demo-navigation-auth-v1';
 let logged=false;try{const p=tables.profiles.find(x=>x.id===sessionStorage.getItem(demoSessionKey));if(p){user={id:p.id,email:p.email,user_metadata:{full_name:p.full_name}};logged=true;}}catch(e){}
 const listeners=new Set(),failure=()=>({data:null,error:{message:'Ação indisponível na demonstração local. Nenhum dado foi gravado.'}}),ok=data=>({data,error:null});
 const session=()=>logged?{user}:null,notify=event=>{for(const fn of listeners){try{fn(event,session())}catch(e){console.warn(e)}}};
-const auth={async signInWithPassword({email,password}){const p=tables.profiles.find(x=>x.email===String(email).toLowerCase().trim());if(!p||password!=='123')return {data:{user:null,session:null},error:{message:'Invalid login credentials'}};user={id:p.id,email:p.email,user_metadata:{full_name:p.full_name}};logged=true;try{sessionStorage.setItem(demoSessionKey,user.id)}catch(e){}return ok({user,session:session()});},async getUser(){return ok({user:logged?user:null})},async getSession(){return ok({session:session()})},async signOut(){logged=false;try{sessionStorage.removeItem(demoSessionKey)}catch(e){}notify('SIGNED_OUT');return ok(null)},async signUp(){return failure()},async updateUser(){return failure()},onAuthStateChange(fn){listeners.add(fn);return {data:{subscription:{unsubscribe:()=>listeners.delete(fn)}}}}};
+// HML only: real Auth and historical database, remaining operations use local fixtures.
+let historicalClientPromise;
+window.sriHistoricalHmlClient=()=>historicalClientPromise||(historicalClientPromise=(async()=>{
+ if(!/^(?:localhost|127\\.0\\.0\\.1|sac-intelligence-.+-sac-retorno-intelligence\\.vercel\\.app)$/.test(location.hostname))throw Error('Ambiente exclusivo de homologação.');
+ if(!window.supabase?.createClient)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js';s.onload=resolve;s.onerror=()=>reject(Error('Biblioteca de autenticação indisponível.'));document.head.append(s);});
+ return window.supabase.createClient('https://nabqhjslpvrykxswyfnn.supabase.co',"sb_publishable_p8CvEjR-T6TBwFLitCIn_g_v6gk3UCS",{auth:{storageKey:'sri-rah-hml-auth-v1',persistSession:true,autoRefreshToken:true}});
+})().catch(e=>{historicalClientPromise=null;throw e;}));
+const auth={async signInWithPassword({email,password}){
+ try{
+ const c=await window.sriHistoricalHmlClient();const response=await c.auth.signInWithPassword({email,password});if(response.error)return {data:{user:null,session:null},error:response.error};
+ const result=await c.from('profiles').select('role,operational_status').eq('id',response.data.user.id).single();
+ const p=tables.profiles.find(x=>x.role===result.data?.role);
+ if(result.error||!p||result.data.operational_status==='Desligado'){await c.auth.signOut();return {data:null,error:{message:'Perfil de homologação sem autorização.'}};}
+ user={id:p.id,email:response.data.user.email,user_metadata:{full_name:p.full_name}};logged=true;try{sessionStorage.setItem(demoSessionKey,user.id)}catch(e){}return ok({user,session:session()});
+ }catch(e){return {data:null,error:{message:e.message||'Falha de conexão à homologação.'}}}
+},async getUser(){return ok({user:logged?user:null})},async getSession(){return ok({session:session()})},async signOut(){try{const c=await window.sriHistoricalHmlClient();await c.auth.signOut();}catch(e){}logged=false;try{sessionStorage.removeItem(demoSessionKey)}catch(e){}notify('SIGNED_OUT');return ok(null)},async signUp(){return failure()},async updateUser(){return failure()},onAuthStateChange(fn){listeners.add(fn);return {data:{subscription:{unsubscribe:()=>listeners.delete(fn)}}}}};
 // Synthetic, read-only fixtures for official report paths. Never use remote data.
 const reportDay=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
 const reportRef=Date.parse(reportDay+'T00:00:00Z')/86400000;
