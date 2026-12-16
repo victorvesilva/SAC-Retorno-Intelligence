@@ -130,12 +130,12 @@ function mount(){
  }
  global.sriRaHistorical?.mount(ra,hasRA);
  for(const [k]of ops){const b=$('sri-ic-tab-'+k),p=pane(k);b.setAttribute('aria-selected',String(k===active));b.tabIndex=k===active?0:-1;p.hidden=k!==active;}
- addFormat('drop-sac','CSV');addFormat('drop-ativo','CSV');addFormat('ra-drop','XLSX');
+ addFormat('drop-sac','CSV');addFormat('drop-ativo','CSV');addFormat('ra-drop','CSV / XLSX');
  const retUpdate=$('active-extraction-info')?.textContent||'Aguardando extração';$('sri-ic-ret-update').lastChild.textContent=retUpdate;
  const imports=raHistory();const last=imports?.at(-1);$('sri-ic-ra-update').lastChild.textContent=last&&day(last.imported_at)?dateFmt.format(new Date(last.imported_at)):'Aguardando extração';
  const pair=$('v52-pair-notice'),sac=$('drop-sac')?.classList.contains('file-ok'),ativo=$('drop-ativo')?.classList.contains('file-ok'),rf=$('ra-file')?.files?.[0];
  const checksPassed=(()=>{try{return typeof v3Preflight!=='undefined'&&v3Preflight.length===2&&v3Preflight.every(c=>c.valid&&c.filename===ui.files[c.type]?.name);}catch{return false;}})();setChecks('sri-ic-ret-check',[[sac,'Base SAC selecionada (CSV)'],[ativo,'Base ATIVO selecionada (CSV)'],[pair?.classList.contains('good'),'Arquivos da mesma rodada identificada'],[checksPassed,'Estrutura das bases verificada']]);
- setChecks('sri-ic-ra-check',[[!!rf,'Arquivo selecionado'],[!!rf&&/\.xlsx$/i.test(rf.name)&&rf.size<=50*1024*1024,'Formato XLSX de até 50 MB'],[false,'Colunas, elegibilidade e conflitos conferidos antes de publicar']]);
+ setChecks('sri-ic-ra-check',[[!!rf,'Arquivo selecionado'],[!!rf&&/\.(csv|xlsx)$/i.test(rf.name)&&rf.size>0&&rf.size<=50*1024*1024,'Formato CSV ou XLSX de até 50 MB'],[false,'Colunas, elegibilidade e conflitos conferidos antes de publicar']]);
  if(active==='seguranca'&&$('ra-import-history-details'))$('ra-import-history-details').hidden=false;
  if(active==='historico')renderHistory();
 }
