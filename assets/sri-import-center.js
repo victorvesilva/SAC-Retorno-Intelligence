@@ -122,6 +122,13 @@ function mount(){
  const hasQF=['admin','manager','supervisor','assistant'].includes(document.body.dataset.v20Role);$('sri-ic-tab-quadro').hidden=!hasQF;
  if((active==='reanalise'&&!hasRA)||(active==='quadro'&&!hasQF)){active='retorno';if(modal)modal.close('cancel');}
  global.sriQuadroFuncionalMount?.();
+ if(global.sriLocalDemoClient&&hasRA&&!global.sriRaHistorical&&!$('sri-rah-module')){
+  const js=node('script');js.id='sri-rah-module';js.src='/assets/sri-ra-historical.js?v=20261216-r1';
+  js.onload=()=>mount();
+  js.onerror=()=>{const msg=node('p','v20-muted','A importação histórica não carregou. Atualize a página para tentar novamente.');msg.role='alert';ra.append(msg);};
+  document.head.append(js);
+ }
+ global.sriRaHistorical?.mount(ra,hasRA);
  for(const [k]of ops){const b=$('sri-ic-tab-'+k),p=pane(k);b.setAttribute('aria-selected',String(k===active));b.tabIndex=k===active?0:-1;p.hidden=k!==active;}
  addFormat('drop-sac','CSV');addFormat('drop-ativo','CSV');addFormat('ra-drop','XLSX');
  const retUpdate=$('active-extraction-info')?.textContent||'Aguardando extração';$('sri-ic-ret-update').lastChild.textContent=retUpdate;
@@ -151,7 +158,7 @@ function confirmPreview(op,data){
 }
 function guard(e){if(!locked||!e.target.closest?.('#import'))return;if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;if(e.type==='click'&&!e.target.closest('button,label,input,select,summary,a'))return;e.preventDefault();e.stopImmediatePropagation();}
 for(const ev of ['click','change','drop','keydown'])document.addEventListener(ev,guard,true);
-function resetSession(){signature='';selectedHistory=null;if(modal)modal.close('cancel');$('sri-ic-history-body')?.replaceChildren();$('sri-ic-chart')?.replaceChildren();const detail=$('sri-ic-history-detail');if(detail){detail.replaceChildren();detail.hidden=true;}if(active==='reanalise'||active==='quadro')active='retorno';mount();}
+function resetSession(){global.sriRaHistorical?.reset();signature='';selectedHistory=null;if(modal)modal.close('cancel');$('sri-ic-history-body')?.replaceChildren();$('sri-ic-chart')?.replaceChildren();const detail=$('sri-ic-history-detail');if(detail){detail.replaceChildren();detail.hidden=true;}if(active==='reanalise'||active==='quadro')active='retorno';mount();}
 global.sriImportCenter={begin,end,confirmPreview,compare,isBusy:()=>!!locked,resetSession};
 function tick(){try{if(modal&&document.body.classList.contains('v20-not-logged'))modal.close('cancel');if($('import')?.classList.contains('active')||!$('sri-ic-tabs'))mount();}catch(error){console.error('Central de Importações:',error);}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
