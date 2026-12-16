@@ -49,13 +49,37 @@ const demoSessionKey='sri-demo-navigation-auth-v1';
 let logged=false;try{const p=tables.profiles.find(x=>x.id===sessionStorage.getItem(demoSessionKey));if(p){user={id:p.id,email:p.email,user_metadata:{full_name:p.full_name}};logged=true;}}catch(e){}
 const listeners=new Set(),failure=()=>({data:null,error:{message:'Ação indisponível na demonstração local. Nenhum dado foi gravado.'}}),ok=data=>({data,error:null});
 const session=()=>logged?{user}:null,notify=event=>{for(const fn of listeners){try{fn(event,session())}catch(e){console.warn(e)}}};
-// HML only: real Auth and historical database, remaining operations use local fixtures.
-let historicalClientPromise;
-window.sriHistoricalHmlClient=()=>historicalClientPromise||(historicalClientPromise=(async()=>{
- if(!/^(?:localhost|127\.0\.0\.1|sac-intelligence-.+-sac-retorno-intelligence\.vercel\.app)$/.test(location.hostname))throw Error('Ambiente exclusivo de homologação.');
- if(!window.supabase?.createClient)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js';s.onload=resolve;s.onerror=()=>reject(Error('Biblioteca de autenticação indisponível.'));document.head.append(s);});
- return window.supabase.createClient('https://nabqhjslpvrykxswyfnn.supabase.co',"sb_publishable_p8CvEjR-T6TBwFLitCIn_g_v6gk3UCS",{auth:{storageKey:'sri-rah-hml-auth-v1',persistSession:true,autoRefreshToken:true}});
-})().catch(e=>{historicalClientPromise=null;throw e;}));
+// HML only: isolated real database and Auth, the other operation screens use local fixtures.
+const histUrl='https://nabqhjslpvrykxswyfnn.supabase.co',histKey="sb_publishable_p8CvEjR-T6TBwFLitCIn_g_v6gk3UCS",histSessionKey='sri-rah-hml-auth-v2';
+let historySession=null,refreshRequest=null;
+try{historySession=JSON.parse(sessionStorage.getItem(histSessionKey)||'null')}catch(e){}
+function historyToken(data){
+ historySession=data;
+ try{if(data)sessionStorage.setItem(histSessionKey,JSON.stringify(data));else sessionStorage.removeItem(histSessionKey)}catch(e){}
+}
+async function hmlRequest(path,body,token){
+ try{
+ const resp=await fetch(histUrl+path,{method:body===undefined?'GET':'POST',headers:{apikey:histKey,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(15000)});
+ const raw=await resp.text();let data=null;try{data=raw?JSON.parse(raw):null}catch(e){throw Error('Resposta inválida da homologação. HTTP '+resp.status);}
+ if(!resp.ok)return {data:null,error:{message:data?.message||data?.msg||data?.error_description||'Falha HTTP '+resp.status}};
+ return {data,error:null};
+ }catch(e){return {data:null,error:{message:'Falha de conexão ao banco de homologação. '+e.message}};}
+}
+async function ensureHistoryToken(){
+ if(!historySession?.access_token)throw Error('Entre novamente com a conta de homologação.');
+ if(historySession.expires_at>Math.floor(Date.now()/1000)+60)return historySession.access_token;
+ if(!refreshRequest)refreshRequest=(async()=>{const r=await hmlRequest('/auth/v1/token?grant_type=refresh_token',{refresh_token:historySession.refresh_token});if(r.error){historyToken(null);throw Error('Sessão expirada. Entre novamente.');}historyToken({...r.data,expires_at:r.data.expires_at||Math.floor(Date.now()/1000)+r.data.expires_in});return historySession.access_token;})().finally(()=>refreshRequest=null);
+ return refreshRequest;
+}
+const historicalClient={
+ auth:{
+  async signInWithPassword({email,password}){const r=await hmlRequest('/auth/v1/token?grant_type=password',{email,password});if(r.error)return r;historyToken({...r.data,expires_at:r.data.expires_at||Math.floor(Date.now()/1000)+r.data.expires_in});return ok({user:r.data.user});},
+  async signOut(){const token=historySession?.access_token;historyToken(null);if(token)await hmlRequest('/auth/v1/logout',{},token);return ok(null);}
+ },
+ from(table){if(table!=='profiles')throw Error('Tabela fora da homologação histórica.');return {select(){return this},eq(_name,id){this.id=id;return this},async single(){const r=await hmlRequest('/rest/v1/profiles?select=role,operational_status&id=eq.'+encodeURIComponent(this.id),undefined,await ensureHistoryToken());if(r.error)return r;return r.data?.length===1?ok(r.data[0]):{data:null,error:{message:'Perfil de homologação não encontrado.'}};}};},
+ async rpc(name,args){if(!['sri_rah_state','sri_rah_page','sri_rah_ingest','sri_rah_archive'].includes(name))throw Error('Operação fora da homologação histórica.');return hmlRequest('/rest/v1/rpc/'+name,args||{},await ensureHistoryToken());}
+};
+window.sriHistoricalHmlClient=async()=>{if(!/^(?:localhost|127\.0\.0\.1|sac-intelligence-.+-sac-retorno-intelligence\.vercel\.app)$/.test(location.hostname))throw Error('Ambiente exclusivo de homologação.');return historicalClient;};
 const auth={async signInWithPassword({email,password}){
  try{
  const c=await window.sriHistoricalHmlClient();const response=await c.auth.signInWithPassword({email,password});if(response.error)return {data:{user:null,session:null},error:response.error};
