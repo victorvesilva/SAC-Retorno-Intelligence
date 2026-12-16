@@ -14,11 +14,13 @@ const fmt=v=>new Intl.NumberFormat('pt-BR').format(v||0);
 const dateFmt=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const dayKey=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
 const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,showAllColumns:false,period:dayKey(Date.now()),operatorPeriod:dayKey(Date.now()),performancePeriod:dayKey(Date.now()),epoch:0,busy:false,chartDrill:null,refreshing:false,lastUpdated:null};
-function elapsed(row,now=Date.now()){if(row.treated_at&&row.treated_age_seconds!=null)return Number(row.treated_age_seconds)/3600;return Math.max(0,(+(row.treated_at?new Date(row.treated_at):new Date(now))-+new Date(row.opened_at))/3600000)}
-function critical(row,now){const h=elapsed(row,now);return h<=6?'Baixo':h<=12?'Médio':h<=18?'Alto':'Crítico'}
+const historyMerge=window.sriRaHistoryMerge;
+const isTreated=historyMerge.treated,needsReview=historyMerge.review,isPending=historyMerge.pending;
+function elapsed(row,now=Date.now()){if(!historyMerge.durationKnown(row)||!historyMerge.preciseOpening(row)&&!isTreated(row))return NaN;if(row.treated_at&&row.treated_age_seconds!=null)return Number(row.treated_age_seconds)/3600;return Math.max(0,(+(row.treated_at?new Date(row.treated_at):new Date(now))-+new Date(row.opened_at))/3600000)}
+function critical(row,now){const h=elapsed(row,now);return !Number.isFinite(h)?'Não informado':h<=6?'Baixo':h<=12?'Médio':h<=18?'Alto':'Crítico'}
 function critHTML(row){const level=critical(row);return '<span class="status-badge '+({Baixo:'s-green','Médio':'ra-yellow',Alto:'s-danger','Crítico':'ra-dark-red'}[level])+'">'+level+'</span>'}
 function isClosed(row){return norm(row.source['Status Fechamento']).startsWith('CONCLUIDO')||!!row.source['Data Conclusão']}
-function mins(row){let m=Math.floor(elapsed(row)*60);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'min'}
+function mins(row){const h=elapsed(row);if(!Number.isFinite(h))return '—';let m=Math.floor(h*60);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'min'}
 function canManage(){return managers.has(state.profile?.role)}
 function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
@@ -177,14 +179,14 @@ async function refresh(){
  try{
   const result=await Promise.all([pageRows('sri_ra_protocols','protocol'),canManage()?rpc('sri_ra_candidates'):[],pageRows('sri_ra_areas','code'),canManage()?pageRows('sri_ra_imports','id'):[]]);
   if(e!==state.epoch)return;
-  [state.rows,state.candidates,state.areas,state.imports]=result;
+  [state.rows,state.candidates,state.areas,state.imports]=result;state.rows=state.rows.map(historyMerge.effective);
   await qfLoad(state.rows);if(e!==state.epoch)return;
-  state.selected=new Set([...state.selected].filter(id=>state.rows.some(r=>r.protocol===id&&!r.treated_at&&!isClosed(r))));
+  state.selected=new Set([...state.selected].filter(id=>state.rows.some(r=>r.protocol===id&&isPending(r))));
   state.lastUpdated=Date.now();render();window.sriRefreshImportTicker?.();
   if(!own())raNotice('Atualizado em '+dateFmt(state.lastUpdated));
  }finally{if(e===state.epoch){state.refreshing=false;updateRefreshButton()}}
 }
-function status(row){return row.treated_at?'Tratado':isClosed(row)?'Concluído no SIGO':row.assigned_to?'Distribuído':'Não distribuído'}
+function status(row){return isTreated(row)?'Tratado':isClosed(row)?'Concluído no SIGO':needsReview(row)?'A conferir':row.assigned_to?'Distribuído':'Não distribuído'}
 // TMT: elapsed time in the final assignee's queue, not time from protocol opening.
 function raTmtSeconds(r,now=Date.now()){
  if(!['Procedente','Improcedente'].includes(r.outcome)||!r.assigned_to||!r.treated_by||String(r.assigned_to)!==String(r.treated_by)||!r.assigned_at||!r.treated_at)return null;
@@ -198,8 +200,8 @@ function raTmt(rows,now=Date.now()){
  return {minutes:count?Math.round(seconds/count/60):null,count};
 }
 function raTmtFormat(minutes){return minutes==null?'—':fmt(minutes)+' min'}
-function metrics(rows,now=Date.now()){const pend=rows.filter(r=>!r.treated_at&&!isClosed(r));const tr=rows.filter(r=>r.treated_at);const proc=tr.filter(r=>r.outcome==='Procedente').length;const tmt=raTmt(rows,now);return {total:rows.length,distributed:rows.filter(r=>r.assigned_to).length,unassigned:pend.filter(r=>!r.assigned_to).length,treated:tr.length,pending:pend.length,proc,improc:tr.length-proc,closed:rows.filter(isClosed).length,percent:rows.length?Math.round(tr.length*1000/rows.length)/10:0,avg:tr.length?Math.round(tr.reduce((a,r)=>a+elapsed(r)*60,0)/tr.length):0,tmt:tmt.minutes,tmtCount:tmt.count,late:pend.filter(r=>r.deadline_at&&Date.parse(r.deadline_at)<now).length}}
-function kpis(rows){let m=metrics(rows);return '<div class="ra-kpis">'+[['Total de demandas',m.total,''],['Distribuídas',m.distributed,'Distribuído'],['Não distribuídas',m.unassigned,'Não distribuído'],['Tratadas',m.treated,'Tratado'],['Pendentes',m.pending,'Pendente'],['Taxa de tratativa',m.percent+'%',''],['Procedentes',m.proc,'Procedente'],['Improcedentes',m.improc,'Improcedente'],['Concluídas no SIGO',m.closed,'Concluído no SIGO'],['Pendentes vencidas',m.late,'Vencido'],['Tempo médio por tratativa',raTmtFormat(m.tmt),'__tmt']].map(([l,v,f])=>'<button type="button" class="ra-kpi" data-ra-kpi="'+esc(f)+'"'+(f==='__tmt'?' title="'+esc('Distribuição ao operador → tratativa · '+fmt(m.tmtCount)+' registros válidos')+'"'+(m.tmtCount===0?' disabled':''):'')+'>'+esc(l)+'<b>'+esc(v)+'</b></button>').join('')+'</div>'}
+function metrics(rows,now=Date.now()){const pend=rows.filter(r=>isPending(r));const tr=rows.filter(isTreated);const proc=tr.filter(r=>r.outcome==='Procedente').length;const tmt=raTmt(rows,now),timed=tr.filter(r=>Number.isFinite(elapsed(r,now)));return {review:rows.filter(needsReview).length,total:rows.length,distributed:rows.filter(r=>r.assigned_to).length,unassigned:pend.filter(r=>!r.assigned_to).length,treated:tr.length,pending:pend.length,proc,improc:tr.length-proc,closed:rows.filter(isClosed).length,percent:rows.length?Math.round(tr.length*1000/rows.length)/10:0,avg:timed.length?Math.round(timed.reduce((a,r)=>a+elapsed(r,now)*60,0)/timed.length):0,tmt:tmt.minutes,tmtCount:tmt.count,late:pend.filter(r=>r.deadline_at&&Date.parse(r.deadline_at)<now).length}}
+function kpis(rows){let m=metrics(rows);return '<div class="ra-kpis">'+[['Total de demandas',m.total,''],['Distribuídas',m.distributed,'Distribuído'],['Não distribuídas',m.unassigned,'Não distribuído'],['Tratadas',m.treated,'Tratado'],['Pendentes',m.pending,'Pendente'],['A conferir',m.review,'A conferir'],['Taxa de tratativa',m.percent+'%',''],['Procedentes',m.proc,'Procedente'],['Improcedentes',m.improc,'Improcedente'],['Concluídas no SIGO',m.closed,'Concluído no SIGO'],['Pendentes vencidas',m.late,'Vencido'],['Tempo médio por tratativa',raTmtFormat(m.tmt),'__tmt']].map(([l,v,f])=>'<button type="button" class="ra-kpi" data-ra-kpi="'+esc(f)+'"'+(f==='__tmt'?' title="'+esc('Distribuição ao operador → tratativa · '+fmt(m.tmtCount)+' registros válidos')+'"'+(m.tmtCount===0?' disabled':''):'')+'>'+esc(l)+'<b>'+esc(v)+'</b></button>').join('')+'</div>'}
 function breakdown(title,rows,key){const map=new Map();for(const r of rows){const k=key(r)||'Não informado';map.set(k,(map.get(k)||0)+1)}const entries=[...map].sort((a,b)=>b[1]-a[1]);return '<details open><summary>'+esc(title)+'</summary><div class="table-scroll"><table class="v20-table"><tbody>'+entries.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+fmt(v)+'</td></tr>').join('')+'</tbody></table></div></details>'}
 
 /* Gráficos reais a partir da carteira autorizada. Cliques abrem recorte operacional. */
@@ -334,7 +336,7 @@ function raOpenDrill(label,test){
  window.switchTab('v20-reanalise');renderControls();renderTable();
 }
 function raGraphAction(kind,key){
- const all=state.rows,pending=r=>!r.treated_at&&!isClosed(r);
+ const all=state.rows,pending=r=>isPending(r);
  const date=state.period;
  const sameHour=(value,h)=>!!value&&dayKey(value)===date&&new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(new Date(value))===h;
  let predicate,label;
@@ -392,16 +394,16 @@ window.addEventListener('sri-quadro-funcional-imported',async()=>{
 
 /* Dashboard: current stock or one immutable extraction; never add snapshots. */
 function raResult(row){
- if(row.treated_at&&row.outcome==='Procedente')return 'proc';
- if(row.treated_at&&row.outcome==='Improcedente')return 'improc';
- if(!row.treated_at&&!isClosed(row))return 'pending';
+ if(isTreated(row)&&row.outcome==='Procedente')return 'proc';
+ if(isTreated(row)&&row.outcome==='Improcedente')return 'improc';
+ if(isPending(row))return 'pending';
  return '';
 }
 function raDashKey(row,kind,day){
  if(kind==='daily-open'||kind==='daily-result')return raActivityDay(row.opened_at);
  if(kind==='daily-productivity')return raActivityDay(row.treated_at)===day&&row.treated_by?String(row.treated_by):'';
  if(kind==='daily-operator')return (raActivityDay(row.treated_at)===day&&row.treated_by)?String(row.treated_by):
-  (!row.treated_at&&!isClosed(row)&&raActivityDay(row.assigned_at)===day&&row.assigned_to?String(row.assigned_to):'');
+  (isPending(row)&&raActivityDay(row.assigned_at)===day&&row.assigned_to?String(row.assigned_to):'');
  if(kind==='login')return raResult(row)==='improc'?String(row.origin_login||'Não informado').trim()||'Não informado':'';
  return '';
 }
@@ -513,7 +515,7 @@ function raDashCards(rows,day,history=false,performanceDay=day,maxDay=dayKey(Dat
  raDashDailyBars(results,'daily-result',true)+exp('daily-result')+raDashTable(['Data','Procedentes','Improcedentes','Pendentes','Total','Consulta'],results.map(g=>[esc(raDashDayLabel(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),raDashLink('daily-result',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(results,'proc')),fmt(sum(results,'improc')),fmt(sum(results,'pending')),fmt(total(results)),'—']])));
  const performanceControl='<div class="ra-graph-day"><label for="'+(history?'ra-history-performance-day':'ra-performance-day')+'">Dia de atuação</label><input type="date" id="'+(history?'ra-history-performance-day':'ra-performance-day')+'" max="'+esc(maxDay)+'" value="'+esc(performanceDay)+'"></div>';
  const opCard=wrap('Desempenho operacional por colaborador','Dia de atuação '+raDashDayLabel(performanceDay)+': tratativas pelo autor e pendências ainda abertas atribuídas no dia. Taxa = (procedentes + improcedentes) / total. Não reconstrói pendências históricas.',performanceControl+exp('daily-operator')+raDashTable(['Colaborador','Procedentes','Improcedentes','Pendentes','Total','Taxa de tratativa','Consulta'],ops.map(g=>[esc(label(g.key)),fmt(g.proc),fmt(g.improc),fmt(g.pending),fmt(g.total),fmtRate(g.proc,g.improc,g.total),raDashLink('daily-operator',g.key,'Ver protocolos')]).concat([['<b>Total</b>',fmt(sum(ops,'proc')),fmt(sum(ops,'improc')),fmt(sum(ops,'pending')),fmt(total(ops)),fmtRate(sum(ops,'proc'),sum(ops,'improc'),total(ops)),'—']])));
- const reasonRows=raGroup(rows.filter(r=>r.treated_at&&r.outcome==='Improcedente'),r=>r.reason_code||'legacy');
+ const reasonRows=raGroup(rows.filter(r=>isTreated(r)&&r.outcome==='Improcedente'),r=>r.reason_code||'legacy');
  const reasonTotal=reasonRows.reduce((n,g)=>n+g[1],0);
  const reasonCard=history?'':wrap('Improcedências por motivo','Carteira atual · motivos padronizados; justificativas antigas preservadas separadamente.',raDashTable(['Motivo','Quantidade','% das improcedências','Consulta'],reasonRows.map(([k,n])=>[esc(window.sriRaReasons.get(k)?k+' - '+window.sriRaReasons.get(k).name:'Histórico sem motivo padronizado'),fmt(n),reasonTotal?(n*100/reasonTotal).toFixed(1).replace('.',',')+'%':'—',raDashLink('reason',k,'Ver protocolos')])),true);
  const management=window.sriRaManagement?wrap('Evolução de improcedências por gerência','Data de abertura · login SIGO vinculado ao Quadro Funcional do mês da tratativa.',managementCard(rows,history,maxDay),true):'';
@@ -553,10 +555,10 @@ const hist={day:'',id:'',operatorDay:'',performanceDay:'',rows:null,key:'',error
 function historyReset(){hist.seq++;Object.assign(hist,{day:'',id:'',operatorDay:'',performanceDay:'',rows:null,key:'',error:'',filter:'',chart:null,page:0,pending:false});}
 function historySetFilter(day,id=''){if(day===hist.day&&id===hist.id)return;managementFilters[1]={};historyReset();hist.day=day;hist.id=day?id:'';const q=qfContext(true);q.seq++;q.index=new Map();q.errors=[];q.available=[];q.selected={};historyRender();}
 const histItems=[
- ['total','Total de demandas',r=>true],['distributed','Distribuídas',r=>!!r.assigned_to],['unassigned','Não distribuídas',r=>!r.assigned_to&&!r.treated_at&&!isClosed(r)],
- ['treated','Tratadas',r=>!!r.treated_at],['pending','Pendentes',r=>!r.treated_at&&!isClosed(r)],['percent','Taxa de tratativa',r=>!!r.treated_at],
- ['proc','Procedentes',r=>!!r.treated_at&&r.outcome==='Procedente'],['improc','Improcedentes',r=>!!r.treated_at&&r.outcome!=='Procedente'],
- ['closed','Concluídas no SIGO',r=>isClosed(r)],['late','Pendentes vencidas',(r,now)=>!r.treated_at&&!isClosed(r)&&!!r.deadline_at&&Date.parse(r.deadline_at)<now],
+ ['total','Total de demandas',r=>true],['distributed','Distribuídas',r=>!!r.assigned_to],['unassigned','Não distribuídas',r=>!r.assigned_to&&isPending(r)],
+ ['treated','Tratadas',r=>isTreated(r)],['pending','Pendentes',r=>isPending(r)],['percent','Taxa de tratativa',r=>isTreated(r)],
+ ['proc','Procedentes',r=>isTreated(r)&&r.outcome==='Procedente'],['improc','Improcedentes',r=>isTreated(r)&&r.outcome!=='Procedente'],
+ ['closed','Concluídas no SIGO',r=>isClosed(r)],['late','Pendentes vencidas',(r,now)=>isPending(r)&&!!r.deadline_at&&Date.parse(r.deadline_at)<now],
  ['tmt','Tempo médio por tratativa',(r,now)=>raTmtSeconds(r,now)!==null]
 ];
 function historyImports(){return state.imports.filter(i=>!i.archived_at&&i.imported_at).slice().sort((a,b)=>Date.parse(b.imported_at)-Date.parse(a.imported_at)||Number(b.id)-Number(a.id))}
@@ -610,7 +612,7 @@ function historyOperatorEntry(row,day){
 }
 function historyChartMatch(r,kind,key,item){
  const day=dayKey(item.imported_at),now=Date.parse(item.imported_at),group=v=>String(v||'Não informado').trim()||'Não informado';
- if(kind==='critical')return !r.treated_at&&!isClosed(r)&&critical(r,now)===key;
+ if(kind==='critical')return isPending(r)&&critical(r,now)===key;
  if(kind==='area')return r.outcome==='Procedente'&&group(r.area_code)===key;
  if(kind==='operadora')return group(r.source.Operadora)===key;
  if(kind==='management'){const [name,date]=JSON.parse(key),f=managementFilter(true),api=window.sriRaManagement;if(!raQf.eligible(r))return false;const d=api.day(r.opened_at),link=raQf.lookup(r,qfContext(true).index),manager=link.linked&&link.gerente!=='Não identificado'?link.gerente:api.unknown;return manager===name&&(!date||d===date)&&d>=(f.from||new Date(Date.parse(day+'T12:00:00Z')-13*86400000).toISOString().slice(0,10))&&d<=(f.to||day)&&(!f.manager||manager===f.manager);}
@@ -717,6 +719,7 @@ function dashboard(){
   ['Protocolos na carteira',m.total,'','Base consolidada'],
   ['Já distribuídos',m.distributed,'Distribuído','Atribuídos à equipe'],
   ['Sem responsável',m.unassigned,'Não distribuído','Aguardando distribuição'],
+  ['A conferir',m.review,'A conferir','Histórico sem situação confirmada'],
   ['Tratativas realizadas',m.treated,'Tratado',m.percent.toLocaleString('pt-BR')+'% da carteira']
  ];
  root.innerHTML='<div class="dist-kpis ra-top-kpis">'+stats.map(([label,value,filter,note])=>
@@ -733,9 +736,9 @@ function dashboard(){
  };
 }
 function filterValues(key,row){if(key==='Criticidade')return critical(row);if(key==='Situação')return status(row);if(key==='Operador atribuído')return state.candidates.find(x=>x.id===row.assigned_to)?.full_name||'Não distribuído';return String(row.source[key]||'');}
-function matches(r){if(state.chartDrill&&!state.chartDrill.test(r))return false;if(state.query&&!norm(allFields.map(k=>r.source[k]).join(' ')).includes(norm(state.query)))return false;return Object.entries(state.filters).every(([k,v])=>!v||(k==='Situação'&&v==='Pendente'?(!r.treated_at&&!isClosed(r)):k==='Situação'&&v==='Vencido'?(!r.treated_at&&!isClosed(r)&&r.deadline_at&&Date.parse(r.deadline_at)<Date.now()):k==='Situação'&&v==='Distribuído'?!!r.assigned_to:k==='Situação'&&v==='Concluído no SIGO'?isClosed(r):k==='Situação'&&['Procedente','Improcedente'].includes(v)?r.outcome===v:filterValues(k,r)===v))}
+function matches(r){if(state.chartDrill&&!state.chartDrill.test(r))return false;if(state.query&&!norm(allFields.map(k=>r.source[k]).join(' ')).includes(norm(state.query)))return false;return Object.entries(state.filters).every(([k,v])=>!v||(k==='Situação'&&v==='Pendente'?(isPending(r)):k==='Situação'&&v==='Vencido'?(isPending(r)&&r.deadline_at&&Date.parse(r.deadline_at)<Date.now()):k==='Situação'&&v==='Distribuído'?!!r.assigned_to:k==='Situação'&&v==='Concluído no SIGO'?isClosed(r):k==='Situação'&&v==='A conferir'?needsReview(r):k==='Situação'&&['Procedente','Improcedente'].includes(v)?r.outcome===v:filterValues(k,r)===v))}
 function filterMarkup(key){
- const options=key==='Situação'?['Pendente','Não distribuído','Distribuído','Tratado','Concluído no SIGO','Procedente','Improcedente','Vencido']:
+ const options=key==='Situação'?['Pendente','Não distribuído','Distribuído','Tratado','Concluído no SIGO','A conferir','Procedente','Improcedente','Vencido']:
   Array.from(new Set(state.rows.map(r=>filterValues(key,r)).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
  if(options.length>300)return '<label class="dist-field"><span>'+esc(key)+'</span><input type="text" data-ra-key="'+esc(key)+'" value="'+esc(state.filters[key]||'')+'" placeholder="Valor exato"></label>';
  return '<label class="dist-field"><span>'+esc(key)+'</span><select data-ra-key="'+esc(key)+'"><option value="">Todos</option>'+
@@ -790,7 +793,7 @@ function renderControls(){
     v195MakeXlsx([['REANALISE',matrix]],'SAC_REANALISE_'+dayKey(Date.now())+'.xlsx');
    }catch(err){reportError(err)}
   };
-  $('ra-select-all').onclick=()=>{state.rows.filter(matches).filter(r=>!r.treated_at&&!isClosed(r)).forEach(r=>state.selected.add(r.protocol));renderTable()};
+  $('ra-select-all').onclick=()=>{state.rows.filter(matches).filter(r=>isPending(r)).forEach(r=>state.selected.add(r.protocol));renderTable()};
   $('ra-unselect').onclick=()=>{state.selected.clear();renderTable()};
   $('ra-open-distribution').onclick=()=>{if(!state.selected.size)return;const d=$('ra-distribution-modal');$('ra-modal-selected').textContent=fmt(state.selected.size)+' protocolos selecionados para atribuição';$('ra-redistribute').checked=false;updateSelectionUI();d.showModal()};
   $('ra-close-distribution').onclick=()=>$('ra-distribution-modal')?.close();
@@ -813,12 +816,12 @@ function updateSelectionUI(){
 function selectedOperators(){return [...($('ra-operator-checks')?.querySelectorAll('[data-ra-check]:checked')||[])].map(e=>e.value)}
 function assignmentPreview(){
  const ids=[...state.selected],ops=selectedOperators(),byId=new Map(state.rows.map(r=>[r.protocol,r])),rows=ids.map(id=>byId.get(id)).filter(Boolean),allow=!!$('ra-redistribute')?.checked;
- const blocked=ids.length-rows.length+rows.filter(r=>r.treated_at||isClosed(r)||(!allow&&r.assigned_to)).length;
- const fresh=rows.filter(r=>!r.assigned_to&&!r.treated_at&&!isClosed(r)).length;
- const reassigned=rows.filter(r=>r.assigned_to&&!r.treated_at&&!isClosed(r)).length;
+ const blocked=ids.length-rows.length+rows.filter(r=>!isPending(r)||(!allow&&r.assigned_to)).length;
+ const fresh=rows.filter(r=>!r.assigned_to&&isPending(r)).length;
+ const reassigned=rows.filter(r=>r.assigned_to&&isPending(r)).length;
  const ordered=rows.slice().sort((a,b)=>String(a.opened_at||'').localeCompare(String(b.opened_at||''))||String(a.protocol).localeCompare(String(b.protocol),'en',{numeric:false}));
  const load=new Map(),delta=new Map(),incoming=new Map();
- for(const r of state.rows)if(r.assigned_to&&!r.treated_at&&!isClosed(r))load.set(r.assigned_to,(load.get(r.assigned_to)||0)+1);
+ for(const r of state.rows)if(r.assigned_to&&isPending(r))load.set(r.assigned_to,(load.get(r.assigned_to)||0)+1);
  if(!blocked&&ops.length)ordered.forEach((r,i)=>{const target=ops[i%ops.length];incoming.set(target,(incoming.get(target)||0)+1);if(r.assigned_to)delta.set(r.assigned_to,(delta.get(r.assigned_to)||0)-1);delta.set(target,(delta.get(target)||0)+1)});
  return {ids,ops,blocked,fresh,reassigned,load,delta,incoming,allow};
 }
@@ -842,9 +845,9 @@ function sourceDisplay(row,key){
  }
  return value;
 }
-function raStatus(row){return row.treated_at?'Tratado':isClosed(row)?'Concluído no SIGO':own()?'Pendente':status(row)}
+function raStatus(row){return isTreated(row)?'Tratado':isClosed(row)?'Concluído no SIGO':needsReview(row)?'A conferir':own()?'Pendente':status(row)}
 function raStatusBadge(row){
- const label=raStatus(row),tone=row.treated_at?'treated':isClosed(row)?'closed':'pending',symbol=row.treated_at?'✓':isClosed(row)?'✓':'◷';
+ const label=raStatus(row),tone=isTreated(row)?'treated':isClosed(row)?'closed':'pending',symbol=isTreated(row)?'✓':isClosed(row)?'✓':'◷';
  return '<span class="ra-status ra-status-'+tone+'"><span aria-hidden="true">'+symbol+'</span>'+esc(label)+'</span>';
 }
 function raQuickTabs(){
@@ -855,13 +858,13 @@ function raRefreshMarkup(){return '<button type="button" id="ra-refresh" class="
 
 function renderTable(){
  const root=$('ra-table');if(!root)return;
- const rr=state.rows.filter(matches).sort((a,b)=>Number(!!a.treated_at)-Number(!!b.treated_at)||+new Date(a.opened_at)-+new Date(b.opened_at));
+ const rr=state.rows.filter(matches).sort((a,b)=>Number(isTreated(a))-Number(isTreated(b))||+new Date(a.opened_at)-+new Date(b.opened_at));
  const max=Math.max(0,Math.ceil(rr.length/50)-1);
  state.page=Math.max(0,Math.min(max,state.page));
  const visible=rr.slice(state.page*50,state.page*50+50),mg=canManage(),full=state.showAllColumns;
  const compact=['Nº do Registro','Operadora','Motivo','Assunto','Data Hora Abertura','Data Limite Conclusão'];
  const columns=full?fields:compact;
- const selectable=visible.filter(r=>!r.treated_at&&!isClosed(r));
+ const selectable=visible.filter(r=>isPending(r));
  root.innerHTML='<div class="ra-table-heading"><div><strong>'+(own()?'Minha carteira de protocolos':'Carteira operacional')+'</strong><span>'+fmt(rr.length)+' registro(s) conforme os filtros • detalhes disponíveis em Consultar/Tratar</span></div>'+
   '<div class="ra-table-tools">'+(own()?'<span class="ra-updated" id="ra-updated" role="status"></span>'+raRefreshMarkup():'')+
   '<button type="button" class="dist-btn" id="ra-columns-toggle" aria-pressed="'+full+'">'+(full?'Mostrar colunas essenciais':'Mostrar todas as colunas')+'</button></div></div>'+
@@ -876,8 +879,8 @@ function renderTable(){
    '<th>Situação</th>'+
    (full?'<th>Resultado</th>':'')+
    '<th>Ação</th></tr></thead><tbody>'+
-   visible.map(r=>'<tr class="'+(r.treated_at?'ra-row-treated':'')+'">'+
-    (mg?'<td><input type="checkbox" aria-label="Selecionar '+esc(r.protocol)+'" data-ra-select="'+esc(r.protocol)+'" '+(state.selected.has(r.protocol)?'checked':'')+' '+(r.treated_at||isClosed(r)?'disabled':'')+'></td>':'')+
+   visible.map(r=>'<tr class="'+(isTreated(r)?'ra-row-treated':'')+'">'+
+    (mg?'<td><input type="checkbox" aria-label="Selecionar '+esc(r.protocol)+'" data-ra-select="'+esc(r.protocol)+'" '+(state.selected.has(r.protocol)?'checked':'')+' '+(!isPending(r)?'disabled':'')+'></td>':'')+
     columns.map(key=>{
       const val=sourceDisplay(r,key);
       if(key==='Nº do Registro')return '<td class="ra-protocol">'+esc(val)+'</td>';
@@ -889,7 +892,7 @@ function renderTable(){
     (full?'<td>'+esc(mins(r))+'</td>':'')+
     '<td>'+raStatusBadge(r)+'</td>'+
     (full?'<td>'+esc(r.outcome||'—')+'</td>':'')+
-    '<td><button type="button" class="dist-btn '+(own()&&!r.treated_at&&!isClosed(r)?'primary':'')+'" data-ra-open="'+esc(r.protocol)+'">'+(own()&&!r.treated_at&&!isClosed(r)?'Tratar':'Consultar')+'</button></td></tr>').join('')+
+    '<td><button type="button" class="dist-btn '+(own()&&isPending(r)?'primary':'')+'" data-ra-open="'+esc(r.protocol)+'">'+(own()&&isPending(r)?'Tratar':'Consultar')+'</button></td></tr>').join('')+
    '</tbody></table></div>':
    '<div class="ra-empty-state"><strong>Nenhum protocolo encontrado</strong>'+(own()?'Revise os filtros ou atualize sua carteira.':'Revise os filtros ou importe uma extração SAC Reanálise para iniciar.')+'</div>')+
   '<div class="ra-table-footer"><span>Exibindo '+(rr.length?fmt(state.page*50+1)+'–'+fmt(Math.min(rr.length,(state.page+1)*50)):'0')+' de '+fmt(rr.length)+' protocolos</span>'+
@@ -1007,19 +1010,19 @@ function openModal(id){
  const row=state.rows.find(r=>r.protocol===id);if(!row)return;
  $('ra-modal')?.remove();
  const d=document.createElement('dialog');d.className='ra-modal ra-modern-modal';d.id='ra-modal';d.setAttribute('aria-labelledby','ra-modal-title');
- const editable=own()&&!row.treated_at&&!isClosed(row),epoch=state.epoch;let saving=false,closing=false;
+ const editable=own()&&isPending(row),epoch=state.epoch;let saving=false,closing=false;
  const activeTrigger=document.activeElement;
  const title=editable?'Nova tratativa':'Consulta de protocolo';
- const result=row.outcome||'Ainda não tratado';
+ const result=row.outcome||(needsReview(row)?'A conferir · situação histórica não confirmada':'Ainda não tratado');
  const overview='<section class="ra-modal-section"><div class="ra-section-label"><span>01</span><div><h3>Dados do protocolo</h3><p>Informações da extração de origem</p></div></div>'+
  raFieldData(row,['Nº do Registro','Status Fechamento','Operadora','UF','Cidade Endereço','Código Usuário'])+
  '<div class="ra-detail-subtitle">Classificação da demanda</div>'+raFieldData(row,['Setor','Motivo','Assunto','SubAssunto'])+
  '<div class="ra-detail-subtitle">Datas e prazos</div>'+raFieldData(row,['Data Abertura','Data Hora Abertura','Data Limite Conclusão','Data Conclusão'])+'</section>';
  const treatment=editable?'<section class="ra-modal-section ra-treatment-section"><div class="ra-section-label"><span>02</span><div><h3>Registro da tratativa</h3><p>Preencha os campos obrigatórios para concluir.</p></div></div><form id="ra-form"><div class="ra-field"><label for="ra-login">Login SIGO que realizou a abertura <span aria-hidden="true">*</span></label><input id="ra-login" required maxlength="100" placeholder="Informe o login SIGO" autocomplete="off"></div><fieldset class="ra-outcome-group"><legend>Resultado da análise *</legend><div class="ra-outcome-grid"><label class="ra-outcome-option ra-outcome-proc"><input type="radio" name="ra-outcome-choice" value="Procedente" required><span class="ra-outcome-symbol" aria-hidden="true">✓</span><span><strong>Procedente</strong><small>Indique a área responsável</small></span></label><label class="ra-outcome-option ra-outcome-improc"><input type="radio" name="ra-outcome-choice" value="Improcedente" required><span class="ra-outcome-symbol" aria-hidden="true">×</span><span><strong>Improcedente</strong><small>Selecione o motivo</small></span></label></div></fieldset><div id="ra-condition" class="ra-condition"></div><div id="ra-form-msg" class="ra-form-message" role="alert"></div></form></section>':
- '<section class="ra-modal-section ra-result-section"><div class="ra-section-label"><span>02</span><div><h3>Resultado da análise</h3><p>'+ (row.treated_at?'Tratativa registrada no Intelligence':'Protocolo disponível apenas para consulta')+'</p></div></div>'+
- '<div class="ra-result-banner '+(row.outcome==='Procedente'?'ra-result-proc':row.outcome==='Improcedente'?'ra-result-improc':'')+'"><span aria-hidden="true">'+(row.treated_at?'✓':'i')+'</span><div><small>Resultado registrado</small><strong>'+esc(result)+'</strong></div><small>'+esc(raModalDate(row.treated_at))+'</small></div>'+
- '<dl class="ra-detail-grid ra-result-data"><div><dt>Login SIGO de abertura</dt><dd>'+esc(row.origin_login||'—')+'</dd></div><div><dt>Área responsável</dt><dd>'+esc(state.areas.find(a=>a.code===row.area_code)?.name||row.area_code||'—')+'</dd></div>'+(row.outcome==='Improcedente'?'<div class="ra-detail-wide"><dt>Motivo da improcedência</dt><dd>'+esc(row.reason_code?row.reason_code+' - '+window.sriRaReasons.label(row):'Histórico sem motivo padronizado')+'</dd></div>':'')+'<div class="ra-detail-wide"><dt>Observação / justificativa</dt><dd>'+esc(window.sriRaReasons.observation(row)||'—')+'</dd></div></dl></section>';
- d.innerHTML='<header class="ra-modern-head"><div><span class="ra-modal-eyebrow">SAC REANÁLISE · '+esc(title.toUpperCase())+'</span><h2 id="ra-modal-title">Protocolo '+esc(row.protocol)+'</h2><div class="ra-modal-badges">'+critHTML(row)+raStatusBadge(row)+'<span class="ra-modal-time">'+esc(mins(row))+' desde a abertura'+(row.treated_at?' até a tratativa':'')+'</span></div></div><button type="button" class="ra-modal-close" id="ra-close" aria-label="Fechar modal">×</button></header>'+
+ '<section class="ra-modal-section ra-result-section"><div class="ra-section-label"><span>02</span><div><h3>Resultado da análise</h3><p>'+ (row.history_treatment?'Tratativa histórica importada':isTreated(row)?'Tratativa registrada no Intelligence':'Protocolo disponível apenas para consulta')+'</p></div></div>'+
+ '<div class="ra-result-banner '+(row.outcome==='Procedente'?'ra-result-proc':row.outcome==='Improcedente'?'ra-result-improc':'')+'"><span aria-hidden="true">'+(isTreated(row)?'✓':'i')+'</span><div><small>Resultado registrado</small><strong>'+esc(result)+'</strong></div><small>'+esc(row.history_treatment&&!row.historical?.treatment_precise?(row.treated_at?dayKey(row.treated_at).split('-').reverse().join('/'):'Data da tratativa não informada'):raModalDate(row.treated_at))+'</small></div>'+
+ '<dl class="ra-detail-grid ra-result-data">'+(row.history_treatment?'<div><dt>Auditor informado no histórico</dt><dd>'+esc(row.historical?.auditor||'—')+'</dd></div>':'')+'<div><dt>Login SIGO de abertura</dt><dd>'+esc(row.origin_login||'—')+'</dd></div><div><dt>Área responsável</dt><dd>'+esc(state.areas.find(a=>a.code===row.area_code)?.name||row.area_code||row.historical?.sent_area||'—')+'</dd></div>'+(row.outcome==='Improcedente'?'<div class="ra-detail-wide"><dt>Motivo da improcedência</dt><dd>'+esc(row.reason_code?row.reason_code+' - '+window.sriRaReasons.label(row):(row.historical?.reason_text||'Histórico sem motivo padronizado'))+'</dd></div>':'')+'<div class="ra-detail-wide"><dt>Observação / justificativa</dt><dd>'+esc(window.sriRaReasons.observation(row)||'—')+'</dd></div></dl></section>';
+ d.innerHTML='<header class="ra-modern-head"><div><span class="ra-modal-eyebrow">SAC REANÁLISE · '+esc(title.toUpperCase())+'</span><h2 id="ra-modal-title">Protocolo '+esc(row.protocol)+'</h2><div class="ra-modal-badges">'+critHTML(row)+raStatusBadge(row)+'<span class="ra-modal-time">'+esc(mins(row)==='—'?'Tempo não informado':mins(row)+' desde a abertura'+(isTreated(row)?' até a tratativa':''))+'</span></div></div><button type="button" class="ra-modal-close" id="ra-close" aria-label="Fechar modal">×</button></header>'+
  '<div class="ra-modal-body">'+overview+treatment+'<details class="ra-modal-section ra-history"><summary><span class="ra-section-label"><span>03</span><span><strong>Histórico de movimentações</strong><small>Acompanhe os eventos deste protocolo</small></span></span><span aria-hidden="true" class="ra-history-arrow">⌄</span></summary><div id="ra-event-list" role="status" class="ra-timeline">Carregando histórico…</div></details></div>'+
  '<footer class="ra-modern-footer"><span>'+ (editable?'* Campos obrigatórios':'Modo consulta · sem edição')+'</span><div><button type="button" class="dist-btn" id="ra-cancel">'+(editable?'Cancelar':'Fechar')+'</button>'+(editable?'<button type="submit" form="ra-form" class="dist-btn primary" id="ra-save">Concluir tratativa</button>':'')+'</div></footer>';
  document.body.append(d);
@@ -1088,6 +1091,7 @@ function importHistory(){
  root.onclick=e=>{const b=e.target.closest('[data-ra-delete-history]');if(b&&!b.disabled)deleteOldImport(b.dataset.raDeleteHistory);};
 }
 function render(){if($('ra-title'))$('ra-title').textContent=own()?'Minha carteira — SAC Reanálise':'Distribuição SAC Reanálise';dashboard();renderControls();renderTable();importHistory();}
+window.sriReanaliseRefreshHistorical=async()=>{if(state.profile&&!state.refreshing)await refresh();};
 window.sriReanaliseReset=clear;
 window.sriReanaliseAfterAuth=async(verified=null)=>{clear();const epoch=state.epoch;const c=await window.sriGetSupabaseClient();let profile=null;
  const identity=window.sriLocalIdentity;
@@ -1122,14 +1126,14 @@ async function autoRefreshWallet(){
    const {data,error}=await request.client.from('sri_ra_protocols').select('*').eq('assigned_to',request.user).order('protocol',{ascending:true}).range(start,start+499);
    if(!stillCurrent())return false;
    if(error)throw Error(error.message);
-   rows.push(...(data||[]));if((data||[]).length<500)break;
+   rows.push(...(data||[]).map(historyMerge.effective));if((data||[]).length<500)break;
   }
   if(!stillCurrent())return false;
   const changed=!sameWalletRows(state.rows,rows);
   state.lastUpdated=Date.now();
   if(changed){
    state.rows=rows;
-   state.selected=new Set([...state.selected].filter(id=>rows.some(r=>r.protocol===id&&!r.treated_at&&!isClosed(r))));
+   state.selected=new Set([...state.selected].filter(id=>rows.some(r=>r.protocol===id&&isPending(r))));
    render();
   }
   updateRefreshButton();
