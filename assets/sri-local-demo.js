@@ -52,7 +52,7 @@ const session=()=>logged?{user}:null,notify=event=>{for(const fn of listeners){t
 // HML only: real Auth and historical database, remaining operations use local fixtures.
 let historicalClientPromise;
 window.sriHistoricalHmlClient=()=>historicalClientPromise||(historicalClientPromise=(async()=>{
- if(!/^(?:localhost|127\\.0\\.0\\.1|sac-intelligence-.+-sac-retorno-intelligence\\.vercel\\.app)$/.test(location.hostname))throw Error('Ambiente exclusivo de homologação.');
+ if(!/^(?:localhost|127\.0\.0\.1|sac-intelligence-.+-sac-retorno-intelligence\.vercel\.app)$/.test(location.hostname))throw Error('Ambiente exclusivo de homologação.');
  if(!window.supabase?.createClient)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js';s.onload=resolve;s.onerror=()=>reject(Error('Biblioteca de autenticação indisponível.'));document.head.append(s);});
  return window.supabase.createClient('https://nabqhjslpvrykxswyfnn.supabase.co',"sb_publishable_p8CvEjR-T6TBwFLitCIn_g_v6gk3UCS",{auth:{storageKey:'sri-rah-hml-auth-v1',persistSession:true,autoRefreshToken:true}});
 })().catch(e=>{historicalClientPromise=null;throw e;}));
