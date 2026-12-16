@@ -5,7 +5,7 @@ const fields=['gerente','coordenador_operacoes','responsavel_direto','colaborado
 const missing='Não identificado';
 const normalize=v=>String(v??'').trim().toUpperCase();
 const month=v=>{if(!v||!Number.isFinite(Date.parse(v)))return '';return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date(v))+'-01';};
-const eligible=r=>!!r.treated_at&&r.outcome==='Improcedente';
+const eligible=r=>r.outcome==='Improcedente'&&(!!r.treated_at||r.history_treatment||!!r.historical?.outcome);
 function months(rows){return [...new Set(rows.filter(eligible).map(r=>month(r.treated_at)).filter(Boolean))].sort();}
 function lookup(r,index){
  const id=normalize(r.origin_login),m=month(r.treated_at),found=id?index.get(m)?.get(id):null;
