@@ -174,7 +174,44 @@ function raImportSummary(data){
  try{dialog.showModal();}catch(e){dialog.remove();console.error('Conferência SAC Reanálise:',e);}
 }
 
-async function importFile(){if(!canManage()||state.busy)return;const file=$('ra-file')?.files?.[0];if(!file)throw Error('Selecione uma extração CSV ou XLSX.');const center=window.sriImportCenter;if(center&&!center.begin('reanalise'))return;const epoch=state.epoch;const b=$('ra-import'),msg=$('ra-import-message');b.disabled=true;state.busy=true;try{await window.sriHourly.acquire('reanalise');msg.textContent=/\.csv$/i.test(file.name)?'Lendo e convertendo o CSV bruto…':'Lendo planilha localmente…';const p=await parse(file,n=>{if(epoch===state.epoch)msg.textContent=fmt(n)+' linhas verificadas…'});if(epoch!==state.epoch)return;const conversionNote=p.conversion?window.sriRaDailyCsv.describe(p.conversion):'';const summary=(p.conversion?p.conversion.format+' convertido: '+fmt(p.total)+' linhas lidas. ':'')+fmt(p.rows.length)+' protocolos elegíveis únicos; '+fmt(p.conflicts.length)+' registros com conflito excluídos da atualização.'+(p.incomplete?' Extração possivelmente incompleta: nenhum registro ausente será encerrado.':'')+(conversionNote?' '+conversionNote:'');msg.textContent=summary;if(!p.rows.length)return;const preview=center?.compare(p.rows,state.lastUpdated?state.rows:null,'protocol');if(center?!(await center.confirmPreview('reanalise',{...preview,files:file.name,description:p.conversion?'Conversão automática da extração bruta de Reanálise. Confira os registros elegíveis antes de publicar.':'Protocolos elegíveis únicos da planilha, excluídos os conflitos de origem.',warning:summary})):!confirm(summary+'\nConfirmar importação?'))return;if(epoch!==state.epoch||!canManage())return;const r=await rpc('sri_ra_import_hourly',{p_name:file.name,p_rows:p.rows,p_incomplete:p.incomplete,p_conflicts:p.conflicts.length,p_token:window.sriHourly.token('reanalise')});if(epoch!==state.epoch)return;let refreshFailed=false;try{await refresh()}catch(e){refreshFailed=true;console.error('Importação Reanálise gravada; atualização da tela falhou:',e)}if(epoch!==state.epoch||!canManage())return;$('ra-file').value='';renderImportFileState();msg.textContent=summary+' Importados: '+fmt(r?.new)+' novos; '+fmt(r?.updated)+' atualizados.';if(p.conflicts.length)msg.textContent+=' Revisar registros: '+p.conflicts.join(', ');if(refreshFailed)msg.textContent+=' Atualize a carteira antes de distribuir.';raImportSummary({total:p.total,eligible:p.eligible,unique:p.rows.length,conflicts:p.conflicts.slice(),incomplete:p.incomplete,newCount:r?.new,updatedCount:r?.updated,fileName:file.name,at:Date.now(),refreshFailed,conversion:p.conversion});}finally{if(epoch===state.epoch){state.busy=false;renderImportFileState();}await window.sriHourly.release('reanalise');center?.end('reanalise');}}
+async function importFile(){
+ if(!canManage()||state.busy)return;const file=$('ra-file')?.files?.[0];if(!file)throw Error('Selecione uma extração CSV ou XLSX.');
+ const center=window.sriImportCenter;if(center&&!center.begin('reanalise'))return;
+ const epoch=state.epoch,b=$('ra-import'),msg=$('ra-import-message');b.disabled=true;state.busy=true;
+ const progress=window.sriRaProgress?.start('Importação diária',file.name);let submitted=false,committed=false,terminal=false;
+ const live=()=>epoch===state.epoch&&canManage();
+ try{
+  await window.sriHourly.acquire('reanalise');if(!live())return;
+  msg.textContent=/\.csv$/i.test(file.name)?'Lendo e convertendo o CSV bruto…':'Lendo planilha localmente…';
+  progress?.phase(0,'Lendo o arquivo e identificando os registros…');
+  const p=await parse(file,n=>{if(live()){msg.textContent=fmt(n)+' linhas verificadas…';progress?.phase(0,fmt(n)+' linhas verificadas…');}});
+  if(!live())return;
+  progress?.phase(1,fmt(p.rows.length)+' protocolos elegíveis identificados em '+fmt(p.total)+' linhas.');
+  const conversionNote=p.conversion?window.sriRaDailyCsv.describe(p.conversion):'';
+  const summary=(p.conversion?p.conversion.format+' convertido: '+fmt(p.total)+' linhas lidas. ':'')+fmt(p.rows.length)+' protocolos elegíveis únicos; '+fmt(p.conflicts.length)+' registros com conflito excluídos da atualização.'+(p.incomplete?' Extração possivelmente incompleta: nenhum registro ausente será encerrado.':'')+(conversionNote?' '+conversionNote:'');
+  msg.textContent=summary;
+  if(!p.rows.length){terminal=true;progress?.finish({kind:'error',message:'Nenhum protocolo elegível foi encontrado. Confira a estrutura e os motivos da extração.',metrics:[['Linhas lidas',p.total],['Protocolos elegíveis',0]]});return;}
+  const preview=center?.compare(p.rows,state.lastUpdated?state.rows:null,'protocol');progress?.suspend();
+  if(center?!(await center.confirmPreview('reanalise',{...preview,files:file.name,description:p.conversion?'Conversão automática da extração bruta de Reanálise. Confira os registros elegíveis antes de publicar.':'Protocolos elegíveis únicos da planilha, excluídos os conflitos de origem.',warning:summary})):!confirm(summary+'\nConfirmar importação?'))return;
+  if(!live())return;
+  progress?.phase(2,'Gravando '+fmt(p.rows.length)+' protocolos no banco de dados…');progress?.show();submitted=true;
+  const r=await rpc('sri_ra_import_hourly',{p_name:file.name,p_rows:p.rows,p_incomplete:p.incomplete,p_conflicts:p.conflicts.length,p_token:window.sriHourly.token('reanalise')});
+  committed=true;if(!live())return;
+  progress?.phase(3,'Gravação confirmada. Atualizando carteira e indicadores…');
+  let refreshFailed=false;try{refreshFailed=(await refresh())!==true;}catch(e){refreshFailed=true;console.error('Importação Reanálise gravada; atualização da tela falhou:',e)}
+  if(!live())return;
+  $('ra-file').value='';renderImportFileState();msg.textContent=summary+' Importados: '+fmt(r?.new)+' novos; '+fmt(r?.updated)+' atualizados.';if(p.conflicts.length)msg.textContent+=' Revisar registros: '+p.conflicts.join(', ');if(refreshFailed)msg.textContent+=' Atualize a carteira antes de distribuir.';
+  const data={total:p.total,eligible:p.eligible,unique:p.rows.length,conflicts:p.conflicts.slice(),incomplete:p.incomplete,newCount:r?.new,updatedCount:r?.updated,fileName:file.name,at:Date.now(),refreshFailed,conversion:p.conversion};
+  const imported=Number.isSafeInteger(r?.new)&&Number.isSafeInteger(r?.updated)?r.new+r.updated:null;
+  const cv=p.conversion,warning=refreshFailed||p.incomplete||p.conflicts.length>0||imported!==p.rows.length||!!(cv?.ambiguous||cv?.invalid||cv?.noSector||cv?.noDeadline||cv?.statusUncertain||cv?.dayMismatch);
+  const detail=()=>{if(live())raImportSummary(data);};
+  terminal=true;if(progress)progress.finish({kind:warning?'warning':'success',refreshIssue:refreshFailed,message:refreshFailed?'Gravação confirmada no banco. Atualize a carteira e os indicadores antes de distribuir.':warning?'Gravação confirmada no banco. Confira as ressalvas no resumo da importação.':'Dados gravados e carteira atualizada. Confira o resultado desta importação.',metrics:[['Protocolos gravados',imported],['Novos protocolos',r?.new],['Protocolos atualizados',r?.updated],['Conflitos de origem',p.conflicts.length]],details:detail});else detail();
+ }catch(e){
+  if(!live())return;terminal=true;
+  if(committed){msg.textContent='Gravação confirmada no banco. Atualize a carteira. '+String(e?.message||e);progress?.finish({kind:'warning',refreshIssue:true,message:msg.textContent});}
+  else{msg.textContent=String(e?.message||e);progress?.finish({kind:'error',message:submitted?'Não foi possível confirmar a gravação. Consulte o histórico antes de tentar novamente. '+msg.textContent:'Importação não realizada. '+msg.textContent});}
+ }finally{if(!terminal)progress?.dispose();if(epoch===state.epoch){state.busy=false;renderImportFileState();}await window.sriHourly.release('reanalise');center?.end('reanalise');}
+}
 function raNotice(message,kind='info'){
  const el=$('ra-message');if(!el)return;
  el.textContent=message;el.className=message?'ra-notice ra-notice-'+kind:'';
@@ -195,7 +232,7 @@ async function refresh(){
   await qfLoad(state.rows);if(e!==state.epoch)return;
   state.selected=new Set([...state.selected].filter(id=>state.rows.some(r=>r.protocol===id&&isPending(r))));
   state.lastUpdated=Date.now();render();window.sriRefreshImportTicker?.();
-  if(!own())raNotice('Atualizado em '+dateFmt(state.lastUpdated));
+  if(!own())raNotice('Atualizado em '+dateFmt(state.lastUpdated));return true;
  }finally{if(e===state.epoch){state.refreshing=false;updateRefreshButton()}}
 }
 function status(row){return isTreated(row)?'Tratado':isClosed(row)?'Concluído no SIGO':needsReview(row)?'A conferir':row.assigned_to?'Distribuído':'Não distribuído'}
@@ -1110,7 +1147,7 @@ function importHistory(){
  root.onclick=e=>{const b=e.target.closest('[data-ra-delete-history]');if(b&&!b.disabled)deleteOldImport(b.dataset.raDeleteHistory);};
 }
 function render(){if($('ra-title'))$('ra-title').textContent=own()?'Minha carteira — SAC Reanálise':'Distribuição SAC Reanálise';dashboard();renderControls();renderTable();importHistory();}
-window.sriReanaliseRefreshHistorical=async()=>{if(state.profile&&!state.refreshing)await refresh();};
+window.sriReanaliseRefreshHistorical=async()=>{if(state.profile&&!state.refreshing)return await refresh();return false;};
 window.sriReanaliseReset=clear;
 window.sriReanaliseAfterAuth=async(verified=null)=>{clear();const epoch=state.epoch;const c=await window.sriGetSupabaseClient();let profile=null;
  const identity=window.sriLocalIdentity;

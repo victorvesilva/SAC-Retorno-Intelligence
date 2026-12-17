@@ -75,7 +75,7 @@ function classify(rows,catalog){
  if(!rows.some(r=>!r.excluded))throw Error('Nenhum protocolo com número de registro identificável. Confira a origem.');
  return {rows,unique,protocols:groups.size,conflicts,duplicates,recovered};
 }
-async function parse(file,zip,values,catalog){
+async function parse(file,zip,values,catalog,onProgress=()=>{}){
  if(!file||!(/\.xlsx$/i.test(file.name))||!file.size||file.size>50*1024*1024)throw Error('Selecione um arquivo XLSX de até 50 MB.');
  if(!zip||!values||!catalog?.length)throw Error('Leitor Excel ou catálogo indisponível. Atualize a página.');
  const read=await zip(file),book=await read('xl/workbook.xml')||'';
@@ -96,7 +96,7 @@ async function parse(file,zip,values,catalog){
   }
   if(rows.length>=50000)throw Error('Limite de 50.000 linhas por base histórica em homologação.');
   rows.push({line:Number(attributes(m[1]).r)||index,v});
-  if(rows.length%2000===0)await new Promise(done=>setTimeout(done,0));
+  if(rows.length%2000===0){onProgress(rows.length);await new Promise(done=>setTimeout(done,0));}
  }
  if(!rows.length)throw Error('A aba BASE ATUAL está vazia ou sem registros.');
  return {...classify(rows,catalog),name:file.name};
@@ -233,31 +233,44 @@ async function processFile(confirming){
  const ic=root.sriImportCenter,token=epoch;
  if(!file||!owner||identity()!==owner||loading||revision===null||!ic.begin('reanalise'))return;
  const live=()=>token===epoch&&owner&&identity()===owner&&$('rah-panel');
+ let progress,submitted=false,committed=false,terminal=false;
  try{
   if(!confirming){
+   progress=root.sriRaProgress?.start('Importação histórica',file.name);
+   progress?.phase(0,'Consultando a referência histórica e lendo a planilha…');
    $('rah-note').textContent='Conferindo a estrutura, as datas e as TAGs…';
    draft=null;await readSaved(token);if(!live())return;
-   const data=await parse(file,root.distZipRead,root.sriReanaliseCore?.cellValues,root.sriRaReasons?.catalog);
+   const data=await parse(file,root.distZipRead,root.sriReanaliseCore?.cellValues,root.sriRaReasons?.catalog,count=>{if(live())progress?.phase(0,n(count)+' linhas históricas verificadas…');});
    if(!live())return;
-   draft=data;render();$('rah-note').textContent='Prévia pronta. Confira os protocolos antes de confirmar.';
-   $('rah-view').scrollIntoView({block:'start'});
-   return;
+   progress?.phase(1,n(data.unique.length)+' protocolos identificados. Prévia pronta para conferência.');
+   progress?.dispose();draft=data;render();$('rah-note').textContent='Prévia pronta. Confira os protocolos antes de confirmar.';
+   $('rah-view').scrollIntoView({block:'start'});return;
   }
   if(!draft)return;
   const combined=classify([...(saved?.rows||[]).map(r=>({line:r.line,v:r.v})),...draft.rows.map(r=>({line:r.line,v:r.v}))],root.sriRaReasons.catalog);
   const compare=ic.compare(draft.unique,saved?.unique||[],'id');
   const ok=await ic.confirmPreview('reanalise',{...compare,files:draft.name,description:'Carga histórica complementar. Registros operacionais e tratativas existentes são preservados. Protocolos históricos únicos previstos: '+n(combined.unique.length)+'.',warning:'Todos os protocolos identificáveis serão incluídos. Divergências e dados ausentes ficam sinalizados para conferência; registros sem situação confirmada não serão distribuídos até validação. Repetições idênticas são ignoradas.'});
   if(!ok||!live())return;
+  progress=root.sriRaProgress?.start('Importação histórica',draft.name);
+  progress?.phase(2,'Gravando '+n(draft.rows.length)+' versões de origem e consolidando os protocolos…');submitted=true;
   const result=await call('ingest',{p_filename:draft.name,p_rows:draft.rows.map(r=>({line:r.line,v:r.v})),p_revision:revision});
+  committed=true;if(!live())return;
+  const issues=draft.rows.filter(r=>r.issues.length).length;
+  progress?.phase(3,'Gravação confirmada. Atualizando carteira, indicadores e histórico…');
+  draft=null;file=null;revision=null;select(null);
+  let refreshed=true;try{refreshed=(await root.sriReanaliseRefreshHistorical?.())===true;}catch(e){refreshed=false;}
   if(!live())return;
-  draft=null;file=null;revision=null;
-  select(null);
-  let refreshed=true;try{await root.sriReanaliseRefreshHistorical?.();}catch(e){refreshed=false;}
+  let readFailed=false;
+  try{await readSaved(token);if(!live())return;render();shortcut();}
+  catch(e){readFailed=true;if(live())$('rah-note').textContent='Carga confirmada no banco. Atualize a consulta para visualizar os dados. '+e.message;}
   if(!live())return;
-  try{await readSaved(token);if(!live())return;render();shortcut();const i=result.integration;const detail=i?' Integração da carteira: '+n(i.new)+' novos protocolos, '+n(i.enriched)+' complementados, '+n(i.preserved)+' preservados; '+n(i.conflicts)+' conflitos importados, '+n(i.invalid)+' registros sem identificação válida e '+n(i.review)+' registros aguardando confirmação da situação. '+n(i.without_treatment_date)+' tratativas sem data informada.':'';$('rah-note').textContent=(result.already_imported?'Arquivo já importado. Nenhum registro duplicado.':'Importação histórica concluída. '+n(result.inserted)+' novas versões salvas e '+n(result.submitted-result.inserted)+' repetições ignoradas.')+detail+(refreshed?'':' Atualize a carteira para visualizar a integração.');}
-  catch(e){if(live())$('rah-note').textContent='Carga confirmada no banco. Atualize a consulta para visualizar os dados. '+e.message;}
- }catch(e){if(live())$('rah-note').textContent='Importação não realizada. '+e.message;}
- finally{ic.end('reanalise');if(current(token))$('rah-read').disabled=!file||revision===null;}
+  const i=result.integration;
+  const detail=i?' Integração da carteira: '+n(i.new)+' novos protocolos, '+n(i.enriched)+' complementados, '+n(i.preserved)+' preservados; '+n(i.conflicts)+' conflitos importados, '+n(i.invalid)+' registros sem identificação válida e '+n(i.review)+' registros aguardando confirmação da situação. '+n(i.without_treatment_date)+' tratativas sem data informada.':'';
+  if(!readFailed)$('rah-note').textContent=(result.already_imported?'Arquivo já importado. Nenhum registro duplicado.':'Importação histórica concluída. '+n(result.inserted)+' novas versões salvas e '+n(result.submitted-result.inserted)+' repetições ignoradas.')+detail+(refreshed?'':' Atualize a carteira para visualizar a integração.');
+  const refreshIssue=!refreshed||readFailed,warning=refreshIssue||issues>0||!i||!!(i.conflicts||i.invalid||i.review||i.without_treatment_date);
+  terminal=true;progress?.finish({kind:warning?'warning':'success',refreshIssue,message:refreshIssue?'Gravação confirmada no banco. Atualize a carteira ou a consulta histórica para visualizar os dados.':result.already_imported?'Arquivo já importado. Nenhum registro duplicado; a consolidação foi conferida.':warning?'Gravação confirmada no banco. Os protocolos foram incluídos; consulte as ressalvas da base histórica.':'Dados gravados e carteira e consulta histórica atualizadas.',metrics:[['Versões novas salvas',result.inserted],['Novos protocolos',i?.new],['Protocolos complementados',i?.enriched],['Protocolos no histórico',i?.eligible],['Conflitos sinalizados',i?.conflicts],['A conferir',i?.review]],details:()=>{if(live())$('rah-view')?.scrollIntoView({block:'start'});}});
+ }catch(e){if(live()){terminal=true;const message=String(e?.message||e);if(committed){$('rah-note').textContent='Carga confirmada no banco. Atualize a consulta. '+message;progress?.finish({kind:'warning',refreshIssue:true,message:$('rah-note').textContent});}else{$('rah-note').textContent=(submitted?'Não foi possível confirmar a gravação. Consulte o histórico antes de tentar novamente. ':'Importação não realizada. ')+message;progress?.finish({kind:'error',message:$('rah-note').textContent});}}}
+ finally{if(!terminal)progress?.dispose();ic.end('reanalise');if(current(token))$('rah-read').disabled=!file||revision===null;}
 }
 function issuesCSV(rows){
  const safe=s=>'"'+String(s).replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g,'""')+'"';
