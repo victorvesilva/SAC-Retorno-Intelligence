@@ -499,6 +499,7 @@ function managementIds(rows,history,maxDay,key){
 
 function raDashCards(rows,day,history=false,performanceDay=day,maxDay=dayKey(Date.now())){
  const names=new Map(state.candidates.map(o=>[String(o.id),o.full_name]));
+ for(const r of rows)if(r.history_treatment&&r.treated_by)names.set(String(r.treated_by),r.historical.auditor_name);
  const label=k=>names.get(k)||'Operador não identificado ('+k+')';
  const open=raDashGroup(rows,'daily-open',day),prod=raDashGroup(rows,'daily-productivity',day),logins=raDashGroup(rows,'login',day),results=raDashGroup(rows,'daily-result',day),ops=raDashGroup(rows,'daily-operator',performanceDay);
  const total=a=>a.reduce((acc,g)=>acc+g.total,0);
@@ -519,7 +520,10 @@ function raDashCards(rows,day,history=false,performanceDay=day,maxDay=dayKey(Dat
  const reasonTotal=reasonRows.reduce((n,g)=>n+g[1],0);
  const reasonCard=history?'':wrap('Improcedências por motivo','Carteira atual · motivos padronizados; justificativas antigas preservadas separadamente.',raDashTable(['Motivo','Quantidade','% das improcedências','Consulta'],reasonRows.map(([k,n])=>[esc(window.sriRaReasons.get(k)?k+' - '+window.sriRaReasons.get(k).name:'Histórico sem motivo padronizado'),fmt(n),reasonTotal?(n*100/reasonTotal).toFixed(1).replace('.',',')+'%':'—',raDashLink('reason',k,'Ver protocolos')])),true);
  const management=window.sriRaManagement?wrap('Evolução de improcedências por gerência','Data de abertura · login SIGO vinculado ao Quadro Funcional do mês da tratativa.',managementCard(rows,history,maxDay),true):'';
- return openCard+prodCard+management+loginCard+reasonCard+resultCard+opCard;
+ const historical=new Map();
+ for(const r of rows.filter(r=>r.history_treatment)){const k=window.sriRaHistoryMerge.operatorKey(r),g=historical.get(k)||{name:window.sriRaHistoryMerge.operatorLabel(r),proc:0,improc:0,undated:0};g[r.outcome==='Procedente'?'proc':'improc']++;if(!r.treated_at)g.undated++;historical.set(k,g);}
+ const auditCard=history?'':wrap('Tratativas históricas por operador','Classificações consolidadas, incluindo tratativas sem data. Não representam distribuição operacional. Nomes divergentes ficam a conferir.',raDashTable(['Operador','Procedentes','Improcedentes','Total','Sem data da tratativa'],[...historical.values()].sort((a,b)=>(b.proc+b.improc)-(a.proc+a.improc)).map(g=>[esc(g.name),fmt(g.proc),fmt(g.improc),fmt(g.proc+g.improc),fmt(g.undated)])),true);
+ return openCard+prodCard+auditCard+management+loginCard+reasonCard+resultCard+opCard;
 }
 function raDashExport(kind,rows,day,history=false){
  if(!canManage()||typeof window.v195MakeXlsx!=='function')return;
@@ -735,7 +739,7 @@ function dashboard(){
   state.page=0;window.switchTab('v20-reanalise');renderControls();renderTable();
  };
 }
-function filterValues(key,row){if(key==='Criticidade')return critical(row);if(key==='Situação')return status(row);if(key==='Operador atribuído')return state.candidates.find(x=>x.id===row.assigned_to)?.full_name||'Não distribuído';return String(row.source[key]||'');}
+function filterValues(key,row){if(key==='Criticidade')return critical(row);if(key==='Situação')return status(row);if(key==='Auditor da tratativa histórica')return window.sriRaHistoryMerge.operatorLabel(row)||'—';if(key==='Operador atribuído')return state.candidates.find(x=>x.id===row.assigned_to)?.full_name||'Não distribuído';return String(row.source[key]||'');}
 function matches(r){if(state.chartDrill&&!state.chartDrill.test(r))return false;if(state.query&&!norm(allFields.map(k=>r.source[k]).join(' ')).includes(norm(state.query)))return false;return Object.entries(state.filters).every(([k,v])=>!v||(k==='Situação'&&v==='Pendente'?(isPending(r)):k==='Situação'&&v==='Vencido'?(isPending(r)&&r.deadline_at&&Date.parse(r.deadline_at)<Date.now()):k==='Situação'&&v==='Distribuído'?!!r.assigned_to:k==='Situação'&&v==='Concluído no SIGO'?isClosed(r):k==='Situação'&&v==='A conferir'?needsReview(r):k==='Situação'&&['Procedente','Improcedente'].includes(v)?r.outcome===v:filterValues(k,r)===v))}
 function filterMarkup(key){
  const options=key==='Situação'?['Pendente','Não distribuído','Distribuído','Tratado','Concluído no SIGO','A conferir','Procedente','Improcedente','Vencido']:
@@ -751,7 +755,7 @@ function filterSummary(){
 function renderControls(){
  const root=$('ra-controls');if(!root)return;
  const quick=['Situação','Operadora','UF','Criticidade'];
- const full=[...fields,...(canManage()?extra:[]),'Criticidade','Situação',...(canManage()?['Operador atribuído']:[])];
+ const full=[...fields,...(canManage()?extra:[]),'Criticidade','Situação',...(canManage()?['Operador atribuído','Auditor da tratativa histórica']:[])];
  const additional=full.filter(x=>!quick.includes(x));
  root.innerHTML=(state.chartDrill?'<div class="v20-notice ra-drill-notice">Gráfico selecionado: <b>'+esc(state.chartDrill.label)+'</b> <button type="button" class="dist-btn" id="ra-drill-clear">Remover filtro do gráfico</button></div>':'')+'<div class="ra-panel-heading"><div><h3>'+(own()?'Filtros da minha carteira':'Protocolos disponíveis')+'</h3><p>'+(own()?'Localize protocolos e acompanhe as suas tratativas.':'Filtre pela base de origem, selecione os registros e defina os responsáveis.')+'</p></div>'+
   '<div class="ra-panel-actions"><button class="dist-btn" id="ra-clear" type="button">Limpar filtros</button>'+
@@ -787,8 +791,8 @@ function renderControls(){
  if(canManage()){
   $('ra-export').onclick=()=>{
    try{
-    const cols=[...fields,'Operador atribuído','Criticidade','Tempo decorrido','Situação','Resultado','Área','Data tratativa'];
-    const matrix=[cols,...state.rows.filter(matches).map(r=>[...fields.map(k=>r.source[k]),filterValues('Operador atribuído',r),critical(r),mins(r),status(r),r.outcome||'',r.area_code||'',dateFmt(r.treated_at)])];
+    const cols=[...fields,'Operador atribuído','Auditor da tratativa histórica','Criticidade','Tempo decorrido','Situação','Resultado','Área','Data tratativa'];
+    const matrix=[cols,...state.rows.filter(matches).map(r=>[...fields.map(k=>r.source[k]),filterValues('Operador atribuído',r),filterValues('Auditor da tratativa histórica',r),critical(r),mins(r),status(r),r.outcome||'',r.area_code||'',dateFmt(r.treated_at)])];
     if(typeof v195MakeXlsx!=='function')throw Error('Exportador XLSX indisponível.');
     v195MakeXlsx([['REANALISE',matrix]],'SAC_REANALISE_'+dayKey(Date.now())+'.xlsx');
    }catch(err){reportError(err)}
@@ -873,7 +877,7 @@ function renderTable(){
    '<table class="v20-table"><thead><tr>'+
    (mg?'<th><input type="checkbox" id="ra-check-page" aria-label="Selecionar todos os protocolos da página"></th>':'')+
    columns.map(x=>'<th>'+esc(x)+'</th>').join('')+
-   (mg?'<th>Operador</th>':'')+
+   (mg?'<th>Operador atribuído</th><th>Auditor da tratativa histórica</th>':'')+
    '<th>Criticidade</th>'+
    (full?'<th>Tempo</th>':'')+
    '<th>Situação</th>'+
@@ -887,7 +891,7 @@ function renderTable(){
       if(key==='Assunto'&&!full)return '<td class="ra-subject">'+esc(val)+'<small>'+esc(sourceDisplay(r,'SubAssunto'))+'</small></td>';
       return '<td title="'+esc(val)+'">'+esc(val)+'</td>';
     }).join('')+
-    (mg?'<td>'+esc(filterValues('Operador atribuído',r))+'</td>':'')+
+    (mg?'<td>'+esc(filterValues('Operador atribuído',r))+'</td><td>'+esc(filterValues('Auditor da tratativa histórica',r))+'</td>':'')+
     '<td>'+critHTML(r)+(full?'':'<small style="display:block;margin-top:4px;color:#7a90aa">'+esc(mins(r))+'</small>')+'</td>'+
     (full?'<td>'+esc(mins(r))+'</td>':'')+
     '<td>'+raStatusBadge(r)+'</td>'+
@@ -1021,7 +1025,7 @@ function openModal(id){
  const treatment=editable?'<section class="ra-modal-section ra-treatment-section"><div class="ra-section-label"><span>02</span><div><h3>Registro da tratativa</h3><p>Preencha os campos obrigatórios para concluir.</p></div></div><form id="ra-form"><div class="ra-field"><label for="ra-login">Login SIGO que realizou a abertura <span aria-hidden="true">*</span></label><input id="ra-login" required maxlength="100" placeholder="Informe o login SIGO" autocomplete="off"></div><fieldset class="ra-outcome-group"><legend>Resultado da análise *</legend><div class="ra-outcome-grid"><label class="ra-outcome-option ra-outcome-proc"><input type="radio" name="ra-outcome-choice" value="Procedente" required><span class="ra-outcome-symbol" aria-hidden="true">✓</span><span><strong>Procedente</strong><small>Indique a área responsável</small></span></label><label class="ra-outcome-option ra-outcome-improc"><input type="radio" name="ra-outcome-choice" value="Improcedente" required><span class="ra-outcome-symbol" aria-hidden="true">×</span><span><strong>Improcedente</strong><small>Selecione o motivo</small></span></label></div></fieldset><div id="ra-condition" class="ra-condition"></div><div id="ra-form-msg" class="ra-form-message" role="alert"></div></form></section>':
  '<section class="ra-modal-section ra-result-section"><div class="ra-section-label"><span>02</span><div><h3>Resultado da análise</h3><p>'+ (row.history_treatment?'Tratativa histórica importada':isTreated(row)?'Tratativa registrada no Intelligence':'Protocolo disponível apenas para consulta')+'</p></div></div>'+
  '<div class="ra-result-banner '+(row.outcome==='Procedente'?'ra-result-proc':row.outcome==='Improcedente'?'ra-result-improc':'')+'"><span aria-hidden="true">'+(isTreated(row)?'✓':'i')+'</span><div><small>Resultado registrado</small><strong>'+esc(result)+'</strong></div><small>'+esc(row.history_treatment&&!row.historical?.treatment_precise?(row.treated_at?dayKey(row.treated_at).split('-').reverse().join('/'):'Data da tratativa não informada'):raModalDate(row.treated_at))+'</small></div>'+
- '<dl class="ra-detail-grid ra-result-data">'+(row.history_treatment?'<div><dt>Auditor informado no histórico</dt><dd>'+esc(row.historical?.auditor||'—')+'</dd></div>':'')+'<div><dt>Login SIGO de abertura</dt><dd>'+esc(row.origin_login||'—')+'</dd></div><div><dt>Área responsável</dt><dd>'+esc(state.areas.find(a=>a.code===row.area_code)?.name||row.area_code||row.historical?.sent_area||'—')+'</dd></div>'+(row.outcome==='Improcedente'?'<div class="ra-detail-wide"><dt>Motivo da improcedência</dt><dd>'+esc(row.reason_code?row.reason_code+' - '+window.sriRaReasons.label(row):(row.historical?.reason_text||'Histórico sem motivo padronizado'))+'</dd></div>':'')+'<div class="ra-detail-wide"><dt>Observação / justificativa</dt><dd>'+esc(window.sriRaReasons.observation(row)||'—')+'</dd></div></dl></section>';
+ '<dl class="ra-detail-grid ra-result-data">'+(row.history_treatment?'<div><dt>Auditor informado no histórico</dt><dd>'+esc(row.historical?.auditor_conflict?'Divergente entre versões':row.historical?.auditor||'—')+'</dd></div><div><dt>Operador vinculado</dt><dd>'+esc(window.sriRaHistoryMerge.operatorLabel(row))+'</dd></div>':'')+'<div><dt>Login SIGO de abertura</dt><dd>'+esc(row.origin_login||'—')+'</dd></div><div><dt>Área responsável</dt><dd>'+esc(state.areas.find(a=>a.code===row.area_code)?.name||row.area_code||row.historical?.sent_area||'—')+'</dd></div>'+(row.outcome==='Improcedente'?'<div class="ra-detail-wide"><dt>Motivo da improcedência</dt><dd>'+esc(row.reason_code?row.reason_code+' - '+window.sriRaReasons.label(row):(row.historical?.reason_text||'Histórico sem motivo padronizado'))+'</dd></div>':'')+'<div class="ra-detail-wide"><dt>Observação / justificativa</dt><dd>'+esc(window.sriRaReasons.observation(row)||'—')+'</dd></div></dl></section>';
  d.innerHTML='<header class="ra-modern-head"><div><span class="ra-modal-eyebrow">SAC REANÁLISE · '+esc(title.toUpperCase())+'</span><h2 id="ra-modal-title">Protocolo '+esc(row.protocol)+'</h2><div class="ra-modal-badges">'+critHTML(row)+raStatusBadge(row)+'<span class="ra-modal-time">'+esc(mins(row)==='—'?'Tempo não informado':mins(row)+' desde a abertura'+(isTreated(row)?' até a tratativa':''))+'</span></div></div><button type="button" class="ra-modal-close" id="ra-close" aria-label="Fechar modal">×</button></header>'+
  '<div class="ra-modal-body">'+overview+treatment+'<details class="ra-modal-section ra-history"><summary><span class="ra-section-label"><span>03</span><span><strong>Histórico de movimentações</strong><small>Acompanhe os eventos deste protocolo</small></span></span><span aria-hidden="true" class="ra-history-arrow">⌄</span></summary><div id="ra-event-list" role="status" class="ra-timeline">Carregando histórico…</div></details></div>'+
  '<footer class="ra-modern-footer"><span>'+ (editable?'* Campos obrigatórios':'Modo consulta · sem edição')+'</span><div><button type="button" class="dist-btn" id="ra-cancel">'+(editable?'Cancelar':'Fechar')+'</button>'+(editable?'<button type="submit" form="ra-form" class="dist-btn primary" id="ra-save">Concluir tratativa</button>':'')+'</div></footer>';
