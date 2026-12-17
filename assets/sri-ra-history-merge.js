@@ -13,7 +13,7 @@ const treated=r=>!!r?.treated_at||classified(r?.outcome)||classified(r?.historic
 const closed=r=>String(r?.source?.['Status Fechamento']||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase().startsWith('CONCLUIDO')||!!r?.source?.['Data Conclusão'];
 const review=r=>!!r?.historical?.needs_review&&!r.last_import_id&&!treated(r)&&!closed(r);
 const pending=r=>!treated(r)&&!closed(r)&&!review(r);
-const preciseOpening=r=>!r?.historical||!!r.last_import_id||r.historical.opening_precise===true;
+const preciseOpening=r=>!!r?.opened_at&&(!r.historical||!!r.last_import_id||r.historical.opening_precise===true);
 const preciseTreatment=r=>!!r?.treated_at&&(!r.history_treatment||r.historical?.treatment_precise===true);
 const durationKnown=r=>!treated(r)||!!r.treated_at&&(r.treated_age_seconds!=null||preciseOpening(r)&&preciseTreatment(r));
 const operatorLabel=r=>r?.history_treatment?(r.historical?.auditor_name||"Operador não encontrado"):null;

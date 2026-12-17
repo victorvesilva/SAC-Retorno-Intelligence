@@ -35,11 +35,11 @@ function classify(rows,catalog){
  const reasons=new Map(catalog.map(r=>[norm(r.name),r]));
  const groups=new Map();
  for(const r of rows){
-  const v=r.v;r.id=v[0];r.date=day(v[6]);r.status=norm(v[16]);r.tag='';r.issues=[];r.excluded=false;r.conflict=false;r.duplicate=false;r.reconciled=false;
+  const v=r.v;r.id=v[0];r.date=day(v[6])||day(v[7]);r.status=norm(v[16]);r.tag='';r.issues=[];r.excluded=false;r.conflict=false;r.duplicate=false;r.reconciled=false;
   if(!/^\d{1,40}$/.test(r.id)){r.issues.push('Registro inválido ou ausente');r.excluded=true;}
   else{if(!groups.has(r.id))groups.set(r.id,[]);groups.get(r.id).push(r);}
-  if(!/^REANALISE DE SAC( NDI| PPO)?$/.test(norm(v[3]||v[4]))){r.issues.push('Origem diferente de SAC Reanálise');r.excluded=true;}
-  if(!r.date){r.issues.push('Abertura inválida ou ausente (G)');r.excluded=true;}
+  if(!/^REANALISE DE SAC( NDI| PPO)?$/.test(norm(v[3]||v[4])))r.issues.push('Origem diferente de SAC Reanálise');
+  if(!day(v[6]))r.issues.push('Abertura inválida ou ausente (G)'+(r.date?'; utilizada H':'; data não informada'));
   if(v[7]&&(!day(v[7])||day(v[7])!==r.date))r.issues.push('Conferir abertura (G e H)');
   if(v[20]&&!day(v[20]))r.issues.push('Data da tratativa inválida (U)');
   if(r.status==='IMPROCEDENTE'){
@@ -55,9 +55,10 @@ function classify(rows,catalog){
  let conflicts=0,duplicates=0,recovered=0;
  for(const group of groups.values()){
   if(group.length<2)continue;
+  const preferred=group.slice().sort((a,b)=>Number(!!b.date)-Number(!!a.date)||Number(/^REANALISE DE SAC( NDI| PPO)?$/.test(norm(b.v[3]||b.v[4])))-Number(/^REANALISE DE SAC( NDI| PPO)?$/.test(norm(a.v[3]||a.v[4]))))[0];
   const first=JSON.stringify(group[0].v);
   if(group.some(r=>JSON.stringify(r.v)!==first)){
-   const valid=group.find(r=>!r.excluded),consistent=group.every(r=>r.status===group[0].status)&&['PROCEDENTE','IMPROCEDENTE'].includes(group[0].status);
+   const valid=preferred,consistent=group.every(r=>r.status===group[0].status)&&['PROCEDENTE','IMPROCEDENTE'].includes(group[0].status);
    if(consistent&&valid){
     recovered++;valid.reconciled=true;valid.issues.unshift('Classificação consistente; versões preservadas');
     if(new Set(group.map(r=>norm(r.v[14])).filter(Boolean)).size>1)valid.issues.unshift('Auditores divergentes: operador a conferir');
@@ -66,11 +67,12 @@ function classify(rows,catalog){
     continue;
    }
    conflicts++;
-   for(const r of group){r.conflict=true;r.issues.unshift('Protocolo com versões diferentes');}
+   for(const r of group){r.conflict=true;r.issues.unshift('Protocolo com versões diferentes; importado para conferência');if(r!==preferred)r.duplicate=true;}
+   preferred.status='';preferred.tag='';
   }else for(const r of group.slice(1)){r.duplicate=true;r.issues.unshift('Repetição idêntica');duplicates++;}
  }
- const unique=rows.filter(r=>!r.excluded&&!r.conflict&&!r.duplicate);
- if(!rows.some(r=>!r.excluded))throw Error('Nenhum registro elegível de SAC Reanálise. Confira a origem.');
+ const unique=rows.filter(r=>!r.excluded&&!r.duplicate);
+ if(!rows.some(r=>!r.excluded))throw Error('Nenhum protocolo com número de registro identificável. Confira a origem.');
  return {rows,unique,protocols:groups.size,conflicts,duplicates,recovered};
 }
 async function parse(file,zip,values,catalog){
@@ -244,7 +246,7 @@ async function processFile(confirming){
   if(!draft)return;
   const combined=classify([...(saved?.rows||[]).map(r=>({line:r.line,v:r.v})),...draft.rows.map(r=>({line:r.line,v:r.v}))],root.sriRaReasons.catalog);
   const compare=ic.compare(draft.unique,saved?.unique||[],'id');
-  const ok=await ic.confirmPreview('reanalise',{...compare,files:draft.name,description:'Carga histórica complementar. Registros operacionais e tratativas existentes são preservados. Protocolos históricos únicos previstos: '+n(combined.unique.length)+'.',warning:'Versões divergentes ficam para conferência; registros sem situação confirmada não serão distribuídos até validação por uma extração diária. Repetições idênticas são ignoradas.'});
+  const ok=await ic.confirmPreview('reanalise',{...compare,files:draft.name,description:'Carga histórica complementar. Registros operacionais e tratativas existentes são preservados. Protocolos históricos únicos previstos: '+n(combined.unique.length)+'.',warning:'Todos os protocolos identificáveis serão incluídos. Divergências e dados ausentes ficam sinalizados para conferência; registros sem situação confirmada não serão distribuídos até validação. Repetições idênticas são ignoradas.'});
   if(!ok||!live())return;
   const result=await call('ingest',{p_filename:draft.name,p_rows:draft.rows.map(r=>({line:r.line,v:r.v})),p_revision:revision});
   if(!live())return;
@@ -252,7 +254,7 @@ async function processFile(confirming){
   select(null);
   let refreshed=true;try{await root.sriReanaliseRefreshHistorical?.();}catch(e){refreshed=false;}
   if(!live())return;
-  try{await readSaved(token);if(!live())return;render();shortcut();const i=result.integration;const detail=i?' Integração da carteira: '+n(i.new)+' novos protocolos, '+n(i.enriched)+' complementados, '+n(i.preserved)+' preservados; '+n(i.conflicts)+' conflitos, '+n(i.invalid)+' inválidos e '+n(i.review)+' registros aguardando confirmação da situação. '+n(i.without_treatment_date)+' tratativas sem data informada.':'';$('rah-note').textContent=(result.already_imported?'Arquivo já importado. Nenhum registro duplicado.':'Importação histórica concluída. '+n(result.inserted)+' novas versões salvas e '+n(result.submitted-result.inserted)+' repetições ignoradas.')+detail+(refreshed?'':' Atualize a carteira para visualizar a integração.');}
+  try{await readSaved(token);if(!live())return;render();shortcut();const i=result.integration;const detail=i?' Integração da carteira: '+n(i.new)+' novos protocolos, '+n(i.enriched)+' complementados, '+n(i.preserved)+' preservados; '+n(i.conflicts)+' conflitos importados, '+n(i.invalid)+' registros sem identificação válida e '+n(i.review)+' registros aguardando confirmação da situação. '+n(i.without_treatment_date)+' tratativas sem data informada.':'';$('rah-note').textContent=(result.already_imported?'Arquivo já importado. Nenhum registro duplicado.':'Importação histórica concluída. '+n(result.inserted)+' novas versões salvas e '+n(result.submitted-result.inserted)+' repetições ignoradas.')+detail+(refreshed?'':' Atualize a carteira para visualizar a integração.');}
   catch(e){if(live())$('rah-note').textContent='Carga confirmada no banco. Atualize a consulta para visualizar os dados. '+e.message;}
  }catch(e){if(live())$('rah-note').textContent='Importação não realizada. '+e.message;}
  finally{ic.end('reanalise');if(current(token))$('rah-read').disabled=!file||revision===null;}
@@ -280,9 +282,9 @@ function render(){
  <p>${esc(data.name)}${draft?' · BASE ATUAL':''}${range}</p>
  ${kpis([[draft?'Linhas lidas':'Versões armazenadas',rows.length],['Protocolos distintos',protocols],['Consolidados',unique.length],['Linhas fora do consolidado',rows.length-unique.length]])}
  <div class="sri-ic-checklist"><strong>Conferência da base</strong>
- <ul><li>${n(recovered||0)} protocolos recuperados por classificação consistente; ${n(conflicts)} com conflito não resolvido ficaram fora do novo consolidado. Todas as versões estão disponíveis para revisão.</li>
- <li>${draft?n(duplicates)+' repetições idênticas no arquivo. ':''}${n(excluded)} linhas com origem ou registro inválido. Repetições idênticas são ignoradas na gravação.</li>
- <li>A abertura segue a coluna G. Divergências com H, datas ausentes de tratativa e TAGs pendentes ficam sinalizadas.</li>
+ <ul><li>${n(recovered||0)} protocolos recuperados por classificação consistente; ${n(conflicts)} com conflito não resolvido foram incluídos para conferência. Todas as versões estão disponíveis para revisão.</li>
+ <li>${draft?n(duplicates)+' repetições idênticas no arquivo. ':''}${n(excluded)} linhas sem identificação de protocolo válida. Repetições idênticas são ignoradas na gravação.</li>
+ <li>A abertura segue G ou H quando G estiver inválida. Datas ausentes, divergências e TAGs pendentes ficam sinalizadas sem excluir protocolos.</li>
  <li>O status vem de Q. Somente improcedências com motivo reconhecido em T recebem uma TAG. As demais mantêm o texto original.</li></ul></div>
  ${draft&&saved?'<p class="rah-warning">A carga será acumulada com a base existente. Versões com resultado consistente contam uma vez; divergências de resultado ou auditor ficam sinalizadas para revisão.</p>':''}
  <div class="rah-actions">
@@ -315,7 +317,7 @@ function render(){
  const inputs=['rah-scope','rah-query','rah-date','rah-status','rah-tag'].map($);
  function filter(){
   const [scope,query,date,status,tag]=inputs.map(el=>el.value),term=norm(query);
-  const sample=scope==='unique'?unique:scope==='alerts'?alerts:scope==='outside'?rows.filter(r=>r.duplicate||r.conflict||r.excluded):scope==='conflicts'?rows.filter(r=>r.conflict):rows;
+  const sample=scope==='unique'?unique:scope==='alerts'?alerts:scope==='outside'?rows.filter(r=>r.duplicate||r.excluded):scope==='conflicts'?rows.filter(r=>r.conflict):rows;
   chosen=sample.filter(r=>
    (!term||norm(r.id+' '+r.v[14]).includes(term))&&(!date||date===r.date)&&
    (!status||(status==='other'?!['PROCEDENTE','IMPROCEDENTE'].includes(r.status):r.status===status))&&
@@ -329,7 +331,7 @@ function render(){
   $('rah-page').textContent='Página '+n(page+1)+' de '+n(count);
   $('rah-prev').disabled=!page;$('rah-next').disabled=page+1>=count;
   $('rah-table').innerHTML=chosen.length?'<table><thead><tr><th>Linha</th><th>Protocolo</th><th>Abertura</th><th>Auditor</th><th>Status</th><th>TAG</th><th>Conferência</th></tr></thead><tbody>'+
-   chosen.slice(page*20,page*20+20).map((r,i)=>'<tr><td>'+esc(r.line)+'</td><td><button class="light-button" type="button" data-row="'+i+'" aria-expanded="false">'+esc(r.id||'Ver linha')+'</button></td><td>'+br(r.date)+'</td><td>'+esc(r.v[14]||'—')+'</td><td>'+esc(r.v[16]||'Sem status')+'</td><td>'+esc(r.tag?r.tag+' · '+r.v[19]:r.status==='IMPROCEDENTE'?'Pendente':'—')+'</td><td>'+esc(r.issues.join(' · ')||'OK')+'</td></tr>').join('')+'</tbody></table>':'<p>Nenhum registro encontrado com esses filtros.</p>';
+   chosen.slice(page*20,page*20+20).map((r,i)=>'<tr><td>'+esc(r.line)+'</td><td><button class="light-button" type="button" data-row="'+i+'" aria-expanded="false">'+esc(r.id||'Ver linha')+'</button></td><td>'+br(r.date)+'</td><td>'+esc(r.v[14]||'—')+'</td><td>'+esc(r.conflict&&!r.status?'A conferir':r.v[16]||'Sem status')+'</td><td>'+esc(r.tag?r.tag+' · '+r.v[19]:r.status==='IMPROCEDENTE'?'Pendente':'—')+'</td><td>'+esc(r.issues.join(' · ')||'OK')+'</td></tr>').join('')+'</tbody></table>':'<p>Nenhum registro encontrado com esses filtros.</p>';
  }
  $('rah-table').onclick=e=>{
   const btn=e.target.closest('button[data-row]');if(!btn)return;

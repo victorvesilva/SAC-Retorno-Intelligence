@@ -123,7 +123,7 @@ function mount(){
  if((active==='reanalise'&&!hasRA)||(active==='quadro'&&!hasQF)){active='retorno';if(modal)modal.close('cancel');}
  global.sriQuadroFuncionalMount?.();
  if(hasRA&&!global.sriRaHistorical&&!$('sri-rah-module')){
-  const js=node('script');js.id='sri-rah-module';js.src='/assets/sri-ra-historical.js?v=20261217-auditor-r1';
+  const js=node('script');js.id='sri-rah-module';js.src='/assets/sri-ra-historical.js?v=20261217-importacao-r2';
   js.onload=()=>mount();
   js.onerror=()=>{const msg=node('p','v20-muted','A importação histórica não carregou. Atualize a página para tentar novamente.');msg.role='alert';ra.append(msg);};
   document.head.append(js);

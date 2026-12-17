@@ -48,13 +48,24 @@ function chooseSeparator(text){
  if(!candidates[0].score)throw Error('Cabeçalho CSV do SIGO não reconhecido.');
  return candidates[0].sep;
 }
-function dateValue(value,{requireTime=false}={}){
+function dateValue(value,{requireTime=false,xlsx=false,date1904=false}={}){
  const s=trim(value);if(!s)return '';
+ if(xlsx&&/^\d+(?:\.\d+)?$/.test(s)){
+  const serial=Number(s),epoch=date1904?Date.UTC(1904,0,1):Date.UTC(1899,11,30);
+  if(!Number.isFinite(serial)||serial<(date1904?0:61)||serial>2958465)throw Error('Data Excel inválida');
+  // DT_SAC can legitimately be midnight (integer Excel serial).
+  return new Date(epoch+Math.round(serial*86400)*1000).toISOString().slice(0,19).replace('T',' ');
+ }
  let y,m,d,hh,mm,ss;
- let a=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
- if(a){[,d,m,y,hh,mm,ss]=a;}else{
+ // SIGO XLSX may expose US-style mm/dd/yy text; CSV retains its existing dd/mm/yyyy contract.
+ let a=xlsx?s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/):null;
+ if(a){[,m,d,y,hh,mm,ss]=a;y=String(2000+Number(y));}
+ else {
+ a=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+ if(a){[,d,m,y,hh,mm,ss]=a;if(xlsx&&+m>12&&+d<=12)[d,m]=[m,d];}else{
   a=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if(a){[,y,m,d,hh,mm,ss]=a;}else throw Error('Formato de data inválido');
+ }
  }
  if(requireTime&&hh==null)throw Error('Horário de abertura ausente');
  const [Y,M,D,H,I,S]=[+y,+m,+d,+(hh||0),+(mm||0),+(ss||0)];
@@ -65,7 +76,7 @@ function dateValue(value,{requireTime=false}={}){
 function dayNow(now){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
 function reference(filename,now){
  const current=dayNow(now);
- const m=String(filename).match(/(?:^|\D)(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})(\d{2})(?=\.csv$)/i);
+ const m=String(filename).match(/(?:^|\D)(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})(\d{2})(?=\.(?:csv|xlsx)$)/i);
  if(m){try{const day=dateValue(m[1]+'/'+m[2]+'/'+m[3]+' '+m[4]+':'+m[5]+':'+m[6],{requireTime:true}).slice(0,10);if(day<=current)return {day,origin:'nome da extração'};}catch{}}
  return {day:current,origin:'data do processamento'};
 }
@@ -95,15 +106,24 @@ async function parse(file,onProgress=()=>{},options={}){
  if(!file||!(/\.csv$/i.test(file.name))||!file.size||file.size>maxSize)throw Error('Selecione um CSV de até 50 MB.');
  const decoded=decode(await file.arrayBuffer()),text=decoded.text.replace(/^\uFEFF/,'');
  if(text.includes('\u0000'))throw Error('Codificação CSV não reconhecida.');
- const sep=chooseSeparator(text),ref=reference(file.name,options.now||new Date());
- const details={format:'CSV bruto',encoding:decoded.encoding,reference:ref.day,referenceLabel:dateLabel(ref.day),referenceOrigin:ref.origin,excluded:0,ambiguous:0,invalid:0,noSector:0,noDeadline:0,statusUncertain:0,dayMismatch:0,minutePrecision:0,duplicates:0,issueRows:[],motives:{}};
+ const sep=chooseSeparator(text);
+ return parseRecords(records(text,sep),file.name,onProgress,options,{format:'CSV bruto',encoding:decoded.encoding});
+}
+function isRawHeader(values){const set=new Set(values.map(norm));return required.every(k=>set.has(k));}
+async function parseXlsxRows(rows,filename,onProgress=()=>{},options={}){
+ return parseRecords(rows,filename,onProgress,{...options,xlsx:true},{format:'XLSX bruto',encoding:'Excel'});
+}
+async function parseRecords(recordsList,filename,onProgress,options,format){
+ const ref=reference(filename,options.now||new Date());
+ const details={...format,reference:ref.day,referenceLabel:dateLabel(ref.day),referenceOrigin:ref.origin,excluded:0,ambiguous:0,invalid:0,noSector:0,noDeadline:0,statusUncertain:0,dayMismatch:0,minutePrecision:0,duplicates:0,issueRows:[],motives:{}};
  const found=new Map(),conflicts=new Set(),invalidIds=new Set();let header=null,map=null,total=0,eligible=0,incomplete=false;
  const mark=(line,id,reason)=>{if(details.issueRows.length<50)details.issueRows.push({line,protocol:/^\d{1,40}$/.test(id)?id:'',reason});};
  const motiveCounts=new Map();
- for(const record of records(text,sep)){
+ for(const record of recordsList){
   const values=record.values;
   if(!values.some(v=>trim(v)))continue;
   if(!header){
+   if(options.xlsx&&!isRawHeader(values))continue; // Ignore SIGO title/blank rows above the header.
    header=values.map(norm);map=new Map();
    header.forEach((h,i)=>{if(h&&map.has(h)&&required.includes(h))throw Error('Coluna obrigatória duplicada: '+h+'.');if(h&&!map.has(h))map.set(h,i);});
    const missing=required.filter(k=>!map.has(k));if(missing.length)throw Error('Colunas ausentes no CSV bruto: '+missing.join(', ')+'.');
@@ -112,7 +132,7 @@ async function parse(file,onProgress=()=>{},options={}){
   total++;
   if(total>maxRows)throw Error('CSV excede o limite de 150.000 linhas. Solicite uma extração menor.');
   if(total%1000===0){onProgress(total);await new Promise(resolve=>setTimeout(resolve,0));}
-  if(values.length!==header.length){
+  if(!options.xlsx&&values.length!==header.length){
    if(values.length<=3&&incompleteText(values.join(' '))){incomplete=true;total--;continue;}
    throw Error('CSV inconsistente na linha '+record.line+': '+values.length+' campos para '+header.length+' colunas.');
   }
@@ -125,7 +145,8 @@ async function parse(file,onProgress=()=>{},options={}){
   eligible++;
   try{
    if(!/^\d{1,40}$/.test(id))throw Error('Nº do Registro inválido');
-   const openingDate=dateValue(get('DT REGISTRO ATENDIMENTO')),opening=dateValue(get('DT_SAC'),{requireTime:true}),deadline=dateValue(get('DT_LIMITE_CONCLUSAO')),closed=dateValue(get('DT_CONCLUSAO'));
+   const dateOptions={xlsx:!!options.xlsx,date1904:!!options.date1904};
+   const openingDate=dateValue(get('DT REGISTRO ATENDIMENTO'),dateOptions),opening=dateValue(get('DT_SAC'),{...dateOptions,requireTime:true}),deadline=dateValue(get('DT_LIMITE_CONCLUSAO'),dateOptions),closed=dateValue(get('DT_CONCLUSAO'),dateOptions);
    if(!openingDate||!opening)throw Error('Data ou hora de abertura ausente');
    const outcome=status(get('DS_STATUS_SERVICO'),get('CONCLUIDO A TEMPO'),closed,deadline,ref.day);
    if(outcome.error)throw Error(outcome.error);
@@ -150,15 +171,15 @@ async function parse(file,onProgress=()=>{},options={}){
    mark(record.line,id,e.message);
   }
  }
- if(!header)throw Error('CSV vazio.');
+ if(!header)throw Error(options.xlsx?'Cabeçalho XLSX bruto do SIGO não reconhecido.':'CSV vazio.');
  if(found.size>10000)throw Error('A extração possui mais de 10.000 protocolos elegíveis. Solicite uma extração menor.');
- if(!total)throw Error('CSV sem registros.');
+ if(!total)throw Error('Extração sem registros.');
  details.motives=Object.fromEntries([...motiveCounts].sort((a,b)=>b[1]-a[1]).slice(0,20));
  return {rows:[...found.values()],eligible,conflicts:[...conflicts],total,incomplete:incomplete||total>=maxRows||details.ambiguous>0||details.invalid>0||conflicts.size>0,conversion:details};
 }
 function describe(d){
  if(!d)return '';
- const parts=['CSV bruto convertido localmente: '+d.encoding+'. Referência '+d.referenceLabel+' ('+d.referenceOrigin+').'];
+ const parts=[d.format+' convertido localmente: '+d.encoding+'. Referência '+d.referenceLabel+' ('+d.referenceOrigin+').'];
  if(d.excluded)parts.push(d.excluded+' linha(s) fora dos motivos elegíveis. Motivos: '+Object.entries(d.motives).map(([name,count])=>name+' ('+count+')').join('; ')+'.');
  if(d.ambiguous)parts.push(d.ambiguous+' linha(s) com assunto de Reanálise e motivo diferente, retidas para conferência.');
  if(d.invalid)parts.push(d.invalid+' linha(s) com identificação, data ou situação inválida, retidas para conferência.');
@@ -170,6 +191,6 @@ function describe(d){
  if(d.minutePrecision)parts.push(d.minutePrecision+' horário(s) de abertura com precisão de minutos.');
  return parts.join(' ');
 }
-const api={parse,describe,dateValue,sector,status,reference,fields,extra};
+const api={parse,parseXlsxRows,isRawHeader,describe,dateValue,sector,status,reference,fields,extra};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.sriRaDailyCsv=api;
 })(globalThis);
