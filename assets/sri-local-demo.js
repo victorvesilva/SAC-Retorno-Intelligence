@@ -79,11 +79,13 @@ function hmlRaQuery(table){
  const params=new URLSearchParams();let lo=null,hi=null;
  const b={
   select(cols='*'){params.set('select',cols);return b;},
-  eq(k,v){params.append(k,'eq.'+String(v));return b;},
+  eq(k,v){if(table==='sri_ra_protocols'&&k==='portfolio_operator_id'&&v===user.id&&historySession?.user?.id)v=historySession.user.id;params.append(k,'eq.'+String(v));return b;},
   is(k,v){params.append(k,'is.'+String(v));return b;},
   in(k,vs){params.append(k,'in.('+vs.map(v=>String(v)).join(',')+')');return b;},
   gte(k,v){params.append(k,'gte.'+String(v));return b;},
   lte(k,v){params.append(k,'lte.'+String(v));return b;},
+  lt(k,v){params.append(k,'lt.'+String(v));return b;},
+  abortSignal(){return b;},
   order(k,o={}){const val=k+'.'+(o.ascending===false?'desc':'asc');params.set('order',params.has('order')?params.get('order')+','+val:val);return b;},
   range(start,end){lo=start;hi=end;return b;},
   limit(n){params.set('limit',String(n));return b;},
