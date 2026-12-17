@@ -6,12 +6,13 @@ const missing='Não identificado';
 const normalize=v=>String(v??'').trim().toUpperCase();
 const month=v=>{if(!v||!Number.isFinite(Date.parse(v)))return '';return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date(v))+'-01';};
 const eligible=r=>r.outcome==='Improcedente'&&(!!r.treated_at||r.history_treatment||!!r.historical?.outcome);
-function months(rows){return [...new Set(rows.filter(eligible).map(r=>month(r.treated_at)).filter(Boolean))].sort();}
+const reference=r=>{if(month(r.treated_at))return {month:month(r.treated_at),basis:'Tratativa'};if(r.history_treatment&&month(r.opened_at))return {month:month(r.opened_at),basis:'Abertura histórica'};return {month:'',basis:'Sem data de referência'};};
+function months(rows){return [...new Set(rows.filter(eligible).map(r=>reference(r).month).filter(Boolean))].sort();}
 function lookup(r,index){
- const id=normalize(r.origin_login),m=month(r.treated_at),found=id?index.get(m)?.get(id):null;
+ const id=normalize(r.origin_login),ref=reference(r),m=ref.month,found=id?index.get(m)?.get(id):null;
  const display=fields.map(k=>String(found?.[k]??'').trim()||missing);
- const key=JSON.stringify([id,...display]);
- return {key,login:id||'Não informado',gerente:display[0],coordenador_operacoes:display[1],responsavel_direto:display[2],colaborador:display[3],linked:!!found};
+ const key=JSON.stringify([id,...display,ref.month,ref.basis]);
+ return {key,referenceMonth:ref.month,referenceBasis:ref.basis,login:id||'Não informado',gerente:display[0],coordenador_operacoes:display[1],responsavel_direto:display[2],colaborador:display[3],linked:!!found};
 }
 function group(rows,index){
  const out=new Map();
@@ -31,6 +32,6 @@ async function load(client,rows){
  }
  return {index,errors,available};
 }
-const api={fields,month,eligible,months,lookup,group,filter,options,load};
+const api={fields,month,reference,eligible,months,lookup,group,filter,options,load};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.sriQfHierarchy=api;
 })(typeof window!=='undefined'?window:globalThis);
