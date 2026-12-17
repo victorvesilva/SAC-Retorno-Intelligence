@@ -35,11 +35,11 @@ function classify(rows,catalog){
  const reasons=new Map(catalog.map(r=>[norm(r.name),r]));
  const groups=new Map();
  for(const r of rows){
-  const v=r.v;r.id=v[0];r.date=day(v[6]);r.status=norm(v[16]);r.tag='';r.issues=[];
+  const v=r.v;r.id=v[0];r.date=day(v[6]);r.status=norm(v[16]);r.tag='';r.issues=[];r.excluded=false;r.conflict=false;r.duplicate=false;r.reconciled=false;
   if(!/^\d{1,40}$/.test(r.id)){r.issues.push('Registro inválido ou ausente');r.excluded=true;}
   else{if(!groups.has(r.id))groups.set(r.id,[]);groups.get(r.id).push(r);}
   if(!/^REANALISE DE SAC( NDI| PPO)?$/.test(norm(v[3]||v[4]))){r.issues.push('Origem diferente de SAC Reanálise');r.excluded=true;}
-  if(!r.date)r.issues.push('Abertura inválida ou ausente (G)');
+  if(!r.date){r.issues.push('Abertura inválida ou ausente (G)');r.excluded=true;}
   if(v[7]&&(!day(v[7])||day(v[7])!==r.date))r.issues.push('Conferir abertura (G e H)');
   if(v[20]&&!day(v[20]))r.issues.push('Data da tratativa inválida (U)');
   if(r.status==='IMPROCEDENTE'){
@@ -52,18 +52,26 @@ function classify(rows,catalog){
    if(v[19])r.issues.push('Texto em T sem improcedência');
   }
  }
- let conflicts=0,duplicates=0;
+ let conflicts=0,duplicates=0,recovered=0;
  for(const group of groups.values()){
   if(group.length<2)continue;
   const first=JSON.stringify(group[0].v);
   if(group.some(r=>JSON.stringify(r.v)!==first)){
+   const valid=group.find(r=>!r.excluded),consistent=group.every(r=>r.status===group[0].status)&&['PROCEDENTE','IMPROCEDENTE'].includes(group[0].status);
+   if(consistent&&valid){
+    recovered++;valid.reconciled=true;valid.issues.unshift('Classificação consistente; versões preservadas');
+    if(new Set(group.map(r=>norm(r.v[14])).filter(Boolean)).size>1)valid.issues.unshift('Auditores divergentes: operador a conferir');
+    if(new Set(group.map(r=>norm(r.v[19])).filter(Boolean)).size>1)valid.tag='';
+    for(const r of group.filter(r=>r!==valid)){r.duplicate=true;r.issues.unshift('Versão complementar, sem duplicar protocolo');}
+    continue;
+   }
    conflicts++;
    for(const r of group){r.conflict=true;r.issues.unshift('Protocolo com versões diferentes');}
   }else for(const r of group.slice(1)){r.duplicate=true;r.issues.unshift('Repetição idêntica');duplicates++;}
  }
  const unique=rows.filter(r=>!r.excluded&&!r.conflict&&!r.duplicate);
  if(!rows.some(r=>!r.excluded))throw Error('Nenhum registro elegível de SAC Reanálise. Confira a origem.');
- return {rows,unique,protocols:groups.size,conflicts,duplicates};
+ return {rows,unique,protocols:groups.size,conflicts,duplicates,recovered};
 }
 async function parse(file,zip,values,catalog){
  if(!file||!(/\.xlsx$/i.test(file.name))||!file.size||file.size>50*1024*1024)throw Error('Selecione um arquivo XLSX de até 50 MB.');
@@ -262,7 +270,7 @@ function render(){
  const data=draft||saved,host=$('rah-view');
  $('rah-saved').textContent=saved?n(saved.unique.length)+' protocolos consolidados · '+n(meta?.batches||0)+' cargas · Última importação '+new Date(saved.at).toLocaleString('pt-BR'):revision===null?'Aguardando consulta ao banco':'Nenhuma base histórica confirmada';
  if(!data){host.replaceChildren();return;}
- const {rows,unique,protocols,conflicts,duplicates}=data;
+ const {rows,unique,protocols,conflicts,duplicates,recovered}=data;
  const excluded=rows.filter(r=>r.excluded).length,alerts=rows.filter(r=>r.issues.length);
  const dates=unique.map(r=>r.date).filter(Boolean).sort();
  const range=dates.length?' · Aberturas de '+br(dates[0])+' a '+br(dates.at(-1)):'';
@@ -272,11 +280,11 @@ function render(){
  <p>${esc(data.name)}${draft?' · BASE ATUAL':''}${range}</p>
  ${kpis([[draft?'Linhas lidas':'Versões armazenadas',rows.length],['Protocolos distintos',protocols],['Consolidados',unique.length],['Linhas fora do consolidado',rows.length-unique.length]])}
  <div class="sri-ic-checklist"><strong>Conferência da base</strong>
- <ul><li>${n(conflicts)} protocolos com versões diferentes ficaram fora dos indicadores. Todas as versões estão disponíveis para revisão.</li>
+ <ul><li>${n(recovered||0)} protocolos recuperados por classificação consistente; ${n(conflicts)} com conflito não resolvido ficaram fora do novo consolidado. Todas as versões estão disponíveis para revisão.</li>
  <li>${draft?n(duplicates)+' repetições idênticas no arquivo. ':''}${n(excluded)} linhas com origem ou registro inválido. Repetições idênticas são ignoradas na gravação.</li>
  <li>A abertura segue a coluna G. Divergências com H, datas ausentes de tratativa e TAGs pendentes ficam sinalizadas.</li>
  <li>O status vem de Q. Somente improcedências com motivo reconhecido em T recebem uma TAG. As demais mantêm o texto original.</li></ul></div>
- ${draft&&saved?'<p class="rah-warning">A carga será acumulada com a base existente. Protocolos com versões diferentes serão sinalizados para revisão.</p>':''}
+ ${draft&&saved?'<p class="rah-warning">A carga será acumulada com a base existente. Versões com resultado consistente contam uma vez; divergências de resultado ou auditor ficam sinalizadas para revisão.</p>':''}
  <div class="rah-actions">
  ${draft?'<button type="button" class="btn btn-primary" id="rah-save">Confirmar base histórica</button><button type="button" class="v20-button secondary" id="rah-cancel">Cancelar prévia</button>':meta?.can_archive?'<button type="button" class="v20-button secondary" id="rah-clear">Arquivar base histórica</button>':''}
  <button type="button" class="v20-button secondary" id="rah-csv" ${alerts.length?'':'disabled'}>Exportar conferência CSV (${n(alerts.length)})</button></div>
