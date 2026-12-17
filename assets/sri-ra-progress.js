@@ -44,20 +44,21 @@ function ensureStyle(){
  @media(max-width:450px){#ra-progress .rap-head,#ra-progress .rap-body{padding:16px}#ra-progress .rap-stat strong{font-size:18px}}
  `;document.head.append(style);
 }
-function start(mode,file){
+function start(mode,file,options={}){
+ const labels=options.stages||stages;
  active?.dispose();ensureStyle();
  let stage=0,outcome='running',refreshFailed=false,disposed=false;
  const d=node('dialog');d.id='ra-progress';d.setAttribute('aria-labelledby','rap-title');d.setAttribute('aria-describedby','rap-status');
- const head=node('div','rap-head'),kicker=node('div','rap-kicker','SAC REANÁLISE · '+mode),title=node('h2','','Processando importação');title.id='rap-title';
+ const head=node('div','rap-head'),kicker=node('div','rap-kicker',(options.area||'SAC REANÁLISE')+' · '+mode),title=node('h2','','Processando importação');title.id='rap-title';
  head.append(kicker,title,node('p','',file||''));
  const body=node('div','rap-body'),meter=node('div','rap-meter'),fill=node('div','rap-fill'),list=node('ol','rap-list'),status=node('div','rap-status'),stats=node('div','rap-stats'),actions=node('div','rap-actions');
  meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Etapas concluídas');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(stages.length));meter.append(fill);
  status.id='rap-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');
- const rows=stages.map(label=>{const row=node('li','rap-step'),mark=node('span','rap-mark'),name=node('span','',label);mark.setAttribute('aria-hidden','true');row.append(mark,name);list.append(row);return {row,mark,name,label};});
+ const rows=labels.map(label=>{const row=node('li','rap-step'),mark=node('span','rap-mark'),name=node('span','',label);mark.setAttribute('aria-hidden','true');row.append(mark,name);list.append(row);return {row,mark,name,label};});
  stats.hidden=actions.hidden=true;body.append(meter,list,status,stats,actions);d.append(head,body);document.body.append(d);
  const render=message=>{
   if(disposed)return;d.dataset.outcome=outcome;
-  const current=model(stage,outcome,refreshFailed);
+  const current=model(stage,outcome,refreshFailed).map((entry,i)=>({...entry,label:labels[i]}));
   current.forEach(({state},i)=>{const {row,mark,name,label}=rows[i];if(row.dataset.state!==state){row.dataset.state=state;mark.textContent=state==='done'?'✓':state==='warning'||state==='error'?'!':state==='active'?'':String(i+1);name.textContent=label+(state==='done'?' · concluída':state==='warning'?' · ressalva':state==='error'?' · não confirmada':state==='active'?' · em andamento':'');}});
   const done=current.filter(x=>x.state==='done').length;meter.setAttribute('aria-valuenow',String(done));meter.setAttribute('aria-valuetext',done+' de '+stages.length+' etapas concluídas');fill.style.width=(done/stages.length*100)+'%';status.textContent=message;
  };

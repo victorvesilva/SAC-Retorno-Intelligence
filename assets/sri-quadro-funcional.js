@@ -77,7 +77,7 @@ async function latest(){
  if(error)throw error;return data?.[0];
 }
 async function refreshLatest(){
- const e=epoch;try{const row=await latest();if(e!==epoch||!permitted())return;$('qf-last').textContent=row?'Última competência: '+row.competencia.slice(0,7)+' · '+row.total+' colaboradores · revisão '+row.revisao+' · '+new Date(row.importado_em).toLocaleString('pt-BR'):'Nenhuma competência importada.';}catch(err){if(e===epoch&&$('qf-last'))$('qf-last').textContent='Histórico indisponível. Verifique a conexão e a estrutura do banco.';}
+ const e=epoch;try{const row=await latest();if(e!==epoch||!permitted())return;$('qf-last').textContent=row?'Última competência: '+row.competencia.slice(0,7)+' · '+row.total+' colaboradores · revisão '+row.revisao+' · '+new Date(row.importado_em).toLocaleString('pt-BR'):'Nenhuma competência importada.';return true;}catch(err){if(e===epoch&&$('qf-last'))$('qf-last').textContent='Histórico indisponível. Verifique a conexão e a estrutura do banco.';return false;}
 }
 function summarize(d,rows,choices){
  const before=new Map((d.baseline||[]).map(r=>[r.login_sigo,r]));let added=0,updated=0,unchanged=0;
@@ -113,8 +113,9 @@ async function inspect(){
  if(busy||!permitted()||window.sriImportCenter?.isBusy())return;
  const file=$('qf-file').files[0],month=$('qf-month').value;if(!file||!month||month>monthNow()){message('Selecione a competência válida e a planilha.');return;}
  const e=++epoch,still=()=>e===epoch&&permitted();setBusy(true);message('Validando planilha...');
+ const progress=window.sriRaProgress?.start('Importação mensal',file.name,{area:'QUADRO FUNCIONAL',stages:['Leitura da planilha','Validação dos colaboradores','Gravação no banco','Atualização dos relatórios','Confirmação']});let submitted=false,committed=false,terminal=false;
  try{
-  const d=prepare(await readRows(file));if(!still())return;
+  const d=prepare(await readRows(file));if(!still())return;progress?.phase(1,'Validando '+d.total+' registros e consultando a competência…');
   if(!d.groups.size)throw Error('Nenhum colaborador elegível. Confira as identificações SIGO.');
   const c=await client(),{data,error}=await c.from('sri_qf_imports').select('revisao,total').eq('competencia',month+'-01').order('revisao',{ascending:false}).limit(1);
   if(error)throw error;if(!still())return;
@@ -125,18 +126,19 @@ async function inspect(){
   const selected=new Map();
   if(d.duplicates.length||previous||d.invalid){
    message('Aguardando conferência...');
-   const approved=await review(d,previous,selected);if(!still())return;
+   progress?.suspend();const approved=await review(d,previous,selected);if(!still())return;
    if(!approved){message('Importação cancelada. Nenhum registro foi gravado.');return;}
   }
   const rows=resolve(d,selected);if(!rows.length)throw Error('Nenhum colaborador selecionado.');
   const summary=summarize(d,rows,selected);
-  message('Gravando competência...');
+  message('Gravando competência...');progress?.phase(2,'Gravando '+rows.length+' colaboradores na competência '+month+'…');progress?.show();submitted=true;
   const result=await c.rpc('sri_qf_import',{p_competencia:month+'-01',p_registros:rows,p_revisao_anterior:previous});
-  if(result.error)throw result.error;if(!still())return;
-  $('qf-file').value='';message('Importação concluída: '+rows.length+' colaboradores.');void refreshLatest();window.dispatchEvent(new Event('sri-quadro-funcional-imported'));
-  await modal('Importação concluída','Competência: '+month+' · Revisão '+(previous+1)+'. Os dados estão disponíveis para os relatórios.',
-   metricGrid([['Registros lidos',summary.total],['Colaboradores importados',summary.imported],['Sem identificação SIGO',summary.missing],['Inválidos',summary.invalid],['Duplicidades tratadas',summary.duplicates],['Linhas duplicadas descartadas',summary.discardedDuplicates],['Novos',summary.added],['Atualizados',summary.updated],['Mantidos',summary.unchanged],['Ausentes na nova base',summary.absent]]),'Concluir');
- }catch(err){if(still()){const reason=String(err.message||err);message('Importação não concluída: '+reason);await modal('Não foi possível importar',reason,'','Fechar');}}finally{if(still())setBusy(false);}
+  if(result.error)throw result.error;committed=true;if(!still())return;
+  $('qf-file').value='';message('Importação concluída: '+rows.length+' colaboradores.');progress?.phase(3,'Gravação confirmada. Atualizando a referência do quadro…');let refreshIssue=false;try{refreshIssue=(await refreshLatest())!==true;}catch{refreshIssue=true;}window.dispatchEvent(new Event('sri-quadro-funcional-imported'));
+  const details=()=>modal('Importação concluída','Competência: '+month+' · Revisão '+(previous+1)+'. Os dados estão disponíveis para os relatórios.',
+   metricGrid([['Registros lidos',summary.total],['Colaboradores importados',summary.imported],['Sem identificação SIGO',summary.missing],['Inválidos',summary.invalid],['Duplicidades tratadas',summary.duplicates],['Linhas duplicadas descartadas',summary.discardedDuplicates],['Novos',summary.added],['Atualizados',summary.updated],['Mantidos',summary.unchanged],['Ausentes na nova base',summary.absent]]),'Concluir');;
+  terminal=true;if(progress)progress.finish({kind:refreshIssue||summary.invalid||summary.missing||summary.duplicates?'warning':'success',refreshIssue,message:refreshIssue?'Gravação confirmada. Atualize a página para conferir os relatórios.':'Gravação confirmada. A atualização dos relatórios foi solicitada.',metrics:[['Registros lidos',summary.total],['Colaboradores importados',summary.imported],['Sem SIGO',summary.missing],['Inválidos',summary.invalid]],details});else await details();
+ }catch(err){if(still()){const reason=String(err.message||err);terminal=true;const msg=committed?'Gravação confirmada. Atualize os relatórios. '+reason:submitted?'Não foi possível confirmar a gravação. Consulte a competência antes de tentar novamente. '+reason:'Importação não concluída: '+reason;message(msg);if(progress)progress.finish({kind:committed?'warning':'error',refreshIssue:committed,message:msg});else await modal('Importação',msg,'','Fechar');}}finally{if(!terminal)progress?.dispose();if(still())setBusy(false);}
 }
 function mount(){
  const tab=$('sri-ic-quadro');if(!tab)return;
