@@ -13,7 +13,7 @@ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUp
 const fmt=v=>new Intl.NumberFormat('pt-BR').format(v||0);
 const dateFmt=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const dayKey=v=>v==null||!Number.isFinite(new Date(v).getTime())?'':new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
-const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,showAllColumns:false,period:dayKey(Date.now()),operatorPeriod:dayKey(Date.now()),performancePeriod:dayKey(Date.now()),epoch:0,busy:false,chartDrill:null,refreshing:false,lastUpdated:null};
+const state={client:null,profile:null,rows:[],candidates:[],areas:[],imports:[],selected:new Set(),filters:{},query:'',page:0,showAllColumns:false,period:dayKey(Date.now()),operatorPeriod:dayKey(Date.now()),performancePeriod:dayKey(Date.now()),epoch:0,busy:false,assigning:false,chartDrill:null,refreshing:false,lastUpdated:null};
 const historyMerge=window.sriRaHistoryMerge;
 const isTreated=historyMerge.treated,needsReview=historyMerge.review,isPending=historyMerge.pending;
 function elapsed(row,now=Date.now()){if(!row.opened_at||!historyMerge.durationKnown(row)||!historyMerge.preciseOpening(row)&&!isTreated(row))return NaN;if(row.treated_at&&row.treated_age_seconds!=null)return Number(row.treated_age_seconds)/3600;return Math.max(0,(+(row.treated_at?new Date(row.treated_at):new Date(now))-+new Date(row.opened_at))/3600000)}
@@ -26,7 +26,7 @@ function own(){return state.profile?.role==='operator_reanalise'}
 function reportError(e){const msg=$('ra-message');if(msg)msg.textContent=String(e?.message||e);const p=$('ra-import-message');if(p)p.textContent=String(e?.message||e)}
 async function rpc(name,args={}){const {data,error}=await state.client.rpc(name,args);if(error)throw Error(error.message);return data}
 async function pageRows(table,order){const rows=[];for(let start=0;;start+=500){let query=state.client.from(table).select('*');if(table==='sri_ra_imports')query=query.is('archived_at',null);if(table==='sri_ra_protocols'&&own())query=query.eq('portfolio_operator_id',state.profile.id);const {data,error}=await query.order(order,{ascending:true}).range(start,start+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)return rows;}}
-function clear(){raCohort.type='opened';raCohort.day='';qfReset();historyReset();window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.operatorPeriod=dayKey(Date.now());state.performancePeriod=dayKey(Date.now());state.busy=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
+function clear(){raCohort.type='opened';raCohort.day='';qfReset();historyReset();window.sriRaReportsReset?.();document.querySelector('#import .upload-grid')?.classList.remove('ra-three-sources');state.epoch++;state.profile=null;state.rows=[];state.candidates=[];state.areas=[];state.imports=[];state.selected.clear();state.filters={};state.query='';state.page=0;state.showAllColumns=false;state.chartDrill=null;state.operatorPeriod=dayKey(Date.now());state.performancePeriod=dayKey(Date.now());state.busy=false;state.assigning=false;state.refreshing=false;state.lastUpdated=null;window.sriOverviewSetReanaliseSummary?.(null);for(const id of ['ra-import-panel','ra-import-history-details','ra-overview-panel','v20-reanalise','ra-modal','ra-import-summary'])$(id)?.remove();window.sriImportCenter?.resetSession();window.sriRefreshImportTicker?.();}
 function style(){if($('ra-style'))return;const s=document.createElement('style');s.id='ra-style';s.textContent='.ra-yellow{background:#fff3bf;color:#805900}.ra-dark-red{background:#791b25;color:white}.ra-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}.ra-filter-grid .v20-field select,.ra-filter-grid .v20-field input{width:100%;min-width:0}.ra-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0}.ra-kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;color:var(--ink);cursor:pointer}.ra-kpi b{display:block;font-size:23px;color:var(--navy);margin-top:6px}.ra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ra-fields dt{font-size:11px;color:var(--muted);margin-bottom:4px}.ra-fields dd{margin:0;overflow-wrap:anywhere}.ra-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:white}.ra-modal::backdrop{background:#10274999}.ra-modal textarea{min-height:110px;width:100%;box-sizing:border-box}.ra-modal select,.ra-modal input{width:100%;box-sizing:border-box}.ra-section .table-scroll{max-height:560px}.ra-section details{margin-top:12px}.ra-section select[multiple]{min-height:100px}.ra-empty{padding:16px;color:var(--muted)}.ra-section h3{margin-top:20px}';document.head.append(s)}
 window.sriRaImportHistory=()=>canManage()?state.imports.map(({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})=>({id,imported_at,source_name,new_count,updated_count,conflict_count,incomplete})):null;
 function renderImportFileState(){
@@ -859,10 +859,11 @@ function renderControls(){
   $('ra-select-all').onclick=()=>{state.rows.filter(matches).filter(r=>isPending(r)).forEach(r=>state.selected.add(r.protocol));renderTable()};
   $('ra-unselect').onclick=()=>{state.selected.clear();renderTable()};
   $('ra-open-distribution').onclick=()=>{if(!state.selected.size)return;const d=$('ra-distribution-modal');$('ra-modal-selected').textContent=fmt(state.selected.size)+' protocolos selecionados para atribuição';$('ra-redistribute').checked=false;updateSelectionUI();d.showModal()};
-  $('ra-close-distribution').onclick=()=>$('ra-distribution-modal')?.close();
-  $('ra-cancel-distribution').onclick=()=>$('ra-distribution-modal')?.close();
+  $('ra-close-distribution').onclick=()=>{if(!state.assigning)$('ra-distribution-modal')?.close()};
+  $('ra-cancel-distribution').onclick=()=>{if(!state.assigning)$('ra-distribution-modal')?.close()};
+  $('ra-distribution-modal').oncancel=e=>{if(state.assigning)e.preventDefault()};
   if($('ra-go-users'))$('ra-go-users').onclick=()=>{$('ra-distribution-modal')?.close();window.switchTab('v20-settings');document.querySelector('[data-v20="settingsUsers"]')?.click()};
-  $('ra-assign').onclick=()=>assign().catch(reportError);
+  $('ra-assign').onclick=()=>assign();
   $('ra-operator-search').oninput=e=>{const term=norm(e.target.value);for(const row of $('ra-operator-checks').querySelectorAll('[data-ra-check-row]'))row.hidden=!norm(row.textContent).includes(term);updateSelectionUI();};
   $('ra-operator-checks').onchange=e=>{if(e.target.id==='ra-check-all'){for(const row of $('ra-operator-checks').querySelectorAll('[data-ra-check-row]:not([hidden])'))row.querySelector('input').checked=e.target.checked;}updateSelectionUI();};
   $('ra-redistribute').onchange=updateSelectionUI;
@@ -891,7 +892,7 @@ function assignmentPreview(){
 function renderAssignPreview(){
  const p=assignmentPreview(),container=$('ra-assign-preview'),all=$('ra-check-all');if(all){const visible=[...$('ra-operator-checks').querySelectorAll('[data-ra-check-row]:not([hidden]) input')];all.checked=visible.length>0&&visible.every(e=>e.checked);all.indeterminate=visible.some(e=>e.checked)&&!all.checked;all.disabled=!visible.length;}
  if($('ra-operator-count'))$('ra-operator-count').textContent=p.ops.length+' de '+state.candidates.length+' operadores selecionados';
- $('ra-assign').disabled=!p.ids.length||!p.ops.length||!!p.blocked;
+ $('ra-assign').disabled=state.assigning||!p.ids.length||!p.ops.length||!!p.blocked;
  if(!container)return;
  const metric=(label,n)=>'<div>'+label+'<strong>'+fmt(n)+'</strong></div>';
  let html='<div class="sri-assign-metrics">'+metric('Selecionados',p.ids.length)+metric('Novas atribuições',p.fresh)+metric('Já atribuídos',p.reassigned)+metric('Bloqueados',p.blocked)+'</div>';
@@ -980,7 +981,64 @@ function renderTable(){
  $('ra-next').onclick=()=>{state.page++;renderTable()};
  updateSelectionUI();
 }
-async function assign(){const preview=assignmentPreview(),ids=preview.ids,ops=preview.ops;if(!ids.length||!ops.length)throw Error('Selecione protocolos e operadores.');if(preview.blocked)throw Error('Existem protocolos bloqueados na seleção.');if(!confirm('Distribuir '+ids.length+' protocolos igualmente entre '+ops.length+' operador(es)?'))return;const b=$('ra-assign'),e=state.epoch;b.disabled=true;try{const n=await rpc('sri_ra_assign',{p_protocols:ids,p_users:ops,p_redistribute:$('ra-redistribute').checked});if(e!==state.epoch)return;state.selected.clear();await refresh();$('ra-message').textContent=fmt(n)+' protocolos distribuídos.';}finally{if(b.isConnected)b.disabled=false;}}
+// Revalida a seleção no banco antes de gravar, sem depender da fotografia da tela.
+async function validateLiveAssignment(preview,client){
+ const live=new Map(),before=new Map(state.rows.map(r=>[r.protocol,r]));
+ for(let i=0;i<preview.ids.length;i+=100){
+  const {data,error}=await client.from('sri_ra_protocols').select('protocol,assigned_to,assigned_at,treated_at,outcome,historical,last_import_id,source').in('protocol',preview.ids.slice(i,i+100));
+  if(error)throw Error('Não foi possível conferir a situação atual dos protocolos. '+error.message);
+  for(const r of data||[])live.set(r.protocol,r);
+ }
+ const problems=[];
+ for(const id of preview.ids){
+  const row=live.get(id),old=before.get(id);
+  if(!row||!old)problems.push(id+' — não está mais disponível');
+  else if(!isPending(row))problems.push(id+' — '+status(row));
+  else if(row.assigned_to!==old.assigned_to||row.assigned_at!==old.assigned_at)problems.push(id+' — distribuição alterada por outro usuário');
+  else if(row.assigned_to&&!preview.allow)problems.push(id+' — já distribuído');
+ }
+ if(problems.length){
+  const shown=problems.slice(0,5).join('; '),extra=problems.length>5?' e mais '+fmt(problems.length-5):'';
+  throw Error('A carteira foi alterada desde a última atualização. '+shown+extra+'. Nenhum protocolo foi redistribuído; revise a seleção atualizada.');
+ }
+}
+async function assignmentResult(epoch,message,kind){
+ if(epoch!==state.epoch)return;
+ $('ra-distribution-modal')?.close();
+ state.selected.clear();
+ let refreshed=false;
+ try{refreshed=await refresh()}catch(_){}
+ if(epoch!==state.epoch)return;
+ if(!refreshed){renderTable();message+=' Não foi possível atualizar a carteira; clique em Atualizar carteira antes de tentar novamente.';}
+ raNotice(message,kind);
+ $('ra-message')?.scrollIntoView?.({block:'nearest'});
+}
+async function assign(){
+ if(state.assigning)return;
+ const preview=assignmentPreview(),ids=preview.ids,ops=preview.ops;
+ if(!ids.length||!ops.length||preview.blocked)return;
+ if(!confirm('Distribuir '+ids.length+' protocolos igualmente entre '+ops.length+' operador(es)?'))return;
+ const b=$('ra-assign'),e=state.epoch,client=state.client;
+ const controls=[...($('ra-distribution-modal')?.querySelectorAll('button,input')||[])].map(el=>[el,el.disabled]);
+ state.assigning=true;for(const [el] of controls)el.disabled=true;b.disabled=true;
+ try{
+  await validateLiveAssignment(preview,client);
+  if(e!==state.epoch)return;
+  const n=await rpc('sri_ra_assign',{p_protocols:ids,p_users:ops,p_redistribute:preview.allow});
+  if(e!==state.epoch)return;
+  await assignmentResult(e,fmt(n)+' protocolos distribuídos.','success');
+ }catch(err){
+  if(e!==state.epoch)return;
+  // A operação pode ter sido recusada entre a conferência e a gravação.
+  let detail=String(err?.message||err);
+  if(/Registro indisponível|Registro concluído na origem/.test(detail)){
+   try{await validateLiveAssignment(preview,client)}catch(latest){detail=String(latest?.message||latest);}
+  }
+  await assignmentResult(e,'Não foi possível confirmar a distribuição. '+detail,'error');
+ }finally{
+  if(e===state.epoch){state.assigning=false;for(const [el,disabled] of controls)if(el.isConnected)el.disabled=disabled;updateSelectionUI();}
+ }
+}
 /* Seleção de área: consulta local, ordem pt-BR e código validado separadamente do texto. */
 function raAreaOptions(areas,query=''){
  const q=norm(query).trim();
@@ -1205,6 +1263,30 @@ async function autoRefreshWallet(){
  finally{if(autoWalletRequest===request)autoWalletRequest=null;}
 }
 window.sriAutoRefresh.register('reanalysis-wallet',{interval:RA_WALLET_REFRESH_MS,priority:0,enabled:canAutoRefreshWallet,run:autoRefreshWallet});
+// Na distribuição gerencial, atualizar periodicamente o estado real quando a tela estiver ociosa.
+// Não recriar controles nem invalidar uma seleção/modal que esteja em uso.
+let managerWalletRequest=null;
+function canAutoRefreshManager(){
+ const root=$('v20-reanalise'),focused=document.activeElement;
+ return canManage()&&!!state.client&&!!root?.classList.contains('active')&&!document.hidden&&!state.busy&&!state.refreshing&&!state.assigning&&!state.selected.size
+  &&!document.querySelector('#ra-modal[open],#ra-distribution-modal[open]')
+  &&!(focused&&root.contains(focused)&&focused.matches('input,select,textarea,button,[contenteditable=true]'));
+}
+async function autoRefreshManager(){
+ if(!canAutoRefreshManager()||managerWalletRequest?.epoch===state.epoch)return false;
+ const request={epoch:state.epoch,revision:manualRefreshRevision,client:state.client,user:state.profile.id};managerWalletRequest=request;
+ const stillCurrent=()=>request.epoch===state.epoch&&request.revision===manualRefreshRevision&&request.client===state.client&&request.user===state.profile?.id&&canAutoRefreshManager();
+ try{
+  const rows=(await pageRows('sri_ra_protocols','protocol')).map(historyMerge.effective);
+  if(!stillCurrent())return false;
+  const changed=!sameWalletRows(state.rows,rows);
+  state.lastUpdated=Date.now();
+  if(changed){state.rows=rows;renderControls();renderTable();dashboard();}
+  return true;
+ }catch(err){if(stillCurrent())console.warn('[SRI Reanálise] Atualização gerencial indisponível.',err?.message||String(err));return false;}
+ finally{if(managerWalletRequest===request)managerWalletRequest=null;}
+}
+window.sriAutoRefresh.register('reanalysis-manager-wallet',{interval:60000,priority:1,enabled:canAutoRefreshManager,run:autoRefreshManager});
 function refreshVisibleReanalysis(){
  if(!state.profile||document.hidden)return;
  const active=$('v20-reanalise')?.classList.contains('active');

@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Testar redistribuição SAC Reanálise com dados sintéticos
+        run: node --test tests/sac-reanalise-distribution.test.cjs tests/sac-reanalise-redistribution-live.test.cjs
       - name: Testar todas as frentes sem dados sensiveis
         run: |
           node --check assets/sri-quadro-funcional.js
