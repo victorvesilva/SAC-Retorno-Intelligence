@@ -49,23 +49,66 @@ test('gravação confirmada não vira erro se a atualização visual falhar',asy
  await api.assign();
  assert.equal(notices[0].kind,'success');assert.match(notices[0].message,/1 protocolos distribuídos.*Não foi possível atualizar/);
 });
-function managerSetup({selected=false,modal=false,afterRead=()=>{}}={}){
- const state={client:{},profile:{id:'manager'},rows:[row('1')],selected:new Set(selected?['1']:[]),epoch:1};
- const ui={reads:0,rendered:0},document={hidden:false,querySelector:()=>modal,activeElement:null},root={classList:{contains:()=>true}};
- const api=new Function('state','$','document','canManage','pageRows','historyMerge','manualRefreshRevision','sameWalletRows','renderControls','renderTable','dashboard',manager+'\nreturn {autoRefreshManager,canAutoRefreshManager};')(
-  state,()=>root,document,()=>true,async()=>{ui.reads++;afterRead(state);return [row('1',{outcome:'Procedente',treated_at:'2026-12-18T18:40:55Z'})]},historyMerge,0,(a,b)=>JSON.stringify(a)===JSON.stringify(b),()=>ui.rendered++,()=>ui.rendered++,()=>ui.rendered++
+function managerSetup({selected=false,modal=false,afterRead=()=>{},cached=[row('1')],pending=[row('1')],changed=[row('1',{outcome:'Procedente',treated_at:'2026-12-18T18:40:55Z'})],importId=1,fullRows=[row('1'),row('2')]}={}){
+ const state={client:{},profile:{id:'manager'},rows:cached,imports:[{id:1}],selected:new Set(selected?['1']:[]),epoch:1};
+ const ui={reads:[],rendered:0},document={hidden:false,querySelector:()=>modal,activeElement:null},root={classList:{contains:()=>true}};
+ state.client={
+  from(table){return {select(columns){const q={
+   is:()=>q,not:()=>q,order:()=>q,
+   limit:async()=>{assert.equal(table,'sri_ra_imports');assert.equal(columns,'id');ui.reads.push(['marker']);return {data:importId==null?[]:[{id:importId}],error:null}},
+   range:async()=>{assert.equal(table,'sri_ra_protocols');assert.equal(columns,'protocol,assigned_to,assigned_at,last_import_id,historical');ui.reads.push(['pending']);afterRead(state);return {data:pending,error:null}},
+   in:async(field,ids)=>{assert.equal(table,'sri_ra_protocols');assert.equal(columns,'*');assert.equal(field,'protocol');ui.reads.push(['changed',ids]);return {data:changed.filter(r=>ids.includes(r.protocol)),error:null}}
+  };return q;}}}
+ };
+ const api=new Function('state','$','document','canManage','pageRows','historyMerge','manualRefreshRevision','renderControls','renderTable','dashboard','importHistory','window',manager+'\nreturn {autoRefreshManager,canAutoRefreshManager};')(
+  state,()=>root,document,()=>true,async table=>{ui.reads.push(['full',table]);return table==='sri_ra_imports'?[{id:importId}]:fullRows},historyMerge,0,()=>ui.rendered++,()=>ui.rendered++,()=>ui.rendered++,()=>ui.rendered++,{}
  );
  return {state,ui,api};
 }
-test('gestão ociosa passa a exibir a tratativa mais recente sem recarregar a página',async()=>{
+test('gestão ociosa faz apenas duas consultas leves quando não houve mudança',async()=>{
  const {state,ui,api}=managerSetup();
  assert.equal(await api.autoRefreshManager(),true);
- assert.equal(state.rows[0].outcome,'Procedente');assert.equal(ui.rendered,3);
+ assert.deepEqual(ui.reads,[['pending'],['marker']]);assert.equal(ui.rendered,0);
+ assert.equal(state.rows[0].outcome,null);
+});
+test('tratativa recente atualiza exclusivamente o protocolo afetado',async()=>{
+ const {state,ui,api}=managerSetup({cached:[row('1'),row('2')],pending:[row('2')]});
+ assert.equal(await api.autoRefreshManager(),true);
+ assert.deepEqual(ui.reads,[['pending'],['marker'],['changed',['1']]]);
+ assert.equal(state.rows.find(r=>r.protocol==='1').outcome,'Procedente');
+ assert.equal(state.rows.find(r=>r.protocol==='2').outcome,null);assert.equal(ui.rendered,3);
+});
+test('novas atribuições e redistribuições são detectadas sem recarregar a carteira',async()=>{
+ const pending=[row('1',{assigned_to:'B'}),row('2')];
+ const {state,ui,api}=managerSetup({pending,changed:pending});
+ assert.equal(await api.autoRefreshManager(),true);
+ assert.deepEqual(ui.reads,[['pending'],['marker'],['changed',['1','2']]]);
+ assert.equal(state.rows[0].assigned_to,'B');assert.equal(state.rows.length,2);
+});
+test('protocolo transferido para fora do escopo deixa a carteira gerencial',async()=>{
+ const {state,ui,api}=managerSetup({pending:[],changed:[]});
+ assert.equal(await api.autoRefreshManager(),true);
+ assert.deepEqual(ui.reads,[['pending'],['marker'],['changed',['1']]]);
+ assert.equal(state.rows.length,0);
+});
+test('nova extração diária atualiza a carteira uma vez, e a próxima consulta permanece leve',async()=>{
+ const {state,ui,api}=managerSetup({importId:2,fullRows:[row('1',{last_import_id:2}),row('2',{last_import_id:2})],pending:[row('1',{last_import_id:2}),row('2',{last_import_id:2})]});
+ assert.equal(await api.autoRefreshManager(),true);
+ assert.deepEqual(ui.reads,[['pending'],['marker'],['full','sri_ra_imports'],['full','sri_ra_protocols']]);
+ assert.equal(state.imports[0].id,2);assert.equal(state.rows.length,2);assert.equal(ui.rendered,4);
+ ui.reads.length=0;assert.equal(await api.autoRefreshManager(),true);
+ assert.deepEqual(ui.reads,[['pending'],['marker']]);
+});
+test('histórico já tratado preserva a distinção entre crédito histórico e atribuição operacional',async()=>{
+ const raw=row('1',{historical:{version_id:'v1',outcome:'Procedente',treated_at:'2026-12-17T15:00:00Z',auditor_match:'linked',auditor_id:'C'},portfolio_operator_id:'A'});
+ const {ui,api}=managerSetup({cached:[historyMerge.effective(raw)],pending:[raw]});
+ assert.equal(await api.autoRefreshManager(),true);
+ assert.deepEqual(ui.reads,[['pending'],['marker']]);assert.equal(ui.rendered,0);
 });
 test('atualização automática não interfere em seleção, modal ou seleção iniciada durante leitura',async()=>{
  for(const opts of [{selected:true},{modal:true}]){
-  const {api,ui}=managerSetup(opts);assert.equal(await api.autoRefreshManager(),false);assert.equal(ui.reads,0);
+  const {api,ui}=managerSetup(opts);assert.equal(await api.autoRefreshManager(),false);assert.equal(ui.reads.length,0);
  }
- const {state,ui,api}=managerSetup({afterRead:s=>s.selected.add('1')});
+ const {state,ui,api}=managerSetup({pending:[],afterRead:s=>s.selected.add('1')});
  assert.equal(await api.autoRefreshManager(),false);assert.equal(ui.rendered,0);assert.equal(state.rows[0].outcome,null);
 });

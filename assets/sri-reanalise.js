@@ -1272,16 +1272,69 @@ function canAutoRefreshManager(){
   &&!document.querySelector('#ra-modal[open],#ra-distribution-modal[open]')
   &&!(focused&&root.contains(focused)&&focused.matches('input,select,textarea,button,[contenteditable=true]'));
 }
+// Compare only current operational assignments (narrow columns, no source payload).
+// Historical projection may have an apparent owner/treatment different from the raw assignment.
+function operationalOwner(row){return row.history_treatment?row.operational_assigned_to:row.assigned_to;}
+function pendingAssignmentKey(row){
+ return JSON.stringify([operationalOwner(row)||null,row.assigned_at||null,row.last_import_id??null,row.historical||null]);
+}
+function cachedPendingAssignments(rows){
+ return new Map(rows.filter(r=>operationalOwner(r)&&(r.history_treatment||!r.treated_at)).map(r=>[r.protocol,pendingAssignmentKey(r)]));
+}
+async function readPendingAssignments(client,stillCurrent){
+ const result=new Map();
+ for(let start=0;;start+=500){
+  const {data,error}=await client.from('sri_ra_protocols').select('protocol,assigned_to,assigned_at,last_import_id,historical').not('assigned_to','is',null).is('treated_at',null).order('protocol',{ascending:true}).range(start,start+499);
+  if(!stillCurrent())return null;
+  if(error)throw Error(error.message);
+  for(const r of data||[])result.set(r.protocol,pendingAssignmentKey(r));
+  if((data||[]).length<500)return result;
+ }
+}
+async function latestActiveImport(client){
+ const {data,error}=await client.from('sri_ra_imports').select('id').is('archived_at',null).order('id',{ascending:false}).limit(1);
+ if(error)throw Error(error.message);
+ return data?.[0]?.id==null?'':String(data[0].id);
+}
+function loadedImportId(imports){
+ return imports.reduce((latest,row)=>String(row.id).localeCompare(latest,'en',{numeric:true})>0?String(row.id):latest,'');
+}
+async function readChangedManagerRows(client,ids,stillCurrent){
+ const rows=[];
+ for(let i=0;i<ids.length;i+=100){
+  const {data,error}=await client.from('sri_ra_protocols').select('*').in('protocol',ids.slice(i,i+100));
+  if(!stillCurrent())return null;
+  if(error)throw Error(error.message);
+  rows.push(...(data||[]).map(historyMerge.effective));
+ }
+ return rows;
+}
 async function autoRefreshManager(){
  if(!canAutoRefreshManager()||managerWalletRequest?.epoch===state.epoch)return false;
  const request={epoch:state.epoch,revision:manualRefreshRevision,client:state.client,user:state.profile.id};managerWalletRequest=request;
  const stillCurrent=()=>request.epoch===state.epoch&&request.revision===manualRefreshRevision&&request.client===state.client&&request.user===state.profile?.id&&canAutoRefreshManager();
  try{
-  const rows=(await pageRows('sri_ra_protocols','protocol')).map(historyMerge.effective);
-  if(!stillCurrent())return false;
-  const changed=!sameWalletRows(state.rows,rows);
-  state.lastUpdated=Date.now();
-  if(changed){state.rows=rows;renderControls();renderTable();dashboard();}
+  const cached=cachedPendingAssignments(state.rows);
+  const [current,importId]=await Promise.all([readPendingAssignments(request.client,stillCurrent),latestActiveImport(request.client)]);
+  if(!current||!stillCurrent())return false;
+  // A new daily extraction can alter source fields for many protocols. Reload once per new extraction, not once per minute.
+  if(importId!==loadedImportId(state.imports)){
+   const imports=await pageRows('sri_ra_imports','id');
+   if(!stillCurrent())return false;
+   const rows=(await pageRows('sri_ra_protocols','protocol')).map(historyMerge.effective);
+   if(!stillCurrent())return false;
+   state.rows=rows;state.imports=imports;state.lastUpdated=Date.now();
+   renderControls();renderTable();dashboard();importHistory();window.sriRefreshImportTicker?.();
+   return true;
+  }
+  const changedIds=[...new Set([...cached.keys(),...current.keys()])].filter(id=>cached.get(id)!==current.get(id));
+  if(!changedIds.length){state.lastUpdated=Date.now();return true;}
+  const changedRows=await readChangedManagerRows(request.client,changedIds,stillCurrent);
+  if(!changedRows||!stillCurrent())return false;
+  const affected=new Set(changedIds);
+  // If a reassignment moves a protocol outside the manager's RLS scope, it is absent in the scoped read.
+  state.rows=[...state.rows.filter(r=>!affected.has(r.protocol)),...changedRows].sort((a,b)=>String(a.protocol).localeCompare(String(b.protocol),'en',{numeric:false}));
+  state.lastUpdated=Date.now();renderControls();renderTable();dashboard();
   return true;
  }catch(err){if(stillCurrent())console.warn('[SRI Reanálise] Atualização gerencial indisponível.',err?.message||String(err));return false;}
  finally{if(managerWalletRequest===request)managerWalletRequest=null;}
