@@ -1,0 +1,87 @@
+/* Monitoramento de prazos • identidade visual SAC Intelligence */
+#sri-deadline-monitor[hidden]{display:none!important}
+#sri-deadline-monitor{--dm-blue:#0b45b7;--dm-muted:#657e9b;--dm-line:#e1eaf5;display:grid;gap:14px;min-width:0;margin:16px 0 20px;color:var(--ink,#17314e)}
+#sri-deadline-monitor h3,#sri-deadline-monitor h4{margin:0;color:#173d72;line-height:1.3}
+#sri-deadline-monitor h3{font-size:19px}
+#sri-deadline-monitor h4{font-size:14px}
+#sri-deadline-monitor p{margin:4px 0 0;color:var(--dm-muted);font-size:12px;line-height:1.55}
+#sri-deadline-monitor .dm-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#sri-deadline-monitor .dm-filters{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr)) auto;gap:10px;align-items:end;padding:14px;border:1px solid var(--dm-line);border-radius:14px}
+#sri-deadline-monitor label{display:grid;gap:5px;font-size:11px;font-weight:750;color:#456485;min-width:0}
+#sri-deadline-monitor select,#sri-deadline-monitor input{width:100%;min-width:0;height:39px;padding:8px;border:1px solid #cfddef;border-radius:9px;background:#fff;color:#244966;font:inherit;font-size:12px;outline-offset:2px}
+#sri-deadline-monitor .dm-filters p{grid-column:1/-1;margin:0;font-size:11px}
+#sri-deadline-monitor .dm-filters .btn{white-space:nowrap;min-height:39px}
+#sri-deadline-monitor #dm-status{margin:0;font-size:11px;font-weight:700;color:#526f91}
+#sri-deadline-monitor .dm-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#sri-deadline-monitor .dm-kpi{padding:16px 12px 13px;border:1px solid var(--dm-line);border-radius:13px;background:white;box-shadow:0 5px 18px rgba(14,56,121,.045);position:relative;min-width:0;overflow:hidden;--tone:#0b45b7;--soft:#e9f1ff}
+#sri-deadline-monitor :is(.dm-kpi,.dm-action).red{--tone:#f4474d;--soft:#fff0f0}
+#sri-deadline-monitor :is(.dm-kpi,.dm-action).orange{--tone:#e68124;--soft:#fff4e7}
+#sri-deadline-monitor :is(.dm-kpi,.dm-action).pink{--tone:#bb3759;--soft:#fcebf0}
+#sri-deadline-monitor :is(.dm-kpi,.dm-action).purple{--tone:#8058ca;--soft:#f3edfd}
+#sri-deadline-monitor .dm-kpi.teal{--tone:#0f8d86;--soft:#e6f7f4}
+#sri-deadline-monitor .dm-kpi::before{content:"";position:absolute;top:0;left:12px;width:42px;height:4px;background:var(--tone);border-radius:0 0 5px 5px}
+#sri-deadline-monitor .dm-kpi>span{display:block;min-height:30px;font-weight:750;font-size:11px;line-height:1.35}
+#sri-deadline-monitor .dm-kpi>strong{display:block;font-size:27px;line-height:1.2;margin:7px 0;color:var(--tone);font-variant-numeric:tabular-nums}
+#sri-deadline-monitor .dm-kpi small{font-size:10px;line-height:1.4;display:block;color:#71859d}
+#sri-deadline-monitor .dm-count{appearance:none;font:inherit;font-weight:800;color:#0b45b7;background:transparent;border:0;border-radius:5px;cursor:pointer;text-align:inherit;padding:3px 5px;white-space:nowrap;line-height:inherit;min-width:0}
+#sri-deadline-monitor .dm-count:hover{background:#e9f1ff;text-decoration:underline}
+#sri-deadline-monitor .dm-count:focus-visible,#sri-deadline-monitor .dm-stack button:focus-visible,#sri-deadline-monitor summary:focus-visible{outline:2px solid #0b45b7;outline-offset:2px}
+#sri-deadline-monitor .dm-kpi .dm-count,#sri-deadline-monitor .dm-action-total .dm-count{padding:0;color:var(--tone)}
+#sri-deadline-monitor .dm-zero{font-variant-numeric:tabular-nums;color:inherit}
+#sri-deadline-monitor .dm-channels{display:flex;gap:8px;flex-wrap:wrap}
+#sri-deadline-monitor .dm-channels>span{border:1px solid var(--dm-line);background:#fff;border-radius:8px;padding:5px 10px;color:#526f91;font-size:11px;font-weight:700}
+#sri-deadline-monitor .dm-main-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,.85fr);gap:12px;align-items:stretch}
+#sri-deadline-monitor .dm-card{padding:15px;border:1px solid var(--dm-line);box-shadow:0 4px 16px rgba(14,56,121,.035);border-radius:14px;background:#fff;min-width:0}
+#sri-deadline-monitor .dm-card>header{padding:0;margin:0 0 12px;display:block}
+#sri-deadline-monitor .dm-card>header p{font-size:11px}
+#sri-deadline-monitor .dm-legend{display:flex;gap:7px 12px;flex-wrap:wrap;font-size:10px;color:#516e91;margin:0 0 12px}
+#sri-deadline-monitor .dm-legend i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:4px;vertical-align:-1px}
+#sri-deadline-monitor .dm-sla{display:grid;gap:9px}
+#sri-deadline-monitor .dm-sla-row{display:grid;grid-template-columns:76px minmax(0,1fr) 55px;align-items:center;gap:6px;font-size:10px;font-weight:700}
+#sri-deadline-monitor .dm-sla-row>.dm-count,#sri-deadline-monitor .dm-sla-row>.dm-zero{text-align:right}
+#sri-deadline-monitor .dm-stack{height:15px;display:flex;background:#edf3fa;border-radius:4px;overflow:hidden}
+#sri-deadline-monitor .dm-stack button{padding:0;border:0;cursor:pointer;flex:none;height:100%;transition:filter .18s}
+#sri-deadline-monitor .dm-stack button:hover{filter:brightness(.82)}
+#sri-deadline-monitor .dm-bars{display:grid;gap:10px;max-height:300px;overflow:auto}
+#sri-deadline-monitor .dm-bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;font-size:11px;color:#456485}
+#sri-deadline-monitor .dm-track{grid-column:1/-1;height:8px;background:#edf3fa;border-radius:6px;overflow:hidden}
+#sri-deadline-monitor .dm-track span{display:block;height:100%;background:#2d74e8;border-radius:6px}
+#sri-deadline-monitor .dm-action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#sri-deadline-monitor .dm-action{border-top:3px solid var(--tone);--tone:#0b45b7}
+#sri-deadline-monitor .dm-action-total{font-size:27px;font-weight:800;color:var(--tone);margin-top:9px}
+#sri-deadline-monitor .dm-action-areas{max-height:315px;overflow:auto;display:grid;gap:5px}
+#sri-deadline-monitor .dm-action-areas details{border:1px solid var(--dm-line);border-radius:7px}
+#sri-deadline-monitor .dm-action-areas summary{list-style:none;display:flex;justify-content:space-between;gap:8px;padding:9px 8px;background:var(--soft,#edf3fa);cursor:pointer;color:#244966;font-size:11px;font-weight:800}
+#sri-deadline-monitor .dm-action-areas summary::before{content:"+";color:var(--tone)}
+#sri-deadline-monitor .dm-action-areas details[open]>summary::before{content:"−"}
+#sri-deadline-monitor .dm-action-areas summary span:first-child{flex:1;overflow-wrap:anywhere}
+#sri-deadline-monitor .dm-age-list{padding:6px 8px;display:grid;gap:4px}
+#sri-deadline-monitor .dm-age-list>div{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#456485;gap:6px}
+#sri-deadline-monitor .dm-area-total{border-top:1px solid var(--dm-line);padding-top:5px;font-weight:750}
+#sri-deadline-monitor .dm-note{font-size:11px;margin:0}
+#sri-deadline-monitor .dm-table-scroll{overflow:auto;max-height:300px;border:1px solid var(--dm-line);border-radius:8px}
+#sri-deadline-monitor table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px;min-width:0;margin:0;table-layout:auto}
+#sri-deadline-monitor th,#sri-deadline-monitor td{padding:8px 7px;border-bottom:1px solid #edf2f8;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#sri-deadline-monitor tr>th:first-child,#sri-deadline-monitor tr>td:first-child{text-align:left}
+#sri-deadline-monitor thead th{position:sticky;top:0;background:#eaf1fc;color:#234b88;z-index:1;font-weight:800}
+#sri-deadline-monitor tbody th{font-weight:700;color:#456485}
+#sri-deadline-monitor tfoot th,#sri-deadline-monitor tfoot td{background:#edf3fc;font-weight:800;position:sticky;bottom:0}
+#sri-deadline-monitor .dm-matrix{max-height:400px}
+#sri-deadline-monitor .dm-matrix-filter{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+#sri-deadline-monitor .dm-matrix-filter select{max-width:300px}
+#sri-deadline-monitor .dm-matrix-value{background:#e9f1ff;min-width:32px}
+#sri-deadline-monitor .dm-empty{border:1px dashed #d5e2f4;border-radius:9px;padding:20px 10px;text-align:center;color:#748aa2;font-size:12px}
+#sri-deadline-monitor dialog{width:min(1100px,94vw);max-height:90vh;border:1px solid #d5e2f4;border-radius:15px;box-shadow:0 20px 70px #193e7740;color:var(--ink);background:white;padding:20px;overflow:auto}
+#sri-deadline-monitor dialog::backdrop{background:#19334d80}
+#sri-deadline-monitor .dm-dialog-head{display:flex;justify-content:space-between;gap:14px;align-items:center;margin-bottom:14px}
+#sri-deadline-monitor .dm-drill-table{max-height:58vh;margin:12px 0}
+#sri-deadline-monitor .dm-paging{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#sri-deadline-monitor #dm-drill-count{margin-right:auto;font-size:12px;color:#526f91}
+#dm-legacy>summary{padding:12px 16px;cursor:pointer;color:#365979;background:#f5f8fd;border:1px solid #dbe6f3;border-radius:10px;font-size:12px;font-weight:800}
+#dm-legacy[open]>summary{margin-bottom:12px}
+@keyframes dm-grow{from{transform:scaleX(.02);opacity:.6}to{transform:scaleX(1);opacity:1}}
+@keyframes dm-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){#sri-deadline-monitor :is(.dm-track span,.dm-stack button){animation:dm-grow .38s ease-out both;transform-origin:left}#sri-deadline-monitor .dm-kpi{animation:dm-in .22s ease-out both}}
+@media(max-width:1250px){#sri-deadline-monitor .dm-filters{grid-template-columns:repeat(3,minmax(0,1fr))}#sri-deadline-monitor .dm-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}#sri-deadline-monitor .dm-main-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#sri-deadline-monitor .dm-sla-card{grid-column:1/-1}}
+@media(max-width:880px){#sri-deadline-monitor .dm-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#sri-deadline-monitor .dm-filters,#sri-deadline-monitor .dm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#sri-deadline-monitor .dm-main-grid,#sri-deadline-monitor .dm-action-grid{grid-template-columns:minmax(0,1fr)}#sri-deadline-monitor .dm-card{padding:12px}#sri-deadline-monitor .dm-kpi>strong{font-size:24px}}
