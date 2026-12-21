@@ -8,4 +8,42 @@ test('Retorno deduplica antes dos filtros e usa regras oficiais, nunca soma Rean
 test('telas usam o modelo real, a extração autorizada e a distribuição nativa',()=>{const html=read('index.html'),js=read('assets/sri-operations.js'),bridge=read('assets/sri-reanalise.js');for(const name of ['sri-operations-model.js','sri-operations.js','sri-operations.css'])assert.ok(html.includes(name));assert.ok(html.indexOf('sri-deadline-monitor-model.js')<html.indexOf('sri-operations-model.js'));assert.match(bridge,/window\.sriSharedRa=Object\.freeze/);assert.match(bridge,/\.from\('sri_ra_extraction_snapshots'\)/);assert.match(bridge,/!canManage\(\).*throw Error\('Acesso restrito à gestão/);assert.match(bridge,/launch\.click\(\)/);assert.match(bridge,/validateLiveAssignment\(preview,client\)/);assert.match(js,/R\.distribute\(ids\)/);assert.match(js,/v110ChooseMode\('manual'\)/);assert.doesNotMatch(js,/\.rpc\(|\.from\([\x27\x22]sri_/g);assert.doesNotThrow(()=>new vm.Script(js));assert.doesNotThrow(()=>new vm.Script(bridge))});
 test('combinações das duas telas, três operações e fotografia renderizam sem dados inventados',()=>{let active='intelligence';const byId=new Map();const node=id=>{if(!byId.has(id))byId.set(id,{id,dataset:{},hidden:false,innerHTML:'',classList:{contains:c=>c==='active'&&id===active},addEventListener(){},prepend(){},removeAttribute(k){delete this.dataset[k]},contains(){return false},querySelector(){return null},querySelectorAll(){return []}});return byId.get(id)};const document={getElementById:id=>id==='sri-ops-drill'?null:node(id),createElement:()=>({dataset:{},hidden:true,innerHTML:'',addEventListener(){},contains(){return false},querySelector(){return null},querySelectorAll(){return[]}}),addEventListener(){},querySelector:()=>null,activeElement:{matches:()=>false},hidden:false};const live={ready:true,updatedAt:Date.parse('2026-12-21T15:00:00Z'),rows,imports:[{id:'a',date:'2026-12-21',at:'2026-12-21T15:00:00Z',available:true}]};const window={sriOperationsModel:M,sriDeadlineMonitor:D,sriSharedRa:{get:()=>live,snapshot:async()=>({date:'2026-12-21',at:live.updatedAt,rows}),refresh:async()=>true},sriLocalIdentity:{id:'manager',role:'manager'},addEventListener(){},sriAutoRefresh:{register(){}}};const ctx={window,document,MutationObserver:class{observe(){}},requestAnimationFrame:fn=>fn(),Intl,Date,console,ui:{live:true,selected:{},apured:[{id:'1',bko:'HAPVIDA',where:'SAC RETORNO',sla:'D7',diasAgente:2,historico:'S'}]},distOwner:()=>null};vm.createContext(ctx);vm.runInContext(read('assets/sri-operations.js').replace(/\}\)\(\);\s*$/,'window.testApi={states,shells,render,switchMode,parseCalendarDate,calendarGrid,applyCalendarDate};})();'),ctx);const api=window.testApi;assert.equal(api.parseCalendarDate('29/02/2024','2026-12-21'),'2024-02-29');assert.equal(api.parseCalendarDate('29/02/2025','2026-12-21'),'');assert.equal(api.parseCalendarDate('31/04/2026','2026-12-21'),'');assert.equal(api.parseCalendarDate('22/12/2026','2026-12-21'),'');assert.equal(api.calendarGrid(2026,11).filter(Boolean).length,31);assert.equal(api.calendarGrid(2026,11).findIndex(Boolean),2);const dateState=api.states.intelligence;Object.assign(dateState,{from:'2024-02-10',to:'2024-02-20',filters:{company:'HAPVIDA'}});assert.equal(api.applyCalendarDate(dateState,'from','21/02/2024'),true);assert.equal(dateState.from,'2024-02-21');assert.equal(dateState.to,'2024-02-21');assert.equal(dateState.filters.company,'HAPVIDA');assert.equal(api.applyCalendarDate(dateState,'to','19/02/2024'),true);assert.equal(dateState.from,'2024-02-19');assert.equal(dateState.to,'2024-02-19');assert.equal(api.applyCalendarDate(dateState,'to','31/02/2024'),false);for(const page of ['intelligence','priorities'])for(const mode of ['ret','ra','exec']){active=page;Object.assign(api.states[page],{mode,from:'2026-12-21',to:'2026-12-21'});api.render(page);const output=api.shells[page].innerHTML;assert.ok(output.includes('Visão executiva'));assert.doesNotMatch(output,/NaN|undefined/);if(mode==='ra'){assert.ok(output.includes(page==='priorities'?'Filas de atuação':'Principais TAGs'));if(page==='intelligence'){assert.match(output,/data-ops-date="from"/);assert.match(output,/data-ops-date="to"/);assert.doesNotMatch(output,/type="date"/)}}if(mode==='exec')assert.ok(output.includes('Não há soma de protocolos entre operações'));}active='intelligence';Object.assign(api.states.intelligence,{mode:'ra',kind:'extraction',snapshot:{date:'2026-12-21',at:live.updatedAt,rows}});api.render(active);assert.match(api.shells.intelligence.innerHTML,/A fotografia não preserva a TAG/);window.sriLocalIdentity={id:'operator',role:'operator_reanalise'};api.render(active);assert.equal(api.shells.intelligence.hidden,true)});
 
-
+test('cliques em gráficos e protocolos não acionam a aba ancestral nem apagam a seleção',()=>{
+ let page='intelligence',dialog,consulted;
+ function node(id){
+  return {id,dataset:{},classList:{contains:k=>k==='active'&&id===page},handlers:{},
+   addEventListener(k,fn){this.handlers[k]=fn},prepend(child){this.shell=child},
+   contains(){return false},querySelector(){return null},querySelectorAll(){return []},
+   removeAttribute(){},remove(){dialog=null},showModal(){this.open=true}};
+ }
+ const parents={intelligence:node('intelligence'),priorities:node('priorities')};
+ const document={getElementById:id=>id==='sri-ops-drill'?dialog:parents[id],
+  createElement(tag){const el=node();if(tag==='dialog')el.querySelector=()=>({});return el},
+  body:{append(el){dialog=el}},addEventListener(){},querySelector:()=>null};
+ const window={sriOperationsModel:M,sriDeadlineMonitor:D,sriLocalIdentity:{id:'manager',role:'manager'},
+  sriSharedRa:{get:()=>({ready:true,rows,imports:[],updatedAt:Date.now()}),consult:id=>consulted=id},addEventListener(){}};
+ const ctx={document,window,MutationObserver:class{observe(){}},requestAnimationFrame:fn=>fn(),Intl,Date,ui:{live:false}};
+ vm.runInNewContext(read('assets/sri-operations.js').replace(/\}\)\(\);\s*$/,'window.api={states,render};})();'),ctx);
+ for(page of Object.keys(parents)){
+  const parent=parents[page],root=parent.shell,s=window.api.states[page];
+  const click=(attrs={})=>root.handlers.click({target:{closest(selector){
+   if(selector==='[data-ops-mode]')return attrs.opsMode?{dataset:attrs}:parent;
+   if(selector==='button.ops-tab[data-ops-mode]'&&attrs.opsMode)return {dataset:attrs};
+   if(selector==='[data-ops-action]'&&attrs.opsAction)return {dataset:attrs};
+   if(selector==='[data-ops-consult]'&&attrs.opsConsult)return {dataset:attrs};
+   return null;
+  }}});
+  Object.assign(s,{from:'2026-12-21',to:'2026-12-21'});window.api.render(page);
+  click({opsMode:'ra'});assert.equal(s.mode,'ra');
+  s.selected.add('1');s.page=2;s.query='abc';
+  click();assert.equal(s.page,2);assert.ok(s.selected.has('1'));assert.equal(s.query,'abc');
+  for(const pattern of [/class="ops-kpi [^"]*" data-ops-action="(\d+)"/,/class="ops-rank-row" data-ops-action="(\d+)"/,
+   ...(page==='intelligence'?[/title="[^"]*Recebidos[^"]*"[^>]*data-ops-action="(\d+)"/]:[])]){
+   const id=root.innerHTML.match(pattern)?.[1];assert.ok(id,String(pattern));click({opsAction:id});
+   assert.ok(dialog?.open);assert.match(dialog.innerHTML,/Exportar CSV/);assert.match(dialog.innerHTML,/protocolos únicos/);dialog.remove();
+  }
+  click({opsConsult:'1'});assert.equal(consulted,'1');consulted=null;
+  assert.equal(s.page,2);assert.ok(s.selected.has('1'));
+  click({opsMode:'ret'});assert.equal(s.mode,'ret');
+ }
+});
