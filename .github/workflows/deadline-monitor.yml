@@ -1,0 +1,21 @@
+name: Monitoramento de prazos
+on:
+  pull_request:
+    paths:
+      - 'assets/sri-deadline-monitor*'
+      - 'index.html'
+      - 'tests/test_deadline_monitor.mjs'
+      - '.github/workflows/deadline-monitor.yml'
+  push:
+    branches: ['codex/monitoramento-prazos-nova-visao']
+permissions:
+  contents: read
+jobs:
+  deadline-monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/test_deadline_monitor.mjs
